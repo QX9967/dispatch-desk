@@ -1,0 +1,88 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { db, first, type Sql } from "./db";
+import { InputError } from "./input";
+
+export type Account = { id: string; username: string; role: "worker" | "admin" | "payer"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null };
+const derive = promisify(scrypt);
+const sessionKey = "dispatch_session";
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+const dev = process.env.NODE_ENV !== "production";
+const adminName = process.env.ADMIN_USERNAME || "operator";
+const payerName = process.env.PAYER_USERNAME || "payer";
+const reviewerName = process.env.REVIEWER_USERNAME;
+const dummy = "00000000000000000000000000000000:" + "00".repeat(64);
+
+async function encode(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  return salt + ":" + (await derive(password, salt, 64) as Buffer).toString("hex");
+}
+
+async function compare(password: string, encoded: string) {
+  const [salt, expected] = encoded.split(":");
+  return timingSafeEqual(await derive(password, salt, 64) as Buffer, Buffer.from(expected, "hex"));
+}
+
+export async function currentAccount() {
+  const token = (await cookies()).get(sessionKey)?.value;
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
+  return first<Account>(await db(), `SELECT a.id, a.username, a.role, a.tier, a.bonus_cents, a.bonus_until
+    FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [sha(token)]);
+}
+
+export async function requireAccount(roles: Account["role"][]) {
+  const account = await currentAccount();
+  if (!account) redirect("/login");
+  if (!roles.includes(account.role)) throw new InputError("当前账号没有此操作权限");
+  return account;
+}
+
+async function session(sql: Sql, account: Account) {
+  const token = randomBytes(32).toString("hex");
+  const jar = await cookies();
+  const old = jar.get(sessionKey)?.value;
+  if (old) await sql.query("DELETE FROM sessions WHERE token_hash=$1", [sha(old)]);
+  await sql.query("INSERT INTO sessions VALUES ($1,$2,now()+interval '7 days')", [sha(token), account.id]);
+  jar.set(sessionKey, token, { httpOnly: true, sameSite: "lax", secure: !dev && process.env.APP_LOCAL_MODE !== "1", path: "/", maxAge: 604800 });
+}
+
+export async function authenticate(username: string, password: string, register: boolean) {
+  const sql = await db();
+  if (register) {
+    if ([adminName, payerName, reviewerName].includes(username)) throw new InputError("此账号名称不可用");
+    const account = await first<Account>(sql, `INSERT INTO accounts(username,password_hash,bonus_cents,bonus_until)
+      SELECT $1,$2,bonus_cents,CASE WHEN bonus_cents>0 THEN now()+bonus_hours*interval '1 hour' END FROM settings
+      ON CONFLICT DO NOTHING RETURNING id,username,role`, [username, await encode(password)]);
+    if (!account) throw new InputError("此账号名称不可用");
+    await session(sql, account);
+    return account.role;
+  }
+
+  const bucket = sha(username);
+  const limit = await first<{ attempts: number }>(sql, `INSERT INTO login_attempts VALUES($1,1,now()+interval '10 minutes')
+    ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN login_attempts.expires_at<=now() THEN 1 ELSE LEAST(login_attempts.attempts+1,13) END,
+    expires_at=CASE WHEN login_attempts.expires_at<=now() THEN excluded.expires_at ELSE login_attempts.expires_at END RETURNING attempts`, [bucket]);
+  if (limit && limit.attempts > 12) throw new InputError("尝试次数过多，10 分钟后再试");
+
+  let account = await first<Account & { password_hash: string }>(sql, "SELECT * FROM accounts WHERE username=$1", [username]);
+  const staffPassword = username === adminName ? process.env.ADMIN_PASSWORD || (dev ? "Local-operator-2026" : undefined)
+    : username === payerName ? process.env.PAYER_PASSWORD : username === reviewerName ? process.env.REVIEWER_PASSWORD : undefined;
+  if (!account && staffPassword && staffPassword.length >= 12 && password === staffPassword) {
+    const role = username === payerName ? "payer" : "admin";
+    await sql.query("INSERT INTO accounts(username,password_hash,role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [username, await encode(password), role]);
+    account = await first<Account & { password_hash: string }>(sql, "SELECT * FROM accounts WHERE username=$1", [username]);
+  }
+  if (!(await compare(password, account?.password_hash ?? dummy)) || !account) throw new InputError("账号或密码不正确");
+  await sql.query("DELETE FROM login_attempts WHERE bucket=$1", [bucket]);
+  await session(sql, account);
+  return account.role;
+}
+
+export async function clearSession() {
+  const jar = await cookies();
+  const token = jar.get(sessionKey)?.value;
+  if (token) await (await db()).query("DELETE FROM sessions WHERE token_hash=$1", [sha(token)]);
+  jar.delete(sessionKey);
+}
