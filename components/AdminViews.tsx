@@ -10,7 +10,7 @@ import { Empty, Status, SubmissionHistory } from "./Records";
 
 export const adminTabs = [
   { id: "review", title: "审核工作台" }, { id: "tasks", title: "任务管理" }, { id: "payouts", title: "发放台账" },
-  { id: "channels", title: "渠道管理" },
+  { id: "channels", title: "渠道管理" }, { id: "materials", title: "素材复核" },
 ];
 
 type QueueItem = { id: string; account_id: string; username: string; title: string; kind: string; status: string; date: Date; amount_cents: number | null; resolution: string | null };
@@ -73,15 +73,20 @@ function TaskForm({ task }: { task?: Task }) {
       <label>任务标题<input name="title" required maxLength={100} defaultValue={task?.title} /></label>
       <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={5} defaultValue={task?.requirements} /></label>
       <label>物料链接<input name="material_url" type="url" maxLength={2000} defaultValue={task?.material_url ?? ""} placeholder="https://" /></label>
+      <div className="form-grid">
+        <label>原片或封面链接<input name="preview_url" type="url" maxLength={2000} defaultValue={task?.preview_url ?? ""} placeholder="https://" /></label>
+        <label>视频时长（秒）<input name="duration_seconds" type="number" min={1} max={1000} defaultValue={task?.duration_seconds ?? ""} /></label>
+      </div>
+      <p className="form-note">填写时长将启用单人领取、领取后 24 小时首次交付、素材复核和积分。留空使用下方名额与固定交付时间。</p>
       <div className="form-grid three">
         <label>基础报价（元）<input name="basic_price" inputMode="decimal" defaultValue={amount(task?.basic_cents ?? null)} /></label>
         <label>进阶报价（元）<input name="pro_price" inputMode="decimal" defaultValue={amount(task?.pro_cents ?? null)} /></label>
-        <label>领取名额<input name="capacity" type="number" min={1} max={10000} required defaultValue={task?.capacity ?? 5} /></label>
+        <label>领取名额<input name="capacity" type="number" min={1} max={10000} defaultValue={task?.capacity ?? 5} /></label>
       </div>
       <p className="form-note">一个等级留空，该等级用户无法领取。</p>
       <div className="form-grid">
         <label>领取截止（北京时间）<input name="claim_until" required maxLength={16} defaultValue={task ? dateTime(task.claim_until) : fromNow(24)} /></label>
-        <label>交付截止（北京时间）<input name="due_at" required maxLength={16} defaultValue={task ? dateTime(task.due_at) : fromNow(72)} /></label>
+        <label>固定交付截止（北京时间）<input name="due_at" maxLength={16} defaultValue={task ? dateTime(task.due_at) : fromNow(72)} /></label>
       </div>
       <p className="form-note">时间格式为 YYYY-MM-DD HH:mm。</p>
       <button className="button">{task ? "保存任务" : "确认发布"}</button>
@@ -113,6 +118,10 @@ export async function TaskDesk({ item }: { item?: string }) {
           <div className="form-grid">
             <label>教程或资料链接<input type="url" name="tutorial_url" maxLength={2000} defaultValue={config.tutorial_url ?? ""} /></label>
             <label>客服微信号<input name="support_wechat" maxLength={100} defaultValue={config.support_wechat ?? ""} /></label>
+          </div>
+          <div className="form-grid">
+            <label>练习素材链接<input type="url" name="practice_url" maxLength={2000} defaultValue={config.practice_url ?? ""} /></label>
+            <label>验收文档链接<input type="url" name="rubric_url" maxLength={2000} defaultValue={config.rubric_url ?? ""} /></label>
           </div>
           <div className="form-grid">
             <label>新人奖励（元，0 表示关闭）<input name="bonus" defaultValue={amount(config.bonus_cents)} inputMode="decimal" /></label>

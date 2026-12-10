@@ -14,7 +14,7 @@ type Unbatched = { owner_id: string; name: string; count: number; total_cents: s
   open_batch: string | null };
 
 export const referralLabel = (id: string) => "R-" + id.slice(0, 12).replace("-", "").toUpperCase();
-export const registrationPath = (id: string) => `/login?mode=register&ref=${id}`;
+export const registrationPath = (id: string) => `/register?ref=${encodeURIComponent(id)}`;
 export const batchLabel = (id: string) => "WX-" + id.slice(0, 12).replace("-", "").toUpperCase();
 
 export async function activeReferral(value: unknown) {

@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { disputeOrder, submitOrder } from "@/app/actions";
+import { ActionForm } from "@/components/ActionForm";
+import { Empty, External, Status } from "@/components/Records";
+import { dateTime, history, money, settings, type Order } from "@/lib/records";
+import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
+import { BackLink, Facts, FilterLinks, OrderLink, PageHeading } from "./Primitives";
+import { DeliveryForm, DeliveryHistory, DeliveryRules } from "./Delivery";
+import { MaterialHistory, MaterialPanel } from "./MaterialPanel";
+import { CopyNumber } from "./CopyNumber";
+
+const home = "/?view=orders";
+const filters = [
+  { id: "", title: "全部" },
+  { id: "active", title: "待交付", statuses: ["inspection", "claimed", "rework"] },
+  { id: "review", title: "待审核", statuses: ["pending", "disputed", "material_review"] },
+  { id: "approved", title: "已通过", statuses: ["approved"] },
+  { id: "closed", title: "其他", statuses: ["rejected", "cancelled", "material_void", "expired"] },
+];
+const working = (order: Order) => order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
+
+export async function OrdersView({ accountId, item, filter }: { accountId: string; item?: string; filter?: string }) {
+  const orders = await workerOrders(accountId);
+  const selected = orders.find(order => order.id === item);
+  if (item !== undefined) {
+    return selected ? <OrderDetail order={selected} accountId={accountId} /> :
+      <><BackLink href={home}>我的订单</BackLink><Empty>找不到该订单。</Empty></>;
+  }
+  const active = filters.find(group => group.id === filter) ?? filters[0];
+  const visible = active.statuses ? orders.filter(order => active.statuses.includes(order.status)) : orders;
+  return <>
+    <PageHeading title="我的订单" description="查看素材状态、交付截止和审核结果。"
+      aside={<Link className="button secondary" href="/?view=tasks">去任务大厅</Link>} />
+    <FilterLinks label="筛选订单" items={filters.map(group => ({
+      title: group.title, href: group.id ? `${home}&filter=${group.id}` : home, active: active.id === group.id,
+    }))} />
+    {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="订单列表">{visible.map(order =>
+      <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
+        <div><small className="mono">本单 {orderNumber(order.id)}</small><h2>{order.title}</h2>
+          <p className="meta">{order.status === "material_review" ? "交付计时已暂停" :
+            `${order.status === "rework" ? "补交" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
+        </div>
+        <Status value={order.status} label={working(order)} />
+      </OrderLink>)}</section> : <Empty>{orders.length ? "当前没有符合条件的订单。" : "还没有领取任务。"}</Empty>}
+  </>;
+}
+
+async function OrderDetail({ accountId, order }: { accountId: string; order: Order }) {
+  const [records, config, reports] = await Promise.all([
+    history(accountId, order.id), settings(), order.duration_seconds ? orderReports(order.id) : [],
+  ]);
+  const now = Date.now();
+  const deadline = deliveryDeadline(order);
+  const open = now < +new Date(deadline);
+  const submit = ["claimed", "rework"].includes(order.status);
+  return <>
+    <BackLink href={home}>我的订单</BackLink>
+    <PageHeading title={order.title} description={`本单编号 ${orderNumber(order.id)} · 订单详情`}
+      aside={<Status value={order.status} label={working(order)} />} />
+    <div className="wb-columns">
+      <div className="wb-stack">
+        {order.resolution && <div className="notice warning">
+          {order.status === "rework" && <strong>待补交 · 修改意见</strong>}
+          <p className="verbatim">{order.resolution}</p>
+          {order.status === "rework" && <small>补交截止 {dateTime(deadline)}（北京时间）</small>}
+        </div>}
+        <MaterialPanel order={order} reports={reports} now={now} />
+        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? "补交新版本" : "提交订单成果"} />
+          : <p className="notice warning">交付已截止。<Link className="wb-text-link" href="/?view=help">联系运营</Link></p>)}
+        {order.status === "rejected" && <section className="wb-panel"><h2>申请交付复核</h2>
+          <ActionForm action={disputeOrder} className="work-form">
+            <input type="hidden" name="id" value={order.id} />
+            <label>复核说明<textarea name="note" rows={3} required maxLength={1000} /></label>
+            <button className="button secondary">提交复核申请</button>
+          </ActionForm>
+        </section>}
+        <DeliveryHistory records={records} />
+        <MaterialHistory reports={reports} />
+      </div>
+      <aside className="wb-stack">
+        <section className="wb-panel">
+          <h2>本单约定</h2>
+          <Facts rows={[
+            ["本单编号", <CopyNumber value={order.id} display={orderNumber(order.id)} label="订单编号" />],
+            ["任务编号", <span className="mono">WM–{orderNumber(order.task_id)}</span>],
+            ["领取时间", dateTime(order.created_at)],
+            ...(order.duration_seconds && order.point_tenths !== null ? [
+              ["视频时长", `${order.duration_seconds} 秒`],
+              ["积分单价", pointRate(order.point_tenths / order.duration_seconds)],
+              ["本单积分", pointLabel(order.point_tenths)],
+            ] as [string, string][] : []),
+            ["本单报酬", money(order.amount_cents)],
+            ["交付截止", order.status === "material_review" ? "计时已暂停" : dateTime(deadline)],
+          ]} />
+          <p className="verbatim">{order.requirements}</p>
+          {order.material_url && <External url={order.material_url}>打开项目素材</External>}
+          {order.status === "approved" && <Link className="wb-text-link" href="/?view=earnings">查看积分与报酬</Link>}
+        </section>
+        {order.duration_seconds && <section className="wb-panel"><h2>交付要求</h2><DeliveryRules rubric={config.rubric_url} /></section>}
+      </aside>
+    </div>
+  </>;
+}

@@ -1,19 +1,46 @@
 import { redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
-import { Shell } from "@/components/Shell";
-import { EarningsView, OrdersView, TaskMarket, TrainingView, workerTabs } from "@/components/WorkerViews";
+import { recoverExpiredOrders, workerLevel } from "@/lib/workbench";
+import { Workspace, workspaceTitles } from "@/components/worker/Workspace";
+import { PageHeading } from "@/components/worker/Primitives";
+import { LevelCard } from "@/components/worker/LevelCard";
+import { TaskMarket } from "@/components/worker/TaskMarket";
+import { TrainingView } from "@/components/worker/TrainingView";
+import { OrdersView } from "@/components/worker/OrdersView";
+import { AccountView, EarningsView, HelpView } from "@/components/worker/AccountViews";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ view?: string; item?: string; done?: string }> }) {
+const messages = {
+  claimed: "领取成功，订单已建立。",
+  submitted: "已提交，可在此查看处理结果。",
+  "material-ok": "素材已确认，可以开始制作。",
+  "material-reported": "素材打回申请已提交，交付计时已暂停。",
+};
+
+export default async function Home({ searchParams }: {
+  searchParams: Promise<{ view?: string; item?: string; done?: string; page?: string; size?: string; filter?: string }>;
+}) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
   if (account && account.role !== "worker") redirect(accountHome(account.role));
-  const view = workerTabs.find(t => t.id === args.view)?.id ?? "tasks";
-  if (!account && view !== "tasks") redirect("/login");
-  return <Shell account={account} tabs={workerTabs} active={view}>
-    {args.done === "claimed" && <p className="notice success" role="status">领取成功，订单已建立。</p>}
-    {args.done === "submitted" && <p className="notice success" role="status">已提交，可在此查看处理结果。</p>}
-    {view === "tasks" ? <TaskMarket account={account} /> : account && (view === "training" ? <TrainingView account={account} />
-      : view === "orders" ? <OrdersView account={account} item={args.item} /> : <EarningsView account={account} />)}
-  </Shell>;
+  const view = args.view && Object.hasOwn(workspaceTitles, args.view) ? args.view as keyof typeof workspaceTitles : "training";
+  if (!account && ["orders", "earnings", "levels"].includes(view)) redirect("/login");
+  if (account || view === "tasks") await recoverExpiredOrders();
+  const progress = account ? await workerLevel(account.id) : undefined;
+  const title = args.item && view === "tasks" ? "任务详情" : args.item && view === "orders" ? "订单详情" : workspaceTitles[view];
+  const pageKey = view === "tasks" || view === "orders" ? `${view}:${args.item ?? ""}` : view;
+  const message = args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
+  const views = {
+    training: () => <TrainingView account={account} />,
+    tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} />,
+    orders: () => <OrdersView accountId={account!.id} item={args.item} filter={args.filter} />,
+    earnings: () => <EarningsView accountId={account!.id} filter={args.filter} />,
+    account: () => <AccountView account={account} progress={progress} />,
+    levels: () => <><PageHeading title="等级与额度" description="按净经验定级，领取时锁定任务积分单价。" /><LevelCard progress={progress} full /></>,
+    help: () => <HelpView />,
+  };
+  return <Workspace account={account} level={progress?.level.title} active={view} title={title} pageKey={pageKey}>
+    {message && <p key={args.done} className="notice success wb-notification wb-enter" role="status">{message}</p>}
+    {views[view]()}
+  </Workspace>;
 }

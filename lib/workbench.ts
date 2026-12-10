@@ -1,0 +1,56 @@
+import { db, first, type Sql } from "./db";
+import type { Order } from "./records";
+
+export const levels = [
+  { title: "0–1", min: 0, cap: 20, rate: 10 },
+  { title: "1–2", min: 50, cap: 50, rate: 12 },
+  { title: "2–3", min: 200, cap: 100, rate: 14 },
+  { title: "3–4", min: 500, cap: 200, rate: 16 },
+  { title: "4–5", min: 1000, cap: 500, rate: 18 },
+  { title: "5–6", min: 2000, cap: 1000, rate: 20 },
+];
+
+export const pointLabel = (tenths: number) => (tenths / 10).toLocaleString("zh-CN") + " 积分";
+export const pointRate = (tenths: number) => pointLabel(tenths) + "/秒";
+export const orderNumber = (id: string) => id.slice(0, 8).toUpperCase();
+
+export async function recoverExpiredOrders() {
+  await (await db()).query(`UPDATE orders SET status='expired'
+    WHERE duration_seconds IS NOT NULL AND status IN ('inspection','claimed') AND due_at<=clock_timestamp()`);
+}
+
+export async function workerLevel(accountId: string, sql?: Sql) {
+  const { completed, penalty, held } = (await first<{ completed: number; penalty: number; held: number }>(
+    sql ?? await db(), `SELECT
+      coalesce(sum(duration_seconds) FILTER (WHERE status='approved'),0)::int AS completed,
+      coalesce(sum(duration_seconds) FILTER (WHERE status='expired'),0)::int AS penalty,
+      coalesce(sum(duration_seconds) FILTER (WHERE status IN ('inspection','claimed','material_review','pending','rework','rejected','disputed')),0)::int AS held
+      FROM orders WHERE account_id=$1`, [accountId]))!;
+  const experience = completed - penalty;
+  const index = Math.max(0, levels.findLastIndex(level => experience >= level.min));
+  const level = levels[index];
+  return { level, next: levels[index + 1], completed, experience, held, remaining: Math.max(0, level.cap - held) };
+}
+
+export const deliveryDeadline = (order: Order) => order.rework_until ?? order.due_at;
+
+export async function workerOrders(accountId: string) {
+  return (await (await db()).query<Order>("SELECT * FROM orders WHERE account_id=$1 ORDER BY created_at DESC", [accountId])).rows;
+}
+
+export type MaterialReport = {
+  id: string; order_id: string; location: string | null; note: string; attachment_name: string | null;
+  remaining_ms: number; verdict: "void" | "resume" | null; reply: string | null;
+};
+
+export async function orderReports(orderId: string) {
+  return (await (await db()).query<MaterialReport>(
+    "SELECT * FROM material_reports WHERE order_id=$1 ORDER BY created_at DESC", [orderId])).rows;
+}
+
+export async function materialQueue() {
+  return (await (await db()).query<MaterialReport & { title: string; username: string; material_url: string | null; preview_url: string | null }>(
+    `SELECT r.*,o.title,o.material_url,o.preview_url,a.username FROM material_reports r
+    JOIN orders o ON o.id=r.order_id JOIN accounts a ON a.id=o.account_id
+    WHERE r.verdict IS NULL ORDER BY r.created_at`)).rows;
+}

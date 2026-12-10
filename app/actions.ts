@@ -5,7 +5,8 @@ import { accountHome, authenticate, clearSession, requireAccount } from "@/lib/a
 import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
-import { cents, field, id, InputError, integer, optionalUrl, passwordField, shanghaiDate, usernameField } from "@/lib/input";
+import { cents, field, id, InputError, integer, optionalUrl, passwordField, shanghaiDate, usernameField, uuid } from "@/lib/input";
+import { recoverExpiredOrders, workerLevel } from "@/lib/workbench";
 
 export type { Result } from "@/lib/action-result";
 const admin = () => requireAccount(["admin"]);
@@ -16,7 +17,9 @@ export async function signIn(_: Result, data: FormData) {
   return run(async () => {
     const register = data.get("mode") === "register";
     const role = await authenticate(usernameField(data), passwordField(data, register), register, data.get("referral"));
-    return register ? "/?view=training" : accountHome(role);
+    const task = data.get("task");
+    if (register) return "/?view=training";
+    return role === "worker" && uuid(task) ? `/?view=tasks&item=${task}` : accountHome(role);
   });
 }
 
@@ -28,10 +31,11 @@ export async function signOut() {
 async function recordSubmission(tx: Sql, data: FormData, account: string, order: string | null) {
   const url = optionalUrl(data, "url", "成果链接");
   const file = attachment(data);
+  const note = field(data, "worker_note", "交付说明", 500, true);
   if (!url && !file) throw new InputError("请上传附件或填写成果链接");
   const key = file ? await saveAttachment(file) : null;
-  await tx.query("INSERT INTO submissions(account_id,order_id,url,attachment_key,attachment_name) VALUES($1,$2,$3,$4,$5)",
-    [account, order, url, key, file?.name ?? null]);
+  await tx.query("INSERT INTO submissions(account_id,order_id,url,attachment_key,attachment_name,worker_note) VALUES($1,$2,$3,$4,$5,$6)",
+    [account, order, url, key, file?.name ?? null, note || null]);
 }
 
 export async function submitTraining(_: Result, data: FormData) {
@@ -86,10 +90,11 @@ export async function reviewTraining(_: Result, data: FormData) {
 export async function updateSettings(_: Result, data: FormData) {
   return run(async () => {
     await admin();
-    await (await db()).query("UPDATE settings SET tutorial=$1,tutorial_url=$2,support_wechat=$3,bonus_cents=$4,bonus_hours=$5 WHERE id=1", [
+    await (await db()).query("UPDATE settings SET tutorial=$1,tutorial_url=$2,support_wechat=$3,bonus_cents=$4,bonus_hours=$5,practice_url=$6,rubric_url=$7 WHERE id=1", [
       field(data, "tutorial", "训练要求", 2500), optionalUrl(data, "tutorial_url", "教程链接"),
       field(data, "support_wechat", "客服微信", 100, true) || null,
       cents(data, "bonus", "奖励金额") ?? 0, integer(data, "hours", "活动时长", 1, 720),
+      optionalUrl(data, "practice_url", "练习素材链接"), optionalUrl(data, "rubric_url", "验收文档链接"),
     ]);
     return "/admin?view=tasks&done=saved";
   });
@@ -102,22 +107,24 @@ export async function saveTask(_: Result, data: FormData) {
     const pro = cents(data, "pro_price", "进阶报价") || null;
     if (!basic && !pro) throw new InputError("至少填写一个大于 0 的等级报价");
     const claim = shanghaiDate(data, "claim_until", "领取截止");
-    const due = shanghaiDate(data, "due_at", "交付截止");
-    if (claim >= due || new Date(claim) <= new Date()) throw new InputError("领取截止须晚于当前时间，并早于交付截止");
+    const duration = field(data, "duration_seconds", "视频时长", 4, true) ? integer(data, "duration_seconds", "视频时长", 1, 1000) : null;
+    const due = duration ? new Date(new Date(claim).valueOf() + 86400000).toISOString() : shanghaiDate(data, "due_at", "交付截止");
+    if (new Date(claim) <= new Date() || (!duration && new Date(claim) >= new Date(due))) throw new InputError("领取截止须晚于当前时间。固定交付截止须晚于领取截止。");
     const values = [field(data, "title", "任务标题", 100), field(data, "requirements", "任务要求", 3000),
-      optionalUrl(data, "material_url", "物料链接"), basic, pro, integer(data, "capacity", "名额", 1, 10000), claim, due];
+      optionalUrl(data, "material_url", "物料链接"), basic, pro, duration ? 1 : integer(data, "capacity", "名额", 1, 10000), claim, due,
+      duration, optionalUrl(data, "preview_url", "原片预览链接")];
     await (await db()).transaction(async (tx) => {
       if (!data.get("id")) {
-        await tx.query(`INSERT INTO tasks(title,requirements,material_url,basic_cents,pro_cents,capacity,claim_until,due_at)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, values);
+        await tx.query(`INSERT INTO tasks(title,requirements,material_url,basic_cents,pro_cents,capacity,claim_until,due_at,duration_seconds,preview_url)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, values);
         return;
       }
       const task = id(data);
       if (!await first(tx, "SELECT id FROM tasks WHERE id=$1 FOR UPDATE", [task])) throw new InputError("任务不存在");
-      const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status<>'cancelled'", [task]);
+      const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status NOT IN ('cancelled','expired')", [task]);
       if (used && used.count > Number(values[5])) throw new InputError("名额不能少于已领取数量");
       await tx.query(`UPDATE tasks SET title=$1,requirements=$2,material_url=$3,basic_cents=$4,pro_cents=$5,
-        capacity=$6,claim_until=$7,due_at=$8 WHERE id=$9`, [...values, task]);
+        capacity=$6,claim_until=$7,due_at=$8,duration_seconds=$9,preview_url=$10 WHERE id=$11`, [...values, task]);
     });
     return "/admin?view=tasks&done=saved";
   });
@@ -136,18 +143,30 @@ export async function claimTask(_: Result, data: FormData) {
     const account = await worker();
     const task = id(data);
     if (!account.tier) throw new InputError("通过试做审核后即可接单");
+    await recoverExpiredOrders();
     const order = await (await db()).transaction(async (tx) => {
-      const row = await first<{ active: boolean; open: boolean; capacity: number; basic_cents: number | null; pro_cents: number | null }>(
-        tx, "SELECT *,claim_until>now() AS open FROM tasks WHERE id=$1 FOR UPDATE", [task]);
+      await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [account.id]);
+      const row = await first<{ active: boolean; open: boolean; capacity: number; basic_cents: number | null; pro_cents: number | null; duration_seconds: number | null }>(
+        tx, "SELECT *,claim_until>clock_timestamp() AS open FROM tasks WHERE id=$1 FOR UPDATE", [task]);
       if (!row) throw new InputError("任务不存在");
-      const existing = await first<{ id: string }>(tx, "SELECT id FROM orders WHERE task_id=$1 AND account_id=$2", [task, account.id]);
+      const existing = await first<{ id: string }>(tx, "SELECT id FROM orders WHERE task_id=$1 AND account_id=$2 AND status<>'expired'", [task, account.id]);
       if (existing) return existing;
       const amount = account.tier === "pro" ? row.pro_cents : row.basic_cents;
       if (!row.active || !row.open || !amount) throw new InputError("此任务当前不可领取");
-      const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status<>'cancelled'", [task]);
+      const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status NOT IN ('cancelled','expired')", [task]);
       if (used && used.count >= row.capacity) throw new InputError("名额已领完");
-      const created = await first<{ id: string }>(tx, `INSERT INTO orders(task_id,account_id,title,requirements,material_url,amount_cents,due_at)
-        SELECT id,$2,title,requirements,material_url,$3,due_at FROM tasks WHERE id=$1 RETURNING id`, [task, account.id, amount]);
+      let points = null;
+      if (row.duration_seconds !== null) {
+        const { level, remaining } = await workerLevel(account.id, tx);
+        if (row.duration_seconds > remaining) throw new InputError(`在手额度不足，当前还可领取 ${remaining} 秒`);
+        points = row.duration_seconds * level.rate;
+      }
+      const created = await first<{ id: string }>(tx, `INSERT INTO orders
+        (task_id,account_id,title,requirements,material_url,preview_url,amount_cents,due_at,status,duration_seconds,point_tenths)
+        SELECT id,$2,title,requirements,material_url,preview_url,$3,
+          CASE WHEN duration_seconds IS NULL THEN due_at ELSE clock_timestamp()+interval '24 hours' END,
+          CASE WHEN duration_seconds IS NULL THEN 'claimed' ELSE 'inspection' END,duration_seconds,$4
+        FROM tasks WHERE id=$1 RETURNING id`, [task, account.id, amount, points]);
       if (!created) throw new InputError("领取失败，请重试");
       return created;
     });
@@ -160,7 +179,7 @@ export async function submitOrder(_: Result, data: FormData) {
     const account = await worker();
     const order = id(data);
     await (await db()).transaction(async (tx) => {
-      const row = await first<{ status: string; open: boolean }>(tx, `SELECT status,coalesce(rework_until,due_at)>now() AS open
+      const row = await first<{ status: string; open: boolean }>(tx, `SELECT status,coalesce(rework_until,due_at)>clock_timestamp() AS open
         FROM orders WHERE id=$1 AND account_id=$2 FOR UPDATE`, [order, account.id]);
       if (!row || !["claimed", "rework"].includes(row.status)) throw new InputError("当前订单不可提交");
       if (!row.open) throw new InputError("提交已截止，请联系运营");

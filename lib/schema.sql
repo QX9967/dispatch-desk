@@ -144,3 +144,51 @@ CREATE TABLE IF NOT EXISTS recruiting_referrals (
 );
 CREATE INDEX IF NOT EXISTS recruiting_referrals_link ON recruiting_referrals(link_id);
 CREATE INDEX IF NOT EXISTS recruiting_referrals_batch ON recruiting_referrals(batch_id);
+
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS practice_url text;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS rubric_url text;
+UPDATE settings SET tutorial='对照原片校正白模人物的动作、比例和镜头，提交原片、白模视频、对比视频和可编辑工程。请使用有权使用的素材。'
+WHERE id=1 AND tutorial='查看试做要求，提交一份包含标题、正文和清晰联系方式的手机端海报。请勿使用未经授权的素材。';
+
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS duration_seconds integer CHECK (duration_seconds BETWEEN 1 AND 1000);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS preview_url text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS duration_seconds integer;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS point_tenths integer;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS preview_url text;
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS worker_note text;
+
+DO $migration$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid='orders'::regclass
+      AND conname='orders_status_check' AND pg_get_constraintdef(oid) NOT LIKE '%material_review%'
+  ) THEN
+    ALTER TABLE orders DROP CONSTRAINT orders_status_check;
+    ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN
+      ('inspection','claimed','material_review','material_void','expired','pending','rework','approved','rejected','cancelled','disputed'));
+  END IF;
+END
+$migration$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS orders_one_current_per_task ON orders(task_id, account_id) WHERE status <> 'expired';
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_task_id_account_id_key;
+CREATE INDEX IF NOT EXISTS orders_initial_deadline ON orders(due_at)
+  WHERE duration_seconds IS NOT NULL AND status IN ('inspection','claimed');
+
+CREATE TABLE IF NOT EXISTS material_reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id uuid NOT NULL REFERENCES orders(id),
+  previous_status text NOT NULL CHECK (previous_status IN ('inspection','claimed')),
+  remaining_ms integer NOT NULL CHECK (remaining_ms > 0),
+  location text,
+  note text NOT NULL,
+  attachment_key text UNIQUE,
+  attachment_name text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  verdict text CHECK (verdict IN ('void','resume')),
+  reply text,
+  reviewed_by uuid REFERENCES accounts(id),
+  reviewed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS material_reports_order_idx ON material_reports(order_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS material_reports_pending_idx ON material_reports(order_id) WHERE verdict IS NULL;

@@ -1,0 +1,40 @@
+.workbench, .auth-page {
+  --canvas: #f4f5ed;
+  --surface: #fffef9;
+  --surface-2: #eef2e8;
+  --surface-hover: #e7eddf;
+  --text-strong: #122f2b;
+  --text-primary: #183631;
+  --text-secondary: #4d6257;
+  --text-tertiary: #586a60;
+  --brand: #174039;
+  --brand-hover: #24584e;
+  --brand-weak: #e0ebd8;
+  --border: #d2dacc;
+  --border-strong: #9aac9c;
+  --border-weak: #e2e8dc;
+  --info: #294a3d;
+  --info-bg: #ebf0e6;
+  --success: #224c36;
+  --success-bg: var(--brand-weak);
+  --warning: #745326;
+  --warning-bg: #fbefde;
+  --rail: #102e2c;
+  --rail-text: #dceae1;
+  --lime: #cce69e;
+  --warm: #f8af75;
+  --studio: #101e1e;
+  --overlay: rgb(13 35 33 / 62%);
+  --radius: 8px;
+  --panel-radius: 14px;
+  --entry-duration: 250ms;
+  --entry-ease: cubic-bezier(.22, .75, .24, 1);
+}
+
+.wb-enter { animation: wb-enter var(--entry-duration) var(--entry-ease); }
+@keyframes wb-enter {
+  from { opacity: .52; transform: translateY(7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-enter { animation: none; }
+}
