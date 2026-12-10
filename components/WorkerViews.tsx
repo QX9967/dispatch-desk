@@ -4,6 +4,7 @@ import { claimTask, disputeOrder, submitOrder, submitTraining } from "@/app/acti
 import type { Account } from "@/lib/auth";
 import { db, first } from "@/lib/db";
 import { uuid } from "@/lib/input";
+import { referralLabel, workerReferral } from "@/lib/recruiting";
 import { dateTime, history, money, payoutList, settings, taskList, type Order } from "@/lib/records";
 import { ActionForm } from "./ActionForm";
 import { Empty, External, Status, SubmissionHistory, SubmitWork } from "./Records";
@@ -50,14 +51,15 @@ export async function TaskMarket({ account }: { account?: Account }) {
 }
 
 export async function TrainingView({ account }: { account: Account }) {
-  const [config, training, records] = await Promise.all([
+  const [config, training, records, referral] = await Promise.all([
     settings(), db().then(sql => first<{ status: string; rework_until: Date | null }>(sql, "SELECT * FROM training WHERE account_id=$1", [account.id])),
-    history(account.id, null),
+    history(account.id, null), workerReferral(account.id),
   ]);
   return <>
     <div className="page-heading"><div><h1>新人培训</h1><p>提交试做，通过审核后开通接单资格。</p></div><Status value={training?.status ?? "new"} label={!training ? "待提交" : undefined} /></div>
     <section className="surface body-section">
       <div className="section-title"><BookOpen size={19} /><h2>试做要求</h2></div>
+      {referral && <p className="meta">招募核对编号 <span className="mono">{referralLabel(account.id)}</span></p>}
       <p className="verbatim">{config.tutorial}</p>
       <div className="links">{config.tutorial_url && <External url={config.tutorial_url}>打开培训材料</External>}</div>
       {account.bonus_until && <p className="notice info">新人奖励 {money(account.bonus_cents)}，首次有效提交截止 {dateTime(account.bonus_until)}（北京时间）。</p>}

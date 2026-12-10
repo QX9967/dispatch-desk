@@ -1,5 +1,19 @@
 export class InputError extends Error {}
 
+export function usernameField(data: FormData) {
+  const username = field(data, "username", "账号", 40).toLowerCase();
+  if (!/^[a-z0-9_-]{3,40}$/.test(username)) throw new InputError("账号须为 3–40 位字母、数字、下划线或短横线");
+  return username;
+}
+
+export function passwordField(data: FormData, register: boolean) {
+  const password = data.get("password");
+  if (typeof password !== "string" || password.length > 128 || password.length < (register ? 12 : 1)) {
+    throw new InputError(register ? "密码需要 12–128 个字符" : "请输入密码");
+  }
+  return password;
+}
+
 export function field(data: FormData, key: string, label: string, max: number, optional = false) {
   const item = data.get(key);
   const value = typeof item === "string" ? item.trim() : "";

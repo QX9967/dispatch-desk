@@ -10,6 +10,7 @@ import { Empty, Status, SubmissionHistory } from "./Records";
 
 export const adminTabs = [
   { id: "review", title: "审核工作台" }, { id: "tasks", title: "任务管理" }, { id: "payouts", title: "发放台账" },
+  { id: "channels", title: "渠道管理" },
 ];
 
 type QueueItem = { id: string; account_id: string; username: string; title: string; kind: string; status: string; date: Date; amount_cents: number | null; resolution: string | null };

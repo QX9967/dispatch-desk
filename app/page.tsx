@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { currentAccount } from "@/lib/auth";
+import { accountHome, currentAccount } from "@/lib/auth";
 import { Shell } from "@/components/Shell";
 import { EarningsView, OrdersView, TaskMarket, TrainingView, workerTabs } from "@/components/WorkerViews";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ view?: string; item?: string; done?: string }> }) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
-  if (account && account.role !== "worker") redirect("/admin");
+  if (account && account.role !== "worker") redirect(accountHome(account.role));
   const view = workerTabs.find(t => t.id === args.view)?.id ?? "tasks";
   if (!account && view !== "tasks") redirect("/login");
   return <Shell account={account} tabs={workerTabs} active={view}>

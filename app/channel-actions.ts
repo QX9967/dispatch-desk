@@ -1,0 +1,107 @@
+"use server";
+
+import { run, type Result } from "@/lib/action-result";
+import { createPartnerAccount, requireAccount } from "@/lib/auth";
+import { db, first } from "@/lib/db";
+import { cents, field, id, InputError, passwordField, shanghaiDate, usernameField } from "@/lib/input";
+
+const channelDesk = "/admin?view=channels";
+const channelLedger = "/admin?view=payouts&ledger=channels";
+
+export async function saveChannel(_: Result, data: FormData) {
+  return run(async () => {
+    await requireAccount(["admin"]);
+    const rate = cents(data, "rate", "平台结算单价");
+    if (!rate) throw new InputError("平台结算单价须大于 0");
+    const name = field(data, "name", "渠道名称", 60);
+    const wechat = field(data, "wechat", "链主收款微信", 100);
+    const sql = await db();
+    if (data.has("id")) {
+      const owner = id(data);
+      const updated = await first(sql, "UPDATE recruiting_channels SET name=$1, rate_cents=$2, wechat=$3 WHERE owner_id=$4 RETURNING owner_id", [name, rate, wechat, owner]);
+      if (!updated) throw new InputError("渠道不存在");
+      return channelDesk + "&done=saved";
+    }
+    await sql.transaction(async tx => {
+      const owner = await createPartnerAccount(tx, usernameField(data), passwordField(data, true));
+      await tx.query("INSERT INTO recruiting_channels(owner_id,name,rate_cents,wechat) VALUES ($1,$2,$3,$4)", [owner, name, rate, wechat]);
+      await tx.query("INSERT INTO recruiting_links(owner_id,name) VALUES ($1,'主链接')", [owner]);
+    });
+    return channelDesk + "&done=created";
+  });
+}
+
+export async function toggleChannel(_: Result, data: FormData) {
+  return run(async () => {
+    await requireAccount(["admin"]);
+    const updated = await first(await db(), "UPDATE recruiting_channels SET active=$2 WHERE owner_id=$1 RETURNING owner_id", [id(data), data.get("enable") === "yes"]);
+    if (!updated) throw new InputError("渠道不存在");
+    return channelDesk + "&done=saved";
+  });
+}
+
+export async function saveSubLink(_: Result, data: FormData) {
+  return run(async () => {
+    const partner = await requireAccount(["partner"]);
+    const name = field(data, "name", "分链接名称", 60);
+    const cap = cents(data, "cap", "下游单人成本上限");
+    if (cap === null) throw new InputError("请填写下游单人成本上限");
+    const sql = await db();
+    if (!data.has("id")) {
+      await sql.query("INSERT INTO recruiting_links(owner_id,name,cost_cap_cents) VALUES ($1,$2,$3)", [partner.id, name, cap]);
+      return "/partner?done=created";
+    }
+    const link = id(data);
+    const updated = await first(sql, `UPDATE recruiting_links SET name=$1,cost_cap_cents=$2
+      WHERE id=$3 AND owner_id=$4 AND cost_cap_cents IS NOT NULL RETURNING id`, [name, cap, link, partner.id]);
+    if (!updated) throw new InputError("分链接不存在");
+    return `/partner?link=${link}&done=saved`;
+  });
+}
+
+export async function startChannelBatch(_: Result, data: FormData) {
+  return run(async () => {
+    const actor = await requireAccount(["admin", "payer"]);
+    const owner = id(data);
+    const batchId = await (await db()).transaction(async tx => {
+      const channel = await first<{ wechat: string }>(tx, "SELECT wechat FROM recruiting_channels WHERE owner_id=$1 FOR UPDATE", [owner]);
+      if (!channel) throw new InputError("渠道不存在");
+      if (await first(tx, "SELECT id FROM recruiting_batches WHERE owner_id=$1 AND paid_at IS NULL", [owner])) {
+        throw new InputError("已有待确认的微信批次，请先查账并完成该批次");
+      }
+      const batch = await first<{ id: string }>(tx, "INSERT INTO recruiting_batches(owner_id,wechat,handled_by) VALUES ($1,$2,$3) RETURNING id",
+        [owner, channel.wechat, actor.id]);
+      if (!batch) throw new Error("Channel batch insert returned no row");
+      const assigned = await first(tx, `UPDATE recruiting_referrals r SET batch_id=$1 FROM recruiting_links l
+        WHERE l.id=r.link_id AND l.owner_id=$2 AND r.approved_at IS NOT NULL AND r.batch_id IS NULL RETURNING r.account_id`, [batch.id, owner]);
+      if (!assigned) throw new InputError("当前没有可纳入批次的招募费用");
+      return batch.id;
+    });
+    return `${channelLedger}&batch=${batchId}&done=started`;
+  });
+}
+
+export async function confirmChannelBatch(_: Result, data: FormData) {
+  return run(async () => {
+    const actor = await requireAccount(["admin", "payer"]);
+    const batch = id(data);
+    const reference = field(data, "reference", "微信转账流水", 120);
+    const paidAt = data.get("paid_at") ? shanghaiDate(data, "paid_at", "实际付款时间") : null;
+    const status = await (await db()).transaction(async tx => {
+      const row = await first<{ handled_by: string; paid_at: Date | null; earliest_paid_at: Date }>(tx, `SELECT b.handled_by,b.paid_at,
+        (SELECT date_trunc('minute',max(r.approved_at)) FROM recruiting_referrals r WHERE r.batch_id=b.id) AS earliest_paid_at
+        FROM recruiting_batches b WHERE b.id=$1 FOR UPDATE`, [batch]);
+      if (!row || row.handled_by !== actor.id || row.paid_at) throw new InputError("请由该批次的经办人确认未结清的批次");
+      if (paidAt && (new Date(paidAt) < new Date(row.earliest_paid_at) || new Date(paidAt) > new Date())) {
+        throw new InputError("实际付款时间应在本批最后一位试做通过之后，且不能晚于当前时间");
+      }
+      return first(tx, "UPDATE recruiting_batches SET paid_at=coalesce($2::timestamptz,now()),reference=$3 WHERE id=$1 RETURNING id",
+        [batch, paidAt, reference]);
+    }).catch(error => {
+      if (error?.code === "23505") throw new InputError("此微信转账流水已登记");
+      throw error;
+    });
+    if (!status) throw new InputError("批次不存在");
+    return `${channelLedger}&batch=${batch}&done=paid`;
+  });
+}

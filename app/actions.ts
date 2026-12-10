@@ -1,38 +1,22 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authenticate, clearSession, requireAccount } from "@/lib/auth";
+import { accountHome, authenticate, clearSession, requireAccount } from "@/lib/auth";
+import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
-import { cents, field, id, InputError, integer, optionalUrl, shanghaiDate } from "@/lib/input";
+import { cents, field, id, InputError, integer, optionalUrl, passwordField, shanghaiDate, usernameField } from "@/lib/input";
 
-export type Result = { error: string } | null;
+export type { Result } from "@/lib/action-result";
 const admin = () => requireAccount(["admin"]);
 const worker = () => requireAccount(["worker"]);
 const payer = () => requireAccount(["admin", "payer"]);
 
-async function run(handle: () => Promise<string>): Promise<Result> {
-  let location: string;
-  try {
-    location = await handle();
-  } catch (error) {
-    if (error instanceof InputError) return { error: error.message };
-    throw error;
-  }
-  redirect(location);
-}
-
 export async function signIn(_: Result, data: FormData) {
   return run(async () => {
-    const username = field(data, "username", "账号", 40).toLowerCase();
-    if (!/^[a-z0-9_-]{3,40}$/.test(username)) throw new InputError("账号须为 3–40 位字母、数字、下划线或短横线");
-    const password = data.get("password");
     const register = data.get("mode") === "register";
-    if (typeof password !== "string" || password.length > 128 || password.length < (register ? 12 : 1)) {
-      throw new InputError(register ? "密码需要 12–128 个字符" : "请输入密码");
-    }
-    const role = await authenticate(username, password, register);
-    return role === "worker" ? (register ? "/?view=training" : "/") : "/admin";
+    const role = await authenticate(usernameField(data), passwordField(data, register), register, data.get("referral"));
+    return register ? "/?view=training" : accountHome(role);
   });
 }
 
@@ -84,6 +68,7 @@ export async function reviewTraining(_: Result, data: FormData) {
       if (approved) {
         await tx.query("UPDATE accounts SET tier=$1 WHERE id=$2", [decision, accountId]);
         await tx.query("UPDATE training SET status='approved' WHERE account_id=$1", [accountId]);
+        await tx.query("UPDATE recruiting_referrals SET approved_at=clock_timestamp() WHERE account_id=$1 AND approved_at IS NULL", [accountId]);
         await tx.query(`INSERT INTO payouts(account_id,amount_cents)
           SELECT a.id,a.bonus_cents FROM accounts a JOIN training t ON t.account_id=a.id
           WHERE a.id=$1 AND a.bonus_cents>0 AND t.first_submitted_at<=a.bonus_until ON CONFLICT DO NOTHING`, [accountId]);

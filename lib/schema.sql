@@ -12,12 +12,23 @@ CREATE TABLE IF NOT EXISTS accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   username text UNIQUE NOT NULL,
   password_hash text NOT NULL,
-  role text NOT NULL DEFAULT 'worker' CHECK (role IN ('worker', 'admin', 'payer')),
+  role text NOT NULL DEFAULT 'worker' CHECK (role IN ('worker', 'admin', 'payer', 'partner')),
   tier text CHECK (tier IN ('basic', 'pro')),
   bonus_cents integer NOT NULL DEFAULT 0,
   bonus_until timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+DO $migration$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid='accounts'::regclass
+      AND conname='accounts_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%partner%'
+  ) THEN
+    ALTER TABLE accounts DROP CONSTRAINT accounts_role_check;
+    ALTER TABLE accounts ADD CONSTRAINT accounts_role_check CHECK (role IN ('worker', 'admin', 'payer', 'partner'));
+  END IF;
+END
+$migration$;
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text PRIMARY KEY,
   account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -95,3 +106,41 @@ CREATE TABLE IF NOT EXISTS payouts (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_bonus ON payouts(account_id) WHERE order_id IS NULL;
+
+CREATE TABLE IF NOT EXISTS recruiting_channels (
+  owner_id uuid PRIMARY KEY REFERENCES accounts(id),
+  name text NOT NULL,
+  rate_cents integer NOT NULL CHECK (rate_cents > 0),
+  wechat text NOT NULL,
+  active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS recruiting_links (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL REFERENCES recruiting_channels(owner_id),
+  name text NOT NULL,
+  cost_cap_cents integer CHECK (cost_cap_cents >= 0),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS recruiting_links_owner ON recruiting_links(owner_id);
+CREATE UNIQUE INDEX IF NOT EXISTS recruiting_one_main ON recruiting_links(owner_id) WHERE cost_cap_cents IS NULL;
+CREATE TABLE IF NOT EXISTS recruiting_batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL REFERENCES recruiting_channels(owner_id),
+  wechat text NOT NULL,
+  handled_by uuid NOT NULL REFERENCES accounts(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  paid_at timestamptz,
+  reference text UNIQUE,
+  CHECK ((paid_at IS NULL) = (reference IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS recruiting_one_open_batch ON recruiting_batches(owner_id) WHERE paid_at IS NULL;
+CREATE TABLE IF NOT EXISTS recruiting_referrals (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id),
+  link_id uuid NOT NULL REFERENCES recruiting_links(id),
+  rate_cents integer NOT NULL CHECK (rate_cents > 0),
+  approved_at timestamptz,
+  batch_id uuid REFERENCES recruiting_batches(id),
+  CHECK (batch_id IS NULL OR approved_at IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS recruiting_referrals_link ON recruiting_referrals(link_id);
+CREATE INDEX IF NOT EXISTS recruiting_referrals_batch ON recruiting_referrals(batch_id);

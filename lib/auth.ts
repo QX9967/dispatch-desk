@@ -3,9 +3,9 @@ import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, first, type Sql } from "./db";
-import { InputError } from "./input";
+import { InputError, uuid } from "./input";
 
-export type Account = { id: string; username: string; role: "worker" | "admin" | "payer"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null };
+export type Account = { id: string; username: string; role: "worker" | "admin" | "payer" | "partner"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null };
 const derive = promisify(scrypt);
 const sessionKey = "dispatch_session";
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -18,6 +18,22 @@ const dummy = "00000000000000000000000000000000:" + "00".repeat(64);
 async function encode(password: string) {
   const salt = randomBytes(16).toString("hex");
   return salt + ":" + (await derive(password, salt, 64) as Buffer).toString("hex");
+}
+
+function checkReservedName(username: string) {
+  if ([adminName, payerName, reviewerName].includes(username)) throw new InputError("此账号名称不可用");
+}
+
+export async function createPartnerAccount(sql: Sql, username: string, password: string) {
+  checkReservedName(username);
+  const account = await first<{ id: string }>(sql, `INSERT INTO accounts(username,password_hash,role)
+    VALUES($1,$2,'partner') ON CONFLICT DO NOTHING RETURNING id`, [username, await encode(password)]);
+  if (!account) throw new InputError("此账号名称不可用");
+  return account.id;
+}
+
+export function accountHome(role: Account["role"]) {
+  return role === "worker" ? "/" : role === "partner" ? "/partner" : "/admin";
 }
 
 async function compare(password: string, encoded: string) {
@@ -39,7 +55,7 @@ export async function requireAccount(roles: Account["role"][]) {
   return account;
 }
 
-async function session(sql: Sql, account: Account) {
+async function session(sql: Sql, account: Pick<Account, "id">) {
   const token = randomBytes(32).toString("hex");
   const jar = await cookies();
   const old = jar.get(sessionKey)?.value;
@@ -48,14 +64,25 @@ async function session(sql: Sql, account: Account) {
   jar.set(sessionKey, token, { httpOnly: true, sameSite: "lax", secure: !dev && process.env.APP_LOCAL_MODE !== "1", path: "/", maxAge: 604800 });
 }
 
-export async function authenticate(username: string, password: string, register: boolean) {
+export async function authenticate(username: string, password: string, register: boolean, referral: unknown = null) {
   const sql = await db();
   if (register) {
-    if ([adminName, payerName, reviewerName].includes(username)) throw new InputError("此账号名称不可用");
-    const account = await first<Account>(sql, `INSERT INTO accounts(username,password_hash,bonus_cents,bonus_until)
-      SELECT $1,$2,bonus_cents,CASE WHEN bonus_cents>0 THEN now()+bonus_hours*interval '1 hour' END FROM settings
-      ON CONFLICT DO NOTHING RETURNING id,username,role`, [username, await encode(password)]);
-    if (!account) throw new InputError("此账号名称不可用");
+    checkReservedName(username);
+    if (referral !== null && !uuid(referral)) throw new InputError("此招募链接无效");
+    const hash = await encode(password);
+    const account = await sql.transaction(async (tx) => {
+      const created = await first<Pick<Account, "id" | "role">>(tx, `INSERT INTO accounts(username,password_hash,bonus_cents,bonus_until)
+        SELECT $1,$2,bonus_cents,CASE WHEN bonus_cents>0 THEN now()+bonus_hours*interval '1 hour' END FROM settings
+        ON CONFLICT DO NOTHING RETURNING id,role`, [username, hash]);
+      if (!created) throw new InputError("此账号名称不可用");
+      if (referral) {
+        const attributed = await first(tx, `INSERT INTO recruiting_referrals(account_id,link_id,rate_cents)
+          SELECT $1,l.id,c.rate_cents FROM recruiting_links l JOIN recruiting_channels c USING(owner_id)
+          WHERE l.id=$2 AND c.active FOR SHARE OF c RETURNING account_id`, [created.id, referral]);
+        if (!attributed) throw new InputError("此招募链接已停用或无效");
+      }
+      return created;
+    });
     await session(sql, account);
     return account.role;
   }

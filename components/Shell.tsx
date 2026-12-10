@@ -7,12 +7,13 @@ import { signOut } from "@/app/actions";
 export function Shell({ account, tabs = [], active, staff = false, children }: {
   account?: Account; tabs?: { id: string; title: string }[]; active?: string; staff?: boolean; children: ReactNode;
 }) {
-  const root = staff ? "/admin" : "/";
+  const partner = account?.role === "partner";
+  const root = staff ? "/admin" : partner ? "/partner" : "/";
   return <>
     <a className="skip" href="#content">跳到正文</a>
     <header className={staff ? "topbar staff" : "topbar"}>
       <div className="top-inner">
-        <Link className="brand" href={root}><span className="brand-mark"><ClipboardList size={19} /></span>{staff ? "运营工作台" : "接单平台"}</Link>
+        <Link className="brand" href={root}><span className="brand-mark"><ClipboardList size={19} /></span>{staff ? "运营工作台" : partner ? "链主工作台" : "接单平台"}</Link>
         {tabs.length > 0 && <nav aria-label={staff ? "管理导航" : "接单导航"}>{tabs.map((tab) =>
           <Link key={tab.id} aria-current={active === tab.id ? "page" : undefined} href={`${root}?view=${tab.id}`}>{tab.title}</Link>)}</nav>}
         <div className="identity">
