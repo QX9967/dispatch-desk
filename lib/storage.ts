@@ -12,6 +12,9 @@ const client = bucket ? new S3Client({
   forcePathStyle: Boolean(process.env.S3_ENDPOINT),
 }) : undefined;
 const folder = join(dataDir, "files");
+const localEnabled = process.env.NODE_ENV !== "production"
+  || process.env.APP_LOCAL_MODE === "1"
+  || process.env.APP_LOCAL_ATTACHMENTS === "1";
 const extensions = /\.(png|jpe?g|webp|pdf|zip)$/i;
 
 export function attachment(data: FormData) {
@@ -28,7 +31,7 @@ export async function saveAttachment(file: File) {
   if (client) {
     await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: contents, ContentType: "application/octet-stream" }));
   } else {
-    if (process.env.NODE_ENV === "production" && process.env.APP_LOCAL_MODE !== "1") throw new InputError("服务尚未配置附件存储，请提交成果链接");
+    if (!localEnabled) throw new InputError("服务尚未配置附件存储，请提交成果链接");
     await mkdir(folder, { recursive: true, mode: 0o700 });
     await writeFile(join(folder, key), contents, { flag: "wx", mode: 0o600 });
   }
@@ -41,5 +44,6 @@ export async function loadAttachment(key: string) {
     if (!result.Body) throw new Error("Empty object");
     return result.Body.transformToByteArray();
   }
+  if (!localEnabled) throw new Error("Local attachment storage is disabled");
   return new Uint8Array(await readFile(join(folder, key)));
 }
