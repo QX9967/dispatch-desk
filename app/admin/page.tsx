@@ -27,6 +27,7 @@ import { PlatformSettings } from "@/components/admin/PlatformSettings";
 export const metadata = { title: "平台总管理台" };
 
 const messages: Record<string,string> = {
+  "draft-deleted":"任务草稿已删除。",
   reviewed:"处理结果已记录。", saved:"已保存。", published:"课程版本已发布。", "settings-saved":"客服与新人奖励已保存。",
   created:"渠道已开通，主链接已生成。", started:"已认领付款批次。", paid:"已登记微信付款，批次明细已结清。", "points-issued":"渠道积分已登记兑换。",
 };

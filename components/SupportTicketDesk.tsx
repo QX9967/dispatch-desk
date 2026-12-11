@@ -34,8 +34,10 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
           <h2>问题详情</h2>
           <p className="meta">联系方式 <strong>{ticket.contact}</strong></p>
           <p className="verbatim">{ticket.description}</p>
-          <a className="external" href={attachment + "&preview=1"} target="_blank" rel="noreferrer">打开问题图片</a>
-          <a className="external" href={attachment}><FileDown size={16} aria-hidden="true" />{ticket.attachment_name}</a>
+          {ticket.attachment_name && <>
+            <a className="external" href={attachment + "&preview=1"} target="_blank" rel="noreferrer">打开问题图片</a>
+            <a className="external" href={attachment}><FileDown size={16} aria-hidden="true" />{ticket.attachment_name}</a>
+          </>}
         </section>
         <section className="surface body-section">
           <h2>工单处理</h2>

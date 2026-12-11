@@ -12,6 +12,8 @@ import { Empty, External, Status, SubmissionHistory } from "./Records";
 import { ReviewVideos } from "./admin/ReviewVideos";
 import { isVideoUrl } from "./worker/Primitives";
 import { TrainingScoreInput } from "./TrainingScoreInput";
+import { PendingReviewNav } from "./admin/PendingReviewNav";
+import { ReviewFeedback } from "./admin/ReviewFeedback";
 import "./review.css";
 
 export function ReviewBackLink({ source }: { source?: string }) {
@@ -23,15 +25,23 @@ function ReviewDecision({ item, submission, score, source }: {
   item: ReviewItem; submission?: string; score: boolean; source?: string;
 }) {
   const training = item.kind === "training";
+  const confirmation = {
+    basic: "确认通过试做并将成员定为基础资格？",
+    pro: "确认通过试做并将成员定为进阶资格？",
+    approved: item.status === "disputed" ? "确认申诉复核通过？" : "确认通过本次交付验收？",
+    rejected: item.status === "disputed" ? "确认维持不通过的复核结果？" : "确认将本次交付标记为不通过？",
+    redo: "确认退回重做？成员将收到处理说明和重做时限。",
+    revise: "确认退回修改？成员将收到处理说明和修改时限。",
+    cancelled: "确认关闭该逾期订单？",
+  };
   return <section className="surface body-section" aria-labelledby="decision-heading">
     <h2 id="decision-heading">审核处理</h2>
-    <ActionForm className="work-form" action={training ? reviewTraining : reviewOrder}>
+    <ActionForm className="work-form" action={training ? reviewTraining : reviewOrder} confirm={confirmation}>
       <input name="id" type="hidden" value={item.id} />
       {submission && <input name="submission" type="hidden" value={submission} />}
       {source && <input name="source" type="hidden" value={source} />}
       {score && <TrainingScoreInput />}
-      <label>{score ? "给成员的反馈" : "处理说明"}<textarea name="note" maxLength={1000} rows={3} required={score}
-        placeholder={score ? "填写通过依据、重做要求或修改意见" : "填写打回重做、修改、不通过或关闭的原因"} /></label>
+      <ReviewFeedback scored={score} />
       {item.status === "pending" && <label className="short-field">重做或修改时限（小时）<input name="hours" type="number" min={1} max={720} defaultValue={48} /></label>}
       <div className="actions">{training ? <>
         <button className="button" name="decision" value="basic">通过并定为基础</button>
@@ -66,8 +76,13 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
   const kind = source && Object.hasOwn(queueTypes,source) ? queueTypes[source as QueueType] : training ? "培训试做" : "订单详情";
   const appeal = order?.appeal_note ?? (order?.status === "disputed" ? order.resolution : null);
   const status = canReview && order && overdueReview(item) ? "已超时" : order && item.status === "pending" ? "待验收" : undefined;
+  const queueKind = training ? "training" : source === "appeal" || source === "overdue" || source === "delivery" ? source :
+    item.status === "disputed" ? "appeal" : overdueReview(item) || item.status === "expired" ? "overdue" : "delivery";
   return <>
-    <ReviewBackLink source={source} />
+    <div className="row-head">
+      <ReviewBackLink source={source} />
+      <PendingReviewNav kind={queueKind} id={item.id} />
+    </div>
     <div className="page-heading">
       <div><h1>{item.title}</h1><p className="meta">{kind} · {item.username} · {order?.team ?? channel ?? "直属成员"} · <span className="mono">{order?.code ?? item.id.slice(0,8).toUpperCase()}</span></p></div>
       <div className="actions">

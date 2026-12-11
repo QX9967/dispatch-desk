@@ -39,8 +39,22 @@ const entries = `
 `;
 
 export function queueLink(item: QueueEntry) {
-  if (item.kind==="materials") return "/admin?view=materials&item="+item.id;
-  return `/admin/review/${item.id}?source=${item.kind}`;
+  return reviewItemLink(item.kind,item.id);
+}
+
+export function reviewItemLink(kind: QueueType, id: string) {
+  return kind === "materials" ? "/admin?view=materials&item="+id : `/admin/review/${id}?source=${kind}`;
+}
+
+export async function pendingReviewNeighbors(kind: QueueType, id: string) {
+  return first<{ previous: string | null; next: string | null }>(await db(), `
+    WITH queue AS (SELECT id,date,pending FROM (${entries}) items WHERE kind=$1)
+    SELECT
+      (SELECT q.id FROM queue q WHERE q.pending AND (q.date,q.id)<(anchor.date,anchor.id)
+        ORDER BY q.date DESC,q.id DESC LIMIT 1) AS previous,
+      (SELECT q.id FROM queue q WHERE q.pending AND (q.date,q.id)>(anchor.date,anchor.id)
+        ORDER BY q.date,q.id LIMIT 1) AS next
+    FROM queue anchor WHERE anchor.id=$2`, [kind,id]);
 }
 
 export async function operationsQueue(kind: QueueType | null, status: string, q: string, page = 1, size = 40) {

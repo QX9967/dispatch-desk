@@ -98,9 +98,9 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   account_id uuid REFERENCES accounts(id),
   contact text NOT NULL,
   description text NOT NULL,
-  attachment_key text UNIQUE NOT NULL,
-  attachment_name text NOT NULL,
-  image_type text NOT NULL CHECK (image_type IN ('image/png','image/jpeg','image/webp','image/gif')),
+  attachment_key text UNIQUE,
+  attachment_name text,
+  image_type text CHECK (image_type IN ('image/png','image/jpeg','image/webp','image/gif')),
   created_at timestamptz NOT NULL DEFAULT now(),
   resolved_at timestamptz,
   resolved_by uuid REFERENCES accounts(id),
@@ -108,6 +108,16 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   CHECK ((resolved_at IS NULL AND resolved_by IS NULL AND resolution IS NULL)
     OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL AND resolution IS NOT NULL))
 );
+ALTER TABLE support_tickets ALTER COLUMN attachment_key DROP NOT NULL,
+  ALTER COLUMN attachment_name DROP NOT NULL, ALTER COLUMN image_type DROP NOT NULL;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='support_tickets'::regclass AND conname='support_ticket_attachment_check') THEN
+    ALTER TABLE support_tickets ADD CONSTRAINT support_ticket_attachment_check CHECK (
+      (attachment_key IS NULL AND attachment_name IS NULL AND image_type IS NULL)
+      OR (attachment_key IS NOT NULL AND attachment_name IS NOT NULL AND image_type IS NOT NULL)
+    );
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS support_tickets_open ON support_tickets(created_at DESC) WHERE resolved_at IS NULL;
 CREATE INDEX IF NOT EXISTS support_tickets_account ON support_tickets(account_id,created_at DESC) WHERE account_id IS NOT NULL;
 

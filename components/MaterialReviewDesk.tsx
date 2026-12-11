@@ -6,11 +6,15 @@ import { materialQueue, orderNumber } from "@/lib/workbench";
 import { ActionForm } from "./ActionForm";
 import { Empty, External } from "./Records";
 import { MaterialReportDetails } from "./MaterialReportDetails";
+import { PendingReviewNav } from "./admin/PendingReviewNav";
 
 export async function MaterialReviewDesk({ item }: { item?: string }) {
   const queue = await materialQueue(uuid(item) ? item : undefined);
   return <>
-    <Back href="/admin?view=review&type=materials">返回素材复核列表</Back>
+    <div className="row-head">
+      <Back href="/admin?view=review&type=materials">返回素材复核列表</Back>
+      {uuid(item) && <PendingReviewNav kind="materials" id={item} />}
+    </div>
     <div className="page-heading"><div><h1>素材复核工作台</h1><p>核对原片、工程和异常说明，处理后恢复计时或作废本单。</p></div><span className="count">{queue.filter(row => !row.verdict).length} 项待处理</span></div>
     <div className="list">
       {queue.length === 0 && <Empty>暂无待复核的素材申请。</Empty>}
@@ -28,7 +32,10 @@ export async function MaterialReviewDesk({ item }: { item?: string }) {
             {report.reviewed_at && <p className="meta">复核于 {dateTime(report.reviewed_at)} · {report.reviewer}</p>}
           </section>
           {!report.verdict && <section className="surface body-section"><h3>平台处理意见</h3>
-            <ActionForm action={reviewMaterial} className="work-form">
+            <ActionForm action={reviewMaterial} className="work-form" confirm={{
+              resume: "确认素材正常并恢复订单计时？",
+              void: "确认素材异常并作废本单？",
+            }}>
               <input type="hidden" name="id" value={report.id} />
               <label>处理说明<textarea name="reply" required rows={3} maxLength={1000} /></label>
               <div className="actions">

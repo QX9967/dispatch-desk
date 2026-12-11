@@ -3,7 +3,7 @@ import { db, first } from "./db";
 type TicketSummary = { id: string; description: string; created_at: Date; resolved_at: Date | null };
 export type SupportTicket = TicketSummary & {
   account_id: string | null; username: string | null; contact: string;
-  attachment_name: string; resolution: string | null; operator: string | null;
+  attachment_name: string | null; resolution: string | null; operator: string | null;
 };
 
 const pageSize = 30;

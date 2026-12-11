@@ -3,10 +3,11 @@
 import { useActionState, startTransition, type FormEvent, type ReactNode } from "react";
 import type { Result } from "@/app/actions";
 
-export function ActionForm({ action, children, className }: {
+export function ActionForm({ action, children, className, confirm }: {
   action: (state: Result, data: FormData) => Promise<Result>;
   children: ReactNode;
   className?: string;
+  confirm?: string | Record<string, string>;
 }) {
   const [result, dispatch, pending] = useActionState(action, null);
 
@@ -15,7 +16,10 @@ export function ActionForm({ action, children, className }: {
     if (pending) return;
     const data = new FormData(event.currentTarget);
     const sender = (event.nativeEvent as SubmitEvent).submitter;
-    if (sender instanceof HTMLButtonElement && sender.name) data.set(sender.name, sender.value);
+    const button = sender instanceof HTMLButtonElement ? sender : null;
+    if (button?.name) data.set(button.name, button.value);
+    const message = typeof confirm === "string" ? confirm : button && confirm?.[button.value];
+    if (message && !window.confirm(message)) return;
     startTransition(() => dispatch(data));
   }
 

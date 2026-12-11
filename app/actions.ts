@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { accountHome, authenticate, clearSession, requireAccount, requireStaff } from "@/lib/auth";
+import { authenticate, clearSession, loginDestination, requireAccount, requireStaff } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
@@ -20,13 +20,10 @@ const payer = () => requireStaff("points");
 
 export async function signIn(_: Result, data: FormData) {
   return run(async () => {
-    const register = data.get("mode") === "register";
+    if (data.get("mode") !== "register") return loginDestination(data);
     const referral = data.get("referral");
-    const { id, role } = await authenticate(usernameField(data), passwordField(data, register ? "register" : "login"), register, referral);
-    const task = data.get("task");
-    if (register) return referral ? learningPath(id) : "/?view=training";
-    if (role === "worker" && data.get("learn") === id) return learningPath(id);
-    return role === "worker" && uuid(task) ? `/?view=tasks&item=${task}` : accountHome(role);
+    const { id } = await authenticate(usernameField(data), passwordField(data, "register"), true, referral);
+    return referral ? learningPath(id) : "/?view=training";
   });
 }
 
@@ -206,6 +203,20 @@ export async function setTaskAvailability(_: Result, data: FormData) {
       await auditPlatform(tx,actor.id,enable ? "上架任务" : "下架任务",task,row.title);
     });
     return "/admin?view=tasks&item=" + task + "&done=saved";
+  });
+}
+
+export async function deleteTaskDraft(_: Result, data: FormData) {
+  return run(async () => {
+    const actor = await requireStaff("tasks");
+    const task = id(data);
+    await (await db()).transaction(async tx => {
+      const row = await first<{ title: string }>(tx, `DELETE FROM tasks t WHERE t.id=$1 AND t.is_draft
+        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.task_id=t.id) RETURNING title`, [task]);
+      if (!row) throw new InputError("仅可删除尚未发布且没有领取记录的任务草稿");
+      await auditPlatform(tx, actor.id, "删除任务草稿", task, row.title);
+    });
+    return "/admin?view=tasks&status=draft&done=draft-deleted";
   });
 }
 

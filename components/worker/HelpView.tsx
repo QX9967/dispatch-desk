@@ -92,7 +92,7 @@ export function HelpView() {
       </div>
     </div> : <section className="wb-panel">
       <h2>没有找到匹配的问答</h2>
-      <p>换一个关键词，或提交工单，把图片和问题描述发给客服。</p>
+      <p>换一个关键词，或提交工单向客服描述问题。</p>
       <div><Link className="button" href="/support">提交工单</Link></div>
     </section>}
   </>;

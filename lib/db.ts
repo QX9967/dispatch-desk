@@ -32,8 +32,12 @@ async function initialize(): Promise<Database> {
     await local.exec(schema);
     return { query: local.query.bind(local), transaction: local.transaction.bind(local) };
   }
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
-  const client = await pool.connect();
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8, connectionTimeoutMillis: 5000 });
+  pool.on("error", error => console.error("Idle database connection failed", error));
+  const client = await pool.connect().catch(async error => {
+    await pool.end();
+    throw error;
+  });
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(7623091)");

@@ -17,3 +17,12 @@ export type CourseContent = {
   practice_url: string | null; rubric_url: string | null;
   slides?: typeof defaultSlides; tools?: typeof defaultTools; agreement?: string;
 };
+
+export function missingCourseRequirements(content: CourseContent) {
+  return [
+    ["教程视频", content.tutorial_url],
+    ["练习素材", content.practice_url],
+    ["试做要求", content.tutorial],
+    ["验收文档", content.rubric_url],
+  ].filter(([, value]) => !value?.trim()).map(([label]) => label);
+}

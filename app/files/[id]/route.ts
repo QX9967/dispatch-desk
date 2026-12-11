@@ -16,7 +16,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const args = new URL(request.url).searchParams;
   const isTicket = args.get("support") === "1";
   const row = await first<{ attachment_key: string; attachment_name: string; screenshot: boolean; image_type: string | null }>(await db(),
-    isTicket ? `SELECT attachment_key,attachment_name,true AS screenshot,image_type FROM support_tickets WHERE id=$1 AND (account_id=$2 OR $3)` :
+    isTicket ? `SELECT attachment_key,attachment_name,true AS screenshot,image_type FROM support_tickets
+    WHERE id=$1 AND (account_id=$2 OR $3) AND attachment_key IS NOT NULL` :
     `SELECT attachment_key,attachment_name,false AS screenshot,NULL::text AS image_type
     FROM submissions WHERE id=$1 AND (account_id=$2 OR $3) AND attachment_key IS NOT NULL
     UNION ALL

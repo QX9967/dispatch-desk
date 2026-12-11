@@ -35,21 +35,20 @@ export async function submitSupportTicket(_: Result, data: FormData) {
     const contact = contactField(data);
     const description = field(data, "description", "问题描述", 4000);
     const file = attachment(data);
-    if (!file) throw new InputError("请上传问题图片");
-    const type = await imageType(file);
-    const save = await saveAttachment(file);
+    const type = file ? await imageType(file) : null;
+    const save = file ? await saveAttachment(file) : null;
     const inserted = await first(sql, `INSERT INTO support_tickets
       (id,account_id,contact,description,attachment_key,attachment_name,image_type)
       VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING RETURNING id`,
-    [ticket, accountId, contact, description, save, file.name, type]).catch(async error => {
+    [ticket, accountId, contact, description, save, file?.name ?? null, type]).catch(async error => {
       // The write may have reached the database even if the connection failed.
-      await sql.query("SELECT 1 FROM support_tickets WHERE attachment_key=$1", [save])
+      if (save) await sql.query("SELECT 1 FROM support_tickets WHERE attachment_key=$1", [save])
         .then(result => result.rows.length ? undefined : discardAttachment(save))
         .catch(() => undefined);
       throw error;
     });
     if (!inserted) {
-      await discardAttachment(save);
+      if (save) await discardAttachment(save);
       const existing = await first(sql, `SELECT id FROM support_tickets WHERE id=$1 AND
         account_id IS NOT DISTINCT FROM $2::uuid AND contact=$3 AND description=$4`, [ticket, accountId, contact, description]);
       if (!existing) throw new InputError("此工单表单已提交，请重新打开后再创建工单");

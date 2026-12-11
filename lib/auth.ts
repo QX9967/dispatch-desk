@@ -3,7 +3,8 @@ import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, first, type Sql } from "./db";
-import { InputError, uuid } from "./input";
+import { InputError, passwordField, usernameField, uuid } from "./input";
+import { learningPath } from "./recruiting";
 import { canStaff, type StaffRight } from "./platform-access";
 
 export type Account = { id: string; username: string; role: "worker" | "admin" | "payer" | "partner" | "staff"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null;
@@ -36,6 +37,16 @@ export async function createPartnerAccount(sql: Sql, username: string, password:
 
 export function accountHome(role: Account["role"]) {
   return role === "worker" ? "/" : role === "partner" ? "/partner" : "/admin";
+}
+
+export async function loginDestination(data: FormData) {
+  const { id, role } = await authenticate(usernameField(data), passwordField(data, "login"), false);
+  if (role === "worker") {
+    if (data.get("learn") === id) return learningPath(id);
+    const task = data.get("task");
+    if (uuid(task)) return `/?view=tasks&item=${task}`;
+  }
+  return accountHome(role);
 }
 
 async function compare(password: string, encoded: string) {

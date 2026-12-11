@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { field, InputError, optionalUrl } from "@/lib/input";
 import { courseDraft, liveCourse } from "@/lib/platform-course";
-import { defaultSlides, defaultTools, type CourseContent } from "@/lib/course-content";
+import { defaultSlides, defaultTools, missingCourseRequirements, type CourseContent } from "@/lib/course-content";
 import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
 import { auditPlatform } from "@/lib/platform-audit";
 
@@ -77,6 +77,8 @@ export async function publishCourseDraft(_: Result, data: FormData) {
       if (!draft || draft.revision !== token) throw new InputError("草稿已变更，请重新核对发布内容");
       const version = ((await liveCourse(tx))?.version ?? 0) + 1;
       const content = draft.content;
+      const missing = missingCourseRequirements(content);
+      if (missing.length) throw new InputError("发布前请补齐：" + missing.join("、"));
       await tx.query("INSERT INTO course_versions(version,content,note,published_by) VALUES($1,$2,$3,$4)",
         [version,JSON.stringify(content),note,actor.id]);
       await tx.query("UPDATE settings SET tutorial=$1,tutorial_url=$2,practice_url=$3,rubric_url=$4 WHERE id=1",

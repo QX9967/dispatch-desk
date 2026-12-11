@@ -36,12 +36,12 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         <Link className="wb-text-link" href="/support">提交其他问题</Link>
       </section>
     </> : <>
-      <PageHeading title="提交工单" description="提供问题图片和复现过程，方便客服定位。" />
+      <PageHeading title="提交工单" description="描述遇到的问题。有截图时可以一并上传。" />
       <section className="wb-panel wb-support-panel">
         <ActionForm action={submitSupportTicket} className="work-form">
           <input type="hidden" name="id" value={randomUUID()} />
-          <AttachmentInput label="问题图片（必填）" accept="image/png,image/jpeg,image/webp,image/gif" required dropzone />
-          <label>详细描述问题<textarea name="description" maxLength={4000} rows={5} required placeholder="写明在哪个页面、进行了什么操作、看到了什么结果" /></label>
+          <label>问题描述（必填）<textarea name="description" maxLength={4000} rows={5} required placeholder="写明在哪个页面、进行了什么操作、看到了什么结果" /></label>
+          <AttachmentInput label="问题图片（选填）" accept="image/png,image/jpeg,image/webp,image/gif" dropzone />
           <label>联系方式（邮箱或手机号）<input type="text" name="contact" maxLength={160} required /></label>
           <button className="button">提交工单 <Send size={16} aria-hidden="true" /></button>
         </ActionForm>

@@ -8,6 +8,7 @@ import { uuid } from "@/lib/input";
 import { signIn } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PasswordField } from "./PasswordField";
+import { LoginForm } from "./LoginForm";
 import "@/components/worker/theme.css";
 import "./auth.css";
 
@@ -38,6 +39,21 @@ export async function AuthScreen({ register = false, referral, task, learn }: {
   const channel = referred ? await activeReferral(referral) : undefined;
   const validReferral = channel && uuid(referral);
   const validTask = !register && uuid(task) ? task : null;
+  const fields = <>
+    {register && <input type="hidden" name="mode" value="register" />}
+    {validTask && <input type="hidden" name="task" value={validTask} />}
+    {learning && <input type="hidden" name="learn" value={learning} />}
+    {validReferral && <><input type="hidden" name="referral" value={referral} />
+      <p className="auth-referral"><ClipboardCheck size={16} aria-hidden="true" />通过「{channel.name}」的招募链接注册</p></>}
+    <div className="auth-field">
+      <label htmlFor="auth-username">账号</label>
+      <input id="auth-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
+        minLength={3} maxLength={40} aria-describedby={register ? "username-help" : undefined} required />
+      {register && <small id="username-help">3–40 位字母、数字、下划线或短横线</small>}
+    </div>
+    <PasswordField register={register} />
+    <button className="button auth-submit">{register ? "注册并进入培训" : "登录"} <ArrowRight size={17} aria-hidden="true" /></button>
+  </>;
 
   return <div className="auth-page">
     <header className="auth-header">
@@ -54,21 +70,9 @@ export async function AuthScreen({ register = false, referral, task, learn }: {
         {referred && !validReferral ? <div className="auth-unavailable">
           <p className="notice warning">这条招募链接已停用或无效，请向邀请人索取有效链接。</p>
           <Link className="button secondary" href="/register">通过普通入口注册</Link>
-        </div> : <ActionForm key={validReferral ? referral : validTask ?? "auth"} action={signIn} className="auth-form">
-          <input type="hidden" name="mode" value={register ? "register" : "login"} />
-          {validTask && <input type="hidden" name="task" value={validTask} />}
-          {learning && <input type="hidden" name="learn" value={learning} />}
-          {validReferral && <><input type="hidden" name="referral" value={referral} />
-            <p className="auth-referral"><ClipboardCheck size={16} aria-hidden="true" />通过「{channel.name}」的招募链接注册</p></>}
-          <div className="auth-field">
-            <label htmlFor="auth-username">账号</label>
-            <input id="auth-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
-              minLength={3} maxLength={40} aria-describedby={register ? "username-help" : undefined} required />
-            {register && <small id="username-help">3–40 位字母、数字、下划线或短横线</small>}
-          </div>
-          <PasswordField register={register} />
-          <button className="button auth-submit">{register ? "注册并进入培训" : "登录"} <ArrowRight size={17} aria-hidden="true" /></button>
-        </ActionForm>}
+        </div> : register ?
+          <ActionForm key={validReferral ? referral : "register"} action={signIn} className="auth-form">{fields}</ActionForm> :
+          <LoginForm key={validTask ?? learning ?? "login"}>{fields}</LoginForm>}
         <div className="auth-switch">
           <span>{register ? "已有接单账号？" : "第一次来接单？"}</span>
           <Link href={register ? "/login" : "/register"}>{register ? "去登录" : "立即注册"}</Link>

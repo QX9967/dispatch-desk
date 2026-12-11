@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Film, Plus } from "lucide-react";
-import { saveTask, setTaskAvailability } from "@/app/actions";
+import { deleteTaskDraft, saveTask, setTaskAvailability } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
-import { TaskDeadlineFields } from "@/components/TaskDeadlineFields";
+import { TaskScheduleFields } from "@/components/TaskDeadlineFields";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
 import { db } from "@/lib/db";
 import { uuid } from "@/lib/input";
@@ -27,6 +27,13 @@ const taskPath = (item?: string, edit?: string) => adminHref("tasks",{item,edit}
 const reference = (task: Task) => task.display_number ?? orderNumber(task.id);
 const video = (url: string) => /\.mp4(?:[?#]|$)/i.test(url);
 
+function DeleteDraft({ task }: { task: Task }) {
+  return <ActionForm action={deleteTaskDraft} confirm={`确认删除草稿「${task.title}」？删除后无法恢复。`}>
+    <input type="hidden" name="id" value={task.id} />
+    <button className="button secondary">删除草稿</button>
+  </ActionForm>;
+}
+
 function TaskMedia({ url, title }: { url: string | null; title: string }) {
   if (!url) return <div className="wb-task-preview"><Film size={28} aria-hidden="true" /><span>暂无预览</span></div>;
   if (video(url)) return <video className="adm-asset" controls preload="metadata" src={url} aria-label={title} />;
@@ -42,7 +49,7 @@ async function TaskEditor({ task }: { task?: Task }) {
   const storedMaterial = task?.material_url?.startsWith("/media/");
   return <>
     <Back href={taskPath(task?.id)}>{task ? "返回任务详情" : "返回任务列表"}</Back>
-    <AdminHeading title={task ? "编辑任务" : "新建任务"} />
+    <AdminHeading title={task ? "编辑任务" : "新建任务"}>{task?.is_draft && <DeleteDraft task={task} />}</AdminHeading>
     <TaskEditorPreview initial={{title:task?.title ?? "",reference:task?.display_number ?? "",seconds:task?.duration_seconds?.toString() ?? "",
       video:task?.preview_url ?? null,archive:task?.material_url ?? null}} courseVideo={published?.content.tutorial_url} courseArchive={published?.content.practice_url}>
         <ActionForm key={task?.id ?? "new"} action={saveTask} className="work-form">
@@ -54,16 +61,13 @@ async function TaskEditor({ task }: { task?: Task }) {
           </div>
           <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={5} defaultValue={task?.requirements} /></label>
           <div className="form-grid">
-            <label>原视频时长（秒）<input name="duration_seconds" type="number" min={1} max={1000} defaultValue={task?.duration_seconds ?? ""} /></label>
-            <label>领取名额<input name="capacity" type="number" min={1} max={10000} defaultValue={task?.capacity ?? 5} /></label>
-          </div>
-          <p className="form-note">填写时长后自动设为单人领取，首次交付按领取后 24 小时计算。面向新人的任务时长应在 {levels[0].cap} 秒以内。</p>
-          <div className="form-grid">
             <label>基础资格兑换金额（元）<input name="basic_price" inputMode="decimal" defaultValue={amount(task?.basic_cents ?? null)} /></label>
             <label>进阶资格兑换金额（元）<input name="pro_price" inputMode="decimal" defaultValue={amount(task?.pro_cents ?? null)} /></label>
           </div>
           <p className="form-note">只有填写了对应资格兑换金额的成员可以领取。</p>
-          <TaskDeadlineFields claimUntil={task ? dateTime(task.claim_until) : fromNow(24)} dueAt={task ? dateTime(task.due_at) : fromNow(72)} />
+          <TaskScheduleFields initialDuration={task?.duration_seconds?.toString() ?? ""} initialCapacity={task?.capacity ?? 5}
+            claimUntil={task ? dateTime(task.claim_until) : fromNow(24)} dueAt={task ? dateTime(task.due_at) : fromNow(72)}
+            newcomerLimit={levels[0].cap} />
           <h2>任务素材</h2>
           {course && <FilterTheme><FilterSelect name="material_source" label="素材来源" initial="upload" options={{upload:"上传文件或填写链接",course:"使用已发布课程资源"}} /></FilterTheme>}
           <div className="form-grid">
@@ -94,6 +98,7 @@ async function TaskDetail({ task, canReview, canBrowseWorker }: { task: Task; ca
     <AdminHeading title={task.title} summary={"任务编号 " + reference(task)}>
       <Status value={state === "live" ? "approved" : "pending"} label={states[state]} />
       <Link className="button" href={taskPath(task.id,"yes")}>{task.is_draft ? "编辑与发布" : "编辑任务"}</Link>
+      {task.is_draft && <DeleteDraft task={task} />}
       {state === "live" && canBrowseWorker && <Link className="button secondary" href={"/?view=tasks&item="+task.id}>在接单端查看</Link>}
       {!task.is_draft && (task.active || new Date(task.claim_until) > new Date()) && <ActionForm action={setTaskAvailability}>
         <input type="hidden" name="id" value={task.id} /><input type="hidden" name="enable" value={task.active ? "no" : "yes"} />
@@ -138,7 +143,10 @@ export async function TaskDesk({ args, page, canReview, canBrowseWorker }: { arg
       rows={tasks.map(task => ({id:task.id,cells:[reference(task),<strong>{task.title}</strong>,
         <Status value={task.state === "live" ? "approved" : "pending"} label={states[task.state]} />,
         task.duration_seconds ? task.duration_seconds + " 秒" : "—", task.is_draft ? "—" : task.remaining + " / " + task.capacity,
-        dateTime(task.claim_until),<Link className="adm-link" href={taskPath(task.id)}>{task.is_draft ? "查看草稿" : "查看"}</Link>]}))} />
+        dateTime(task.claim_until),<div className="actions">
+          <Link className="adm-link" href={taskPath(task.id)}>{task.is_draft ? "查看草稿" : "查看"}</Link>
+          {task.is_draft && <DeleteDraft task={task} />}
+        </div>]}))} />
     <AdminPages view="tasks" params={{q,status}} page={page} more={more} />
   </>;
 }
