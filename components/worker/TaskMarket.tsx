@@ -17,6 +17,7 @@ const hall = "/?view=tasks";
 const detailUrl = (id: string) => `${hall}&item=${id}`;
 const orderUrl = (id: string) => `/?view=orders&item=${id}`;
 const sizes = [12, 20, 40, 60];
+const taskCode = (task: Task) => "WM–" + (task.display_number ?? orderNumber(task.id));
 const taskPrice = (task: Task, account?: Account) => account?.role !== "worker" ? null : account.tier === "pro" ? task.pro_cents : account.tier === "basic" ? task.basic_cents : null;
 
 export async function TaskMarket({ account, progress, item, page, size, filter }: {
@@ -84,7 +85,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
               <TaskPreview url={task.preview_url} compact />
               {task.duration_seconds && <span className="wb-timecode">{task.duration_seconds} 秒</span>}
             </Link>
-            <div className="wb-task-body"><small className="mono">WM–{orderNumber(task.id)}</small>
+            <div className="wb-task-body"><small className="mono">{taskCode(task)}</small>
               <h3><Link href={detailUrl(task.id)}>{task.title}</Link></h3><p>{task.requirements}</p>
             </div>
             <div className="wb-task-foot">
@@ -120,7 +121,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
   ] : seconds ? [] : [["兑换金额", price === null ? "通过培训后可见" : money(price)]];
   return <>
     <BackLink href={hall}>任务大厅</BackLink>
-    <PageHeading title={task.title} description={`任务编号 WM–${orderNumber(task.id)}`} />
+    <PageHeading title={task.title} description={`任务编号 ${taskCode(task)}`} />
     <div className="wb-columns">
       <div className="wb-stack">
         <section className="wb-panel"><TaskPreview url={task.preview_url} />

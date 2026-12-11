@@ -68,6 +68,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
           <p className="verbatim">{order.resolution}</p>
           {order.status === "rework" && <small>{deadlineLabel} {dateTime(deadline)}（北京时间）</small>}
         </div>}
+        {order.appeal_note && <div className="notice info"><strong>申诉说明</strong><p className="verbatim">{order.appeal_note}</p></div>}
         <MaterialPanel order={order} reports={reports} now={now} />
         {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? revision + "后重新提交" : "提交订单成果"} />
           : <p className="notice warning">{deadlineLabel}时间已过。</p>)}

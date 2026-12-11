@@ -1,7 +1,8 @@
 "use server";
 
 import { run, type Result } from "@/lib/action-result";
-import { createPartnerAccount, requireAccount } from "@/lib/auth";
+import { createPartnerAccount, requireAccount, requireStaff } from "@/lib/auth";
+import { auditPlatform } from "@/lib/platform-audit";
 import { db, first } from "@/lib/db";
 import { channelMilestone, issueChannelPoints } from "@/lib/channel-points";
 import { cents, field, id, InputError, passwordField, shanghaiDate, usernameField } from "@/lib/input";
@@ -62,17 +63,22 @@ export async function saveSubLink(_: Result, data: FormData) {
 
 export async function confirmChannelPointIssue(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireAccount(["admin", "payer"]);
+    const actor = await requireStaff("points");
     const milestone = channelMilestone(field(data, "milestone", "流水类型", 4));
     if (milestone === null) throw new InputError("流水类型无效");
-    await issueChannelPoints(id(data), milestone, actor.id);
-    return "/admin?view=payouts&ledger=points&done=points-issued";
+    const order = id(data);
+    const reference = field(data,"reference","兑换编号",120);
+    await (await db()).transaction(async tx => {
+      await issueChannelPoints(order, milestone, actor.id, reference, tx);
+      await auditPlatform(tx,actor.id,milestone ? "登记里程碑奖励兑换" : "登记渠道积分兑换",order,reference);
+    });
+    return data.get("source") === "calculation" ? "/admin?view=points&item="+order+"&done=points-issued" : "/admin?view=payouts&ledger=points&done=points-issued";
   });
 }
 
 export async function startChannelBatch(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireAccount(["admin", "payer"]);
+    const actor = await requireStaff("points");
     const owner = id(data);
     const batchId = await (await db()).transaction(async tx => {
       const channel = await first<{ wechat: string }>(tx, "SELECT wechat FROM recruiting_channels WHERE owner_id=$1 FOR UPDATE", [owner]);
@@ -94,7 +100,7 @@ export async function startChannelBatch(_: Result, data: FormData) {
 
 export async function confirmChannelBatch(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireAccount(["admin", "payer"]);
+    const actor = await requireStaff("points");
     const batch = id(data);
     const reference = field(data, "reference", "微信转账流水", 120);
     const paidAt = data.get("paid_at") ? shanghaiDate(data, "paid_at", "实际付款时间") : null;

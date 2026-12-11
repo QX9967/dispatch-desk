@@ -1,0 +1,90 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { run, type Result } from "@/lib/action-result";
+import { requireStaff } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { field, InputError, optionalUrl } from "@/lib/input";
+import { courseDraft, liveCourse } from "@/lib/platform-course";
+import { defaultSlides, defaultTools, type CourseContent } from "@/lib/course-content";
+import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
+import { auditPlatform } from "@/lib/platform-audit";
+
+const where = "/admin?view=training";
+
+export async function saveCourseDraft(_: Result, data: FormData) {
+  return run(async () => {
+    const actor = await requireStaff("edit");
+    const sql = await db();
+    const token = field(data, "revision", "草稿版本", 36);
+    const title = field(data, "title", "课程名称", 100);
+    const intro = field(data, "intro", "课程简介", 1200);
+    const tutorial = field(data, "tutorial", "试做要求", 2500);
+    const agreement = field(data, "agreement", "素材使用说明", 2500, true);
+    const urls = {
+      tutorial_url: optionalUrl(data,"tutorial_url","教程视频链接"),
+      practice_url: optionalUrl(data,"practice_url","练习素材链接"),
+      rubric_url: optionalUrl(data,"rubric_url","验收文档链接"),
+    };
+    const tools = defaultTools.map((_, i) => ({
+      name: field(data,`tool_name_${i}`,"工具名称",60),
+      description: field(data,`tool_description_${i}`,"工具用途",160),
+      url: optionalUrl(data,`tool_url_${i}`,"工具下载链接") ?? "",
+    }));
+    if (tools.some(tool => !tool.url)) throw new InputError("请填写制作工具的下载链接");
+    const slideCopy = defaultSlides.map((_, i) => ({
+      title: field(data,`slide_title_${i}`,"配图标题",100),
+      text: field(data,`slide_text_${i}`,"配图说明",800),
+      alt: field(data,`slide_alt_${i}`,"图片描述",120),
+    }));
+    const assets = assetFiles(data, [
+      ["tutorial_file",["mp4"]], ["practice_file",["zip"]], ["rubric_file",["pdf"]],
+      ...defaultSlides.map((_, i) => [`slide_file_${i}`,["png","jpg","jpeg","webp"]] as const),
+    ]);
+    const stored: string[] = [];
+    await sql.transaction(async tx => {
+      // Both editing and publishing serialize on the settings row, including creation of the first draft.
+      await tx.query("SELECT id FROM settings WHERE id=1 FOR UPDATE");
+      const draft = await courseDraft(tx);
+      const live = await liveCourse(tx);
+      if (token !== (draft?.revision ?? String(live?.version))) throw new InputError("课程草稿已更新，请重新打开后编辑");
+      const former = draft?.content ?? live?.content;
+      const files = await storeAssets(tx, assets, "course", stored);
+      const content: CourseContent = {
+        title, intro, tutorial, agreement, tools,
+        tutorial_url: files.get("tutorial_file") ?? urls.tutorial_url ?? (data.get("keep_tutorial_url") === "yes" ? former?.tutorial_url : null) ?? null,
+        practice_url: files.get("practice_file") ?? urls.practice_url ?? (data.get("keep_practice_url") === "yes" ? former?.practice_url : null) ?? null,
+        rubric_url: files.get("rubric_file") ?? urls.rubric_url ?? (data.get("keep_rubric_url") === "yes" ? former?.rubric_url : null) ?? null,
+        slides: slideCopy.map((copy,i) => ({...copy,image:files.get(`slide_file_${i}`) ?? former?.slides?.[i]?.image ?? defaultSlides[i].image})),
+      };
+      await tx.query(`INSERT INTO course_draft(id,revision,content,edited_by) VALUES(1,$1,$2,$3)
+        ON CONFLICT (id) DO UPDATE SET revision=excluded.revision,content=excluded.content,edited_by=excluded.edited_by,edited_at=now()`,
+      [randomUUID(),JSON.stringify(content),actor.id]);
+      await auditPlatform(tx, actor.id, "保存课程草稿", title);
+    }).catch(async error => { await discardUnstoredAssets(sql,stored); throw error; });
+    return where + (data.get("intent") === "preview" ? "&item=draft" : "&done=saved");
+  });
+}
+
+export async function publishCourseDraft(_: Result, data: FormData) {
+  return run(async () => {
+    const actor = await requireStaff("release");
+    const note = field(data,"note","发布说明",1000);
+    const token = field(data,"revision","草稿版本",36);
+    const version = await (await db()).transaction(async tx => {
+      await tx.query("SELECT id FROM settings WHERE id=1 FOR UPDATE");
+      const draft = await courseDraft(tx);
+      if (!draft || draft.revision !== token) throw new InputError("草稿已变更，请重新核对发布内容");
+      const version = ((await liveCourse(tx))?.version ?? 0) + 1;
+      const content = draft.content;
+      await tx.query("INSERT INTO course_versions(version,content,note,published_by) VALUES($1,$2,$3,$4)",
+        [version,JSON.stringify(content),note,actor.id]);
+      await tx.query("UPDATE settings SET tutorial=$1,tutorial_url=$2,practice_url=$3,rubric_url=$4 WHERE id=1",
+        [content.tutorial,content.tutorial_url,content.practice_url,content.rubric_url]);
+      await tx.query("DELETE FROM course_draft WHERE id=1");
+      await auditPlatform(tx,actor.id,"发布课程",`V${version} · ${content.title}`,note);
+      return version;
+    });
+    return where + "&item=" + version + "&done=published";
+  });
+}

@@ -82,6 +82,7 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
             ["贡献学员", <Link href={"/partner?view=members&member=" + entry.account_id}>{entry.username}</Link>],
             ["本单有效时长", entry.seconds + " 秒"],
             ["兑换时间", briefDate(entry.issued_at)],
+            ["兑换流水", entry.issue_reference ?? "—"],
           ]} />
         </section>
         {related.length > 0 && <section className="wb-panel">

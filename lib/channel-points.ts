@@ -1,4 +1,4 @@
-import { db, first } from "./db";
+import { db, first, type Sql } from "./db";
 import { InputError, uuid } from "./input";
 import { queryValue, queryWindow, type QueryArgs } from "./partner-members";
 import { referralsPageSize } from "./recruiting";
@@ -7,12 +7,13 @@ export type ChannelBand = { level: number; start_seconds: number; end_seconds: n
 export type ChannelPoint = {
   order_id: string; owner_id: string; milestone: number; accepted_at: Date; issued_at: Date | null;
   seconds: number; seconds_before: string; point_tenths: number; title: string; account_id: string;
-  username: string; channel_name: string; issuer: string | null;
+  username: string; channel_name: string; issuer: string | null; issue_reference: string | null;
 };
 
-const pointSelect = `SELECT p.*,o.title,o.account_id,a.username,c.name AS channel_name,i.username AS issuer
+const pointSelect = `SELECT p.*,o.title,o.account_id,a.username,c.name AS channel_name,i.username AS issuer,receipt.reference AS issue_reference
   FROM channel_point_entries p JOIN orders o ON o.id=p.order_id JOIN accounts a ON a.id=o.account_id
-  JOIN recruiting_channels c ON c.owner_id=p.owner_id LEFT JOIN accounts i ON i.id=p.issued_by`;
+  JOIN recruiting_channels c ON c.owner_id=p.owner_id LEFT JOIN accounts i ON i.id=p.issued_by
+  LEFT JOIN channel_point_issues receipt ON receipt.order_id=p.order_id AND receipt.milestone=p.milestone`;
 
 export const channelPointPath = (id: string, milestone: number) =>
   "/partner?view=points&order=" + id + (milestone ? "&milestone=" + milestone : "");
@@ -71,10 +72,10 @@ export async function channelPointDetail(owner: string, order: string, milestone
   return { entry, segments, related: entries.filter(line => line.milestone !== milestone) };
 }
 
-export async function issueChannelPoints(order: string, milestone: number, actor: string) {
-  const issued = await first(await db(), `INSERT INTO channel_point_issues(order_id,milestone,issued_by)
-    SELECT order_id,milestone,$3 FROM channel_point_entries
+export async function issueChannelPoints(order: string, milestone: number, actor: string, reference: string, sql: Sql) {
+  const issued = await first(sql, `INSERT INTO channel_point_issues(order_id,milestone,issued_by,reference)
+    SELECT order_id,milestone,$3,$4 FROM channel_point_entries
     WHERE order_id=$1 AND milestone=$2 AND issued_at IS NULL
-    ON CONFLICT DO NOTHING RETURNING issued_at`, [order, milestone, actor]);
+    ON CONFLICT DO NOTHING RETURNING issued_at`, [order, milestone, actor, reference]);
   if (!issued) throw new InputError("此笔积分不存在或已兑换");
 }

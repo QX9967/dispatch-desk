@@ -1,6 +1,6 @@
-import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { File } from "node:buffer";
-import { mkdir, open, rm } from "node:fs/promises";
+import { mkdir, open, rm, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -20,8 +20,8 @@ const localEnabled = process.env.NODE_ENV !== "production"
   || process.env.APP_LOCAL_MODE === "1"
   || process.env.APP_LOCAL_ATTACHMENTS === "1";
 
-export function attachment(data: FormData) {
-  const file = data.get("file");
+export function attachment(data: FormData, field = "file") {
+  const file = data.get(field);
   if (!(file instanceof File) || file.size === 0) return null;
   if (file.size > attachmentLimitBytes) throw new InputError(attachmentSizeError);
   if (file.name.length > 255) throw new InputError("附件名称不能超过 255 个字符");
@@ -48,15 +48,24 @@ export async function saveAttachment(file: File) {
   return key;
 }
 
-export async function loadAttachment(key: string): Promise<ReadableStream<Uint8Array>> {
+export async function attachmentBytes(key: string) {
   if (client) {
-    const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const result = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return result.ContentLength;
+  }
+  if (!localEnabled) throw new Error("Local attachment storage is disabled");
+  return (await stat(join(folder, key))).size;
+}
+
+export async function loadAttachment(key: string, range?: { start: number; end: number }): Promise<ReadableStream<Uint8Array>> {
+  if (client) {
+    const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: range ? `bytes=${range.start}-${range.end}` : undefined }));
     if (!result.Body) throw new Error("Empty object");
     return result.Body.transformToWebStream();
   }
   if (!localEnabled) throw new Error("Local attachment storage is disabled");
   const file = await open(join(folder, key), "r");
-  return Readable.toWeb(file.createReadStream()) as unknown as ReadableStream<Uint8Array>;
+  return Readable.toWeb(file.createReadStream(range)) as unknown as ReadableStream<Uint8Array>;
 }
 
 export async function discardAttachment(key: string) {

@@ -3,6 +3,8 @@ import { ArrowRight, Boxes, PackageOpen, Play, Wrench } from "lucide-react";
 import { submitTraining } from "@/app/actions";
 import { External, Status } from "@/components/Records";
 import type { Account } from "@/lib/auth";
+import type { CourseContent } from "@/lib/course-content";
+import { liveCourse } from "@/lib/platform-course";
 import { db, first } from "@/lib/db";
 import { dateTime, history, money, settings, type Settings } from "@/lib/records";
 import { referralLabel, workerReferral } from "@/lib/recruiting";
@@ -20,7 +22,7 @@ function Tutorial({ url }: { url: string }) {
   </WorkspaceDialog> : <External url={url}>观看教程</External>;
 }
 
-function CourseResources({ config }: { config: Settings }) {
+function CourseResources({ config, course }: { config: Settings; course?: CourseContent }) {
   return <section className="wb-section">
     <div className="wb-section-head"><h2>课程资源</h2><p>项目 1 · 白模动作校正</p></div>
     <div className="wb-resources">
@@ -29,8 +31,8 @@ function CourseResources({ config }: { config: Settings }) {
         {config.practice_url ? <External url={config.practice_url}>下载素材包</External> : <small>素材待发布</small>}
       </article>
       <article className="wb-panel"><Wrench size={21} aria-hidden="true" />
-        <div><h3>制作工具</h3><p>Blender、PotPlayer、剪映</p></div>
-        <CourseTools />
+        <div><h3>制作工具</h3></div>
+        <CourseTools tools={course?.tools} />
       </article>
       <article className="wb-panel"><Play size={21} aria-hidden="true" />
         <div><h3>全流程教程</h3><p>数渡小梦白模制作录屏</p></div>
@@ -40,14 +42,17 @@ function CourseResources({ config }: { config: Settings }) {
   </section>;
 }
 
-export async function TrainingView({ account, preview, learning, justSubmitted }: { account?: Account; preview?: boolean; learning?: boolean; justSubmitted?: boolean }) {
+export async function TrainingView({ account, preview, learning, justSubmitted, courseOverride }: { account?: Account; preview?: boolean; learning?: boolean; justSubmitted?: boolean; courseOverride?: CourseContent }) {
   const worker = account?.role === "worker" ? account : undefined;
-  const [config, training, records, referral] = await Promise.all([
+  const [settingsRow, training, records, referral, published] = await Promise.all([
     settings(),
     worker ? db().then(sql => first<{ status: string; rework_until: Date | null }>(sql, "SELECT * FROM training WHERE account_id=$1", [worker.id])) : undefined,
     worker ? history(worker.id, null) : [],
     worker ? workerReferral(worker.id) : undefined,
+    courseOverride ? undefined : liveCourse(),
   ]);
+  const course = courseOverride ?? published?.content;
+  const config = { ...settingsRow, ...course };
   const fullCourse = account || preview;
   const revision = revisionAction(records[0]?.training_decision);
   return <>
@@ -59,8 +64,8 @@ export async function TrainingView({ account, preview, learning, justSubmitted }
     <section className="wb-course">
       <div className="wb-course-copy">
         <span><Boxes size={17} aria-hidden="true" />新人培训 · 入门课程</span>
-        <h2>AI 视频白模实训</h2>
-        <p>对照原片校正角色动作与画面，制作并提交第一份白模作品。</p>
+        <h2>{course?.title ?? "AI 视频白模实训"}</h2>
+        <p>{course?.intro ?? "对照原片校正角色动作与画面，制作并提交第一份白模作品。"}</p>
         <div className="actions">
           {fullCourse ? config.tutorial_url ? <Tutorial url={config.tutorial_url} /> : <a className="button wb-warm" href="#training-work">查看试做要求 <ArrowRight size={15} /></a>
             : <Link className="button wb-warm" href="/login">登录并进入培训 <ArrowRight size={15} /></Link>}
@@ -69,20 +74,21 @@ export async function TrainingView({ account, preview, learning, justSubmitted }
       </div>
       <FrameCompare />
     </section>
-    <ConceptGallery />
+    <ConceptGallery slides={course?.slides} />
     {fullCourse && <>
-      <CourseResources config={config} />
+      <CourseResources config={config} course={course} />
       <div className="wb-columns wb-section" id="training-work">
         <div className="wb-stack">
           <section className="wb-panel"><h2>试做要求</h2>
             {referral && worker && <p className="meta">招募核对编号 <span className="mono">{referralLabel(worker.id)}</span></p>}
             <p className="verbatim">{config.tutorial}</p>
+            {course?.agreement && <details><summary>素材使用说明</summary><p className="verbatim">{course.agreement}</p></details>}
             {account?.bonus_until && <p className="notice info">新人奖励 {money(account.bonus_cents)}，首次有效提交截止 {dateTime(account.bonus_until)}（北京时间）。</p>}
             {training?.status === "rework" && training.rework_until && <p className="notice warning">试做已打回{revision}。新人奖励的版本提交截止为 {dateTime(training.rework_until)}，超过时限仍可重新提交试做。</p>}
             {training?.status === "approved" && <Link className="button" href="/?view=tasks">去任务大厅 <ArrowRight size={16} /></Link>}
             {training?.status === "pending" && <p className="notice info">试做已提交，请等待人工审核。</p>}
           </section>
-          {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} learning={learning} label={training ? `${revision}后重新提交试做` : "提交试做"} />}
+          {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} learning={learning} courseVersion={published?.version} label={training ? `${revision}后重新提交试做` : "提交试做"} />}
           {worker && <DeliveryHistory records={records} />}
         </div>
         <aside className="wb-stack">

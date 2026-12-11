@@ -1,0 +1,91 @@
+import { db, first } from "./db";
+import { orderNumber } from "./workbench";
+import type { ReviewItem } from "./review";
+
+export const queueTypes = {
+  training: "培训试做", materials: "素材异常", delivery: "正式交付", appeal: "申诉复核", overdue: "交付逾期",
+} as const;
+export type QueueType = keyof typeof queueTypes;
+export type QueueEntry = { id: string; kind: QueueType; title: string; username: string; team: string; code: string; date: Date; pending: boolean };
+
+const channel = `LEFT JOIN recruiting_referrals ar ON ar.account_id=a.id
+  LEFT JOIN recruiting_links l ON l.id=ar.link_id LEFT JOIN recruiting_channels c ON c.owner_id=l.owner_id`;
+const team = "coalesce(c.name,'直属成员')";
+const code = "coalesce(t.display_number,upper(left(o.id::text,8)))";
+
+const entries = `
+  SELECT a.id,'training'::text AS kind,'新人试做'::text AS title,a.username,${team} AS team,upper(left(a.id::text,8)) AS code,
+    s.created_at AS date,t.status='pending' AS pending
+  FROM training t JOIN accounts a ON a.id=t.account_id ${channel}
+  JOIN LATERAL (SELECT created_at FROM submissions WHERE account_id=a.id AND order_id IS NULL ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
+  UNION ALL
+  SELECT m.id,'materials',o.title,a.username,${team},${code},m.created_at,m.verdict IS NULL
+  FROM material_reports m JOIN orders o ON o.id=m.order_id JOIN accounts a ON a.id=o.account_id
+  JOIN tasks t ON t.id=o.task_id ${channel}
+  UNION ALL
+  SELECT o.id,'delivery',o.title,a.username,${team},${code},coalesce(s.created_at,o.resolved_at,o.created_at),o.status='pending'
+  FROM orders o JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  LEFT JOIN LATERAL (SELECT created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
+  WHERE s.created_at IS NOT NULL OR o.status IN ('approved','rejected','disputed','pending','rework')
+  UNION ALL
+  SELECT o.id,'appeal',o.title,a.username,${team},${code},coalesce(o.appealed_at,o.resolved_at,o.created_at),o.status='disputed'
+  FROM orders o JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  WHERE o.appealed_at IS NOT NULL OR o.status='disputed'
+  UNION ALL
+  SELECT o.id,'overdue',o.title,a.username,${team},${code},coalesce(o.rework_until,o.due_at),
+    o.status IN ('claimed','rework')
+  FROM orders o JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  WHERE o.status='expired' OR (o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now())
+`;
+
+export function queueLink(item: QueueEntry) {
+  if (item.kind==="materials") return "/admin?view=materials&item="+item.id;
+  return `/admin/review/${item.id}?source=${item.kind}`;
+}
+
+export async function operationsQueue(kind: QueueType | null, status: string, q: string, page = 1, size = 40) {
+  const { rows } = await (await db()).query<QueueEntry>(`
+    SELECT * FROM (${entries}) items WHERE ($1::text IS NULL OR kind=$1)
+    AND ($2='all' OR pending=($2='pending'))
+    AND ($3='' OR position(lower($3::text) IN lower(concat_ws(' ',id::text,code,title,username,team)))>0)
+    ORDER BY CASE WHEN pending THEN date END ASC, date DESC,id,kind LIMIT $4 OFFSET $5`,[kind,status,q,size+1,(page-1)*size]);
+  return { rows:rows.slice(0,size), more:rows.length>size };
+}
+
+export async function queueCounts() {
+  return (await (await db()).query<{ kind: QueueType; count: number; oldest: Date }>(`
+    SELECT kind,count(*)::int,min(date) AS oldest FROM (${entries}) items WHERE pending GROUP BY kind`)).rows;
+}
+
+export async function operationsStats() {
+  return (await first<{ open: number; in_flight: number; today: number; points: number }>(await db(),`
+    SELECT (SELECT count(*)::int FROM tasks t WHERE active AND NOT is_draft AND claim_until>now()
+          AND capacity>(SELECT count(*) FROM orders o WHERE o.task_id=t.id AND o.status NOT IN ('cancelled','expired'))) AS open,
+      (SELECT count(*)::int FROM orders WHERE status IN ('inspection','claimed','material_review','pending','rework','disputed')) AS in_flight,
+      (SELECT coalesce(sum(duration_seconds),0)::double precision FROM orders WHERE status='approved'
+        AND resolved_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai') AS today,
+      ((SELECT coalesce(sum(o.point_tenths),0) FROM payouts p JOIN orders o ON o.id=p.order_id WHERE p.status<>'paid')
+      + (SELECT coalesce(sum(point_tenths),0) FROM channel_point_entries WHERE issued_at IS NULL))::double precision AS points`))!;
+}
+
+export type OrderReview = ReviewItem & {
+  preview_url: string | null; material_url: string | null; duration_seconds: number | null;
+  appeal_note: string | null; appealed_at: Date | null; appeal_resolved_at: Date | null; team: string; code: string;
+  pending: boolean; original_note: string | null;
+};
+
+export async function orderReview(id: string, source?: string) {
+  const detail = await first<OrderReview>(await db(), `
+    SELECT o.*,a.username,${team} AS team,${code} AS code,o.created_at AS date,'order' AS kind,
+      s.review_note AS original_note,
+      CASE WHEN $2='appeal' THEN o.status='disputed'
+        WHEN $2='overdue' THEN o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now()
+        WHEN $2='delivery' THEN o.status='pending'
+        ELSE o.status IN ('pending','disputed') OR (o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now())
+      END AS pending
+    FROM orders o JOIN accounts a ON a.id=o.account_id JOIN tasks t ON t.id=o.task_id ${channel}
+    LEFT JOIN LATERAL (SELECT review_note FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
+    WHERE o.id=$1`,[id,source??""]);
+  if (!detail) return;
+  return {...detail,code:detail.code || orderNumber(id)};
+}

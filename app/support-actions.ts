@@ -2,7 +2,8 @@
 
 import type { File } from "node:buffer";
 import { run, type Result } from "@/lib/action-result";
-import { currentAccount, requireAccount } from "@/lib/auth";
+import { currentAccount, requireStaff } from "@/lib/auth";
+import { auditPlatform } from "@/lib/platform-audit";
 import { db, first } from "@/lib/db";
 import { field, id, InputError } from "@/lib/input";
 import { attachment, discardAttachment, saveAttachment } from "@/lib/storage";
@@ -59,12 +60,15 @@ export async function submitSupportTicket(_: Result, data: FormData) {
 
 export async function resolveSupportTicket(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireAccount(["admin"]);
+    const actor = await requireStaff("support");
     const ticket = id(data);
     const resolution = field(data, "resolution", "处理说明", 4000);
-    const updated = await first(await db(), `UPDATE support_tickets SET resolution=$2,resolved_at=now(),resolved_by=$3
-      WHERE id=$1 AND resolved_at IS NULL RETURNING id`, [ticket, resolution, actor.id]);
-    if (!updated) throw new InputError("工单已处理或不存在");
+    await (await db()).transaction(async tx => {
+      const updated = await first(tx, `UPDATE support_tickets SET resolution=$2,resolved_at=now(),resolved_by=$3
+        WHERE id=$1 AND resolved_at IS NULL RETURNING id`, [ticket, resolution, actor.id]);
+      if (!updated) throw new InputError("工单已处理或不存在");
+      await auditPlatform(tx,actor.id,"处理使用帮助工单",ticket);
+    });
     return "/admin?view=support&item=" + ticket + "&done=reviewed";
   });
 }

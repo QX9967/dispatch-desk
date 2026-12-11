@@ -31,6 +31,7 @@ export function SubmissionHistory({ records }: { records: Submission[] }) {
   return <div className="history" aria-label="提交记录">
     {records.map((record, index) => <div className="history-line" key={record.id}>
       <div className="meta"><strong>第 {records.length - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
+        {record.course_version && <span>课程 V{record.course_version}</span>}
         {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}
         {record.revision_kind && <span>打回{revisionAction(record.revision_kind)}</span>}</div>
       <div className="links">{record.url && <External url={record.url}>打开成果链接</External>}

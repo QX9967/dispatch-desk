@@ -4,8 +4,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, first, type Sql } from "./db";
 import { InputError, uuid } from "./input";
+import { canStaff, type StaffRight } from "./platform-access";
 
-export type Account = { id: string; username: string; role: "worker" | "admin" | "payer" | "partner"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null };
+export type Account = { id: string; username: string; role: "worker" | "admin" | "payer" | "partner" | "staff"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null;
+  staff_rights?: StaffRight[] | null; staff_name?: string | null };
 const derive = promisify(scrypt);
 const sessionKey = "dispatch_session";
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -15,19 +17,19 @@ const payerName = process.env.PAYER_USERNAME || "payer";
 const reviewerName = process.env.REVIEWER_USERNAME;
 const dummy = "00000000000000000000000000000000:" + "00".repeat(64);
 
-async function encode(password: string) {
+export async function encodePassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   return salt + ":" + (await derive(password, salt, 64) as Buffer).toString("hex");
 }
 
-function checkReservedName(username: string) {
+export function checkReservedName(username: string) {
   if ([adminName, payerName, reviewerName].includes(username)) throw new InputError("此账号名称不可用");
 }
 
 export async function createPartnerAccount(sql: Sql, username: string, password: string) {
   checkReservedName(username);
   const account = await first<{ id: string }>(sql, `INSERT INTO accounts(username,password_hash,role)
-    VALUES($1,$2,'partner') ON CONFLICT DO NOTHING RETURNING id`, [username, await encode(password)]);
+    VALUES($1,$2,'partner') ON CONFLICT DO NOTHING RETURNING id`, [username, await encodePassword(password)]);
   if (!account) throw new InputError("此账号名称不可用");
   return account.id;
 }
@@ -44,14 +46,23 @@ async function compare(password: string, encoded: string) {
 export async function currentAccount() {
   const token = (await cookies()).get(sessionKey)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
-  return first<Account>(await db(), `SELECT a.id, a.username, a.role, a.tier, a.bonus_cents, a.bonus_until
-    FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [sha(token)]);
+  return first<Account>(await db(), `SELECT a.id,a.username,a.role,a.tier,a.bonus_cents,a.bonus_until,r.rights AS staff_rights,st.display_name AS staff_name
+    FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN platform_staff st ON st.account_id=a.id
+    LEFT JOIN platform_roles r ON r.id=st.role_id
+    WHERE s.token_hash=$1 AND s.expires_at>now() AND (a.role<>'staff' OR st.enabled)`, [sha(token)]);
 }
 
 export async function requireAccount(roles: Account["role"][]) {
   const account = await currentAccount();
   if (!account) redirect("/login");
   if (!roles.includes(account.role)) throw new InputError("当前账号没有此操作权限");
+  return account;
+}
+
+export async function requireStaff(right: StaffRight) {
+  const account = await currentAccount();
+  if (!account) redirect("/login");
+  if (!canStaff(account, right)) throw new InputError("当前账号没有此操作权限");
   return account;
 }
 
@@ -69,7 +80,7 @@ export async function authenticate(username: string, password: string, register:
   if (register) {
     checkReservedName(username);
     if (referral !== null && !uuid(referral)) throw new InputError("此招募链接无效");
-    const hash = await encode(password);
+    const hash = await encodePassword(password);
     const account = await sql.transaction(async (tx) => {
       const created = await first<Pick<Account, "id" | "role">>(tx, `INSERT INTO accounts(username,password_hash,bonus_cents,bonus_until)
         SELECT $1,$2,bonus_cents,CASE WHEN bonus_cents>0 THEN now()+bonus_hours*interval '1 hour' END FROM settings
@@ -98,10 +109,13 @@ export async function authenticate(username: string, password: string, register:
     : username === payerName ? process.env.PAYER_PASSWORD : username === reviewerName ? process.env.REVIEWER_PASSWORD : undefined;
   if (!account && staffPassword && staffPassword.length >= 12 && password === staffPassword) {
     const role = username === payerName ? "payer" : "admin";
-    await sql.query("INSERT INTO accounts(username,password_hash,role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [username, await encode(password), role]);
+    await sql.query("INSERT INTO accounts(username,password_hash,role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [username, await encodePassword(password), role]);
     account = await first<Account & { password_hash: string }>(sql, "SELECT * FROM accounts WHERE username=$1", [username]);
   }
   if (!(await compare(password, account?.password_hash ?? dummy)) || !account) throw new InputError("账号或密码不正确");
+  if (account.role === "staff" && !await first(sql, "SELECT 1 FROM platform_staff WHERE account_id=$1 AND enabled", [account.id])) {
+    throw new InputError("此后台账号已停用");
+  }
   await sql.query("DELETE FROM login_attempts WHERE bucket=$1", [bucket]);
   await session(sql, account);
   return { id: account.id, role: account.role };

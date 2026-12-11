@@ -313,3 +313,95 @@ BEGIN
   ON CONFLICT (order_id) DO NOTHING;
 END
 $migration$;
+
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='accounts'::regclass
+    AND conname='accounts_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%staff%') THEN
+    ALTER TABLE accounts DROP CONSTRAINT accounts_role_check;
+    ALTER TABLE accounts ADD CONSTRAINT accounts_role_check CHECK (role IN ('worker','admin','payer','partner','staff'));
+  END IF;
+END
+$migration$;
+
+CREATE TABLE IF NOT EXISTS platform_roles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL UNIQUE,
+  rights text[] NOT NULL CHECK (rights <@ ARRAY['tasks','review','people','points','course','edit','release','support']::text[])
+);
+INSERT INTO platform_roles(id,name,rights) VALUES
+ ('20000000-0000-0000-0000-000000000001','任务运营',ARRAY['tasks','people']),
+ ('20000000-0000-0000-0000-000000000002','平台审核员',ARRAY['review','course']),
+ ('20000000-0000-0000-0000-000000000003','积分专员',ARRAY['points']),
+ ('20000000-0000-0000-0000-000000000004','课程编辑',ARRAY['course','edit']),
+ ('20000000-0000-0000-0000-000000000005','课程发布负责人',ARRAY['course','release'])
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS platform_staff (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id),
+  role_id uuid NOT NULL REFERENCES platform_roles(id),
+  display_name text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS platform_audit (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id uuid NOT NULL REFERENCES accounts(id),
+  action text NOT NULL,
+  target text NOT NULL,
+  note text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS platform_audit_at ON platform_audit(created_at DESC);
+
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS display_number text;
+DO $migration$
+DECLARE quote_check text;
+BEGIN
+  SELECT conname INTO quote_check FROM pg_constraint
+  WHERE conrelid='tasks'::regclass AND contype='c'
+    AND pg_get_constraintdef(oid) LIKE '%basic_cents IS NOT NULL%pro_cents IS NOT NULL%'
+    AND pg_get_constraintdef(oid) NOT LIKE '%is_draft%';
+  IF quote_check IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE tasks DROP CONSTRAINT %I', quote_check);
+    ALTER TABLE tasks ADD CONSTRAINT tasks_published_quote_check CHECK (is_draft OR basic_cents IS NOT NULL OR pro_cents IS NOT NULL);
+  END IF;
+END
+$migration$;
+CREATE UNIQUE INDEX IF NOT EXISTS tasks_display_number ON tasks(display_number) WHERE display_number IS NOT NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS appealed_at timestamptz;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS appeal_note text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS appeal_resolved_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS platform_assets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  attachment_key uuid NOT NULL UNIQUE,
+  name text NOT NULL,
+  content_type text NOT NULL,
+  size_bytes integer NOT NULL CHECK (size_bytes > 0),
+  purpose text NOT NULL CHECK (purpose IN ('task','course'))
+);
+
+CREATE TABLE IF NOT EXISTS course_versions (
+  version integer PRIMARY KEY CHECK (version > 0),
+  content jsonb NOT NULL,
+  note text NOT NULL,
+  published_by uuid REFERENCES accounts(id),
+  published_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO course_versions(version,content,note)
+SELECT 1,jsonb_build_object('title','AI 视频白模实训','intro','对照原片校正角色动作与画面，制作并提交第一份白模作品。',
+  'tutorial',tutorial,'tutorial_url',tutorial_url,'practice_url',practice_url,'rubric_url',rubric_url),'初始课程'
+FROM settings WHERE id=1 ON CONFLICT (version) DO NOTHING;
+CREATE TABLE IF NOT EXISTS course_draft (
+  id integer PRIMARY KEY CHECK (id=1),
+  revision uuid NOT NULL DEFAULT gen_random_uuid(),
+  content jsonb NOT NULL,
+  edited_by uuid NOT NULL REFERENCES accounts(id),
+  edited_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS course_version integer REFERENCES course_versions(version);
+ALTER TABLE channel_point_issues ADD COLUMN IF NOT EXISTS reference text;
+
+CREATE INDEX IF NOT EXISTS submissions_order_recent ON submissions(order_id,created_at DESC,id DESC) WHERE order_id IS NOT NULL;

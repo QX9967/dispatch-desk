@@ -15,13 +15,14 @@ export function DeliveryRules({ rubric }: { rubric?: string | null }) {
   </>;
 }
 
-export function DeliveryForm({ action, orderId, label, learning }: {
-  action: (state: Result, data: FormData) => Promise<Result>; orderId?: string; label: string; learning?: boolean;
+export function DeliveryForm({ action, orderId, label, learning, courseVersion }: {
+  action: (state: Result, data: FormData) => Promise<Result>; orderId?: string; label: string; learning?: boolean; courseVersion?: number;
 }) {
   return <section id="delivery" className="wb-panel"><h2>{label}</h2>
     <ActionForm action={action} className="work-form">
       {orderId && <input type="hidden" name="id" value={orderId} />}
       {learning && <input type="hidden" name="learning" value="yes" />}
+      {courseVersion && <input type="hidden" name="course_version" value={courseVersion} />}
       <AttachmentInput label="上传附件" dropzone />
       <details className="wb-delivery-link">
         <summary>使用成果链接交付</summary>

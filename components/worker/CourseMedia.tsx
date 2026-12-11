@@ -4,13 +4,7 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight, ChevronsLeftRight } from "lucide-react";
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 
-const concepts = [
-  ["用简单形体搭出人物", "白模把角色、道具或场景搭成基础 3D 结构。用球体和方块就能检查前后位置、身体比例和抱臂姿态。", "由几何体搭成的两个人物"],
-  ["白模在 AI 视频里做什么？", "先确定角色轮廓、比例和位置，再检查人物动起来是否符合参考。结构清晰的白模可作为视频和动画制作的参考。", "由方块身体和球形头部组成的人物"],
-  ["为什么还要在 Blender 里手调？", "用 Blender 检查破面、重叠和多余的面，再修正角色的比例和姿态。", "原片与简化场景对照"],
-  ["新人从哪里开始练？", "先练习切换视角、选择物体、移动和缩放。做完一段动作后，将白模和原片放到同一时间轴，检查朝向、四肢位置和节奏。", "用于练习人物姿态和站位的多个模型"],
-  ["从练习到交稿", "按任务要求制作白模，提交原片、白模视频、对比视频和可编辑工程。收到反馈后按指出的位置重做或修改后重新提交。", "领取任务、制作、交付到审核的流程图"],
-];
+import { defaultSlides } from "@/lib/course-content";
 
 export function FrameCompare() {
   const [split, setSplit] = useState(50);
@@ -51,10 +45,10 @@ export function FrameCompare() {
   </div>;
 }
 
-export function ConceptGallery() {
+export function ConceptGallery({ slides = defaultSlides }: { slides?: typeof defaultSlides }) {
   const [index, setIndex] = useState(0);
   const gallery = useRef<HTMLDivElement>(null);
-  const end = concepts.length - 1;
+  const end = slides.length - 1;
   function move(step: number) {
     const track = gallery.current;
     if (track) track.scrollTo({ left: Math.min(end, Math.max(0, index + step)) * track.clientWidth, behavior: "auto" });
@@ -63,7 +57,7 @@ export function ConceptGallery() {
     <div className="row-head"><h2>什么是白模？</h2>
       <div className="actions">
         <button className="wb-icon" aria-label="上一张" disabled={index === 0} onClick={() => move(-1)}><ChevronLeft size={17} /></button>
-        <span className="meta" aria-live="polite">{index + 1} / {concepts.length}</span>
+        <span className="meta" aria-live="polite">{index + 1} / {slides.length}</span>
         <button className="wb-icon" aria-label="下一张" disabled={index === end} onClick={() => move(1)}><ChevronRight size={17} /></button>
       </div>
     </div>
@@ -75,10 +69,10 @@ export function ConceptGallery() {
           move(event.key === "ArrowLeft" ? -1 : 1);
         }
       }}>
-      {concepts.map(([title, copy, alt], position) => <article className="wb-slide" key={title}>
-        <div><Image src={`/workbench/concept-${position + 1}.jpg`} fill sizes="(max-width: 620px) 100vw, 320px"
+      {slides.map(({title,text,alt,image}, position) => <article className="wb-slide" key={position}>
+        <div><Image src={image} unoptimized={image.startsWith("/media/")} fill sizes="(max-width: 620px) 100vw, 320px"
           loading={position === 0 ? "eager" : "lazy"} alt={alt} draggable={false} /></div>
-        <div><h3>{title}</h3><p>{copy}</p></div>
+        <div><h3>{title}</h3><p>{text}</p></div>
       </article>)}
     </div>
   </section>;

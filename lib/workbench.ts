@@ -51,9 +51,10 @@ export async function orderReports(orderId: string) {
     "SELECT * FROM material_reports WHERE order_id=$1 ORDER BY created_at DESC", [orderId])).rows;
 }
 
-export async function materialQueue() {
-  return (await (await db()).query<MaterialReport & { title: string; username: string; material_url: string | null; preview_url: string | null }>(
-    `SELECT r.*,o.title,o.material_url,o.preview_url,a.username FROM material_reports r
+export async function materialQueue(id?: string) {
+  return (await (await db()).query<MaterialReport & { title: string; username: string; material_url: string | null; preview_url: string | null; reviewer: string | null; created_at: Date; reviewed_at: Date | null }>(
+    `SELECT r.*,o.title,o.material_url,o.preview_url,a.username,reviewer.username AS reviewer FROM material_reports r
     JOIN orders o ON o.id=r.order_id JOIN accounts a ON a.id=o.account_id
-    WHERE r.verdict IS NULL ORDER BY r.created_at`)).rows;
+    LEFT JOIN accounts reviewer ON reviewer.id=r.reviewed_by
+    WHERE ($1::uuid IS NULL AND r.verdict IS NULL) OR r.id=$1 ORDER BY r.created_at`,[id??null])).rows;
 }

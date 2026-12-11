@@ -1,6 +1,7 @@
 "use server";
 
-import { requireAccount } from "@/lib/auth";
+import { auditPlatform } from "@/lib/platform-audit";
+import { requireAccount, requireStaff } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first } from "@/lib/db";
 import { field, id, InputError } from "@/lib/input";
@@ -52,7 +53,7 @@ export async function reportMaterial(_: Result, data: FormData) {
 
 export async function reviewMaterial(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireAccount(["admin"]);
+    const actor = await requireStaff("review");
     const reportId = id(data);
     const verdict = data.get("decision");
     if (verdict !== "void" && verdict !== "resume") throw new InputError("请选择复核结论");
@@ -68,7 +69,8 @@ export async function reviewMaterial(_: Result, data: FormData) {
       await tx.query(`UPDATE orders SET status=$2,
         due_at=CASE WHEN $2='material_void' THEN due_at ELSE clock_timestamp()+$3::int*interval '1 millisecond' END
         WHERE id=$1`, [current.id, verdict === "void" ? "material_void" : report.previous_status, report.remaining_ms]);
+      await auditPlatform(tx,actor.id,"处理素材异常",reportId,reply);
     });
-    return "/admin?view=materials&done=reviewed";
+    return "/admin?view=materials&item="+reportId+"&done=reviewed";
   });
 }

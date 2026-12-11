@@ -32,6 +32,7 @@ export async function ChannelPointIssueDesk({ args, page }: { args: QueryArgs; p
         briefDate(line.accepted_at), pointLabel(line.point_tenths), <Status value={line.issued_at ? "paid" : "unpaid"} />,
         line.issued_at ? <p className="meta">{briefDate(line.issued_at)} · {line.issuer}</p> : <ActionForm action={confirmChannelPointIssue}>
           <input type="hidden" name="id" value={line.order_id} /><input type="hidden" name="milestone" value={line.milestone} />
+          <label>兑换编号<input name="reference" maxLength={120} required /></label>
           <button className="button secondary">登记兑换</button>
         </ActionForm>,
       ] }))} empty="没有符合当前条件的积分流水。" />
