@@ -84,7 +84,7 @@ export async function authenticate(username: string, password: string, register:
       return created;
     });
     await session(sql, account);
-    return account.role;
+    return account;
   }
 
   const bucket = sha(username);
@@ -104,7 +104,7 @@ export async function authenticate(username: string, password: string, register:
   if (!(await compare(password, account?.password_hash ?? dummy)) || !account) throw new InputError("账号或密码不正确");
   await sql.query("DELETE FROM login_attempts WHERE bucket=$1", [bucket]);
   await session(sql, account);
-  return account.role;
+  return { id: account.id, role: account.role };
 }
 
 export async function clearSession() {

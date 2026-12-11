@@ -3,6 +3,7 @@
 import { run, type Result } from "@/lib/action-result";
 import { createPartnerAccount, requireAccount } from "@/lib/auth";
 import { db, first } from "@/lib/db";
+import { channelMilestone, issueChannelPoints } from "@/lib/channel-points";
 import { cents, field, id, InputError, passwordField, shanghaiDate, usernameField } from "@/lib/input";
 
 const channelDesk = "/admin?view=channels";
@@ -49,13 +50,23 @@ export async function saveSubLink(_: Result, data: FormData) {
     const sql = await db();
     if (!data.has("id")) {
       await sql.query("INSERT INTO recruiting_links(owner_id,name,cost_cap_cents) VALUES ($1,$2,$3)", [partner.id, name, cap]);
-      return "/partner?done=created";
+      return "/partner?view=recruiting&done=created";
     }
     const link = id(data);
     const updated = await first(sql, `UPDATE recruiting_links SET name=$1,cost_cap_cents=$2
       WHERE id=$3 AND owner_id=$4 AND cost_cap_cents IS NOT NULL RETURNING id`, [name, cap, link, partner.id]);
     if (!updated) throw new InputError("分链接不存在");
-    return `/partner?link=${link}&done=saved`;
+    return `/partner?view=recruiting&link=${link}&done=saved`;
+  });
+}
+
+export async function confirmChannelPointIssue(_: Result, data: FormData) {
+  return run(async () => {
+    const actor = await requireAccount(["admin", "payer"]);
+    const milestone = channelMilestone(field(data, "milestone", "流水类型", 4));
+    if (milestone === null) throw new InputError("流水类型无效");
+    await issueChannelPoints(id(data), milestone, actor.id);
+    return "/admin?view=payouts&ledger=points&done=points-issued";
   });
 }
 

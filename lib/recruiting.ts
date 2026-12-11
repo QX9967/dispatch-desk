@@ -15,16 +15,17 @@ type Unbatched = { owner_id: string; name: string; count: number; total_cents: s
 
 export const referralLabel = (id: string) => "R-" + id.slice(0, 12).replace("-", "").toUpperCase();
 export const registrationPath = (id: string) => `/register?ref=${encodeURIComponent(id)}`;
+export const learningPath = (id: string) => `/learn/${encodeURIComponent(id)}`;
 export const batchLabel = (id: string) => "WX-" + id.slice(0, 12).replace("-", "").toUpperCase();
 
 export async function activeReferral(value: unknown) {
-  if (!uuid(value)) return false;
-  return Boolean(await first(await db(), `SELECT 1 FROM recruiting_links l
-    JOIN recruiting_channels c USING(owner_id) WHERE l.id=$1 AND c.active`, [value]));
+  if (!uuid(value)) return;
+  return first<{ name: string }>(await db(), `SELECT c.name FROM recruiting_links l
+    JOIN recruiting_channels c USING(owner_id) WHERE l.id=$1 AND c.active`, [value]);
 }
 
 export async function workerReferral(accountId: string) {
-  return first<{ link_name: string }>(await db(), `SELECT l.name AS link_name FROM recruiting_referrals r
+  return first<{ link_name: string; learning_started_at: Date | null }>(await db(), `SELECT l.name AS link_name,r.learning_started_at FROM recruiting_referrals r
     JOIN recruiting_links l ON l.id=r.link_id WHERE r.account_id=$1`, [accountId]);
 }
 

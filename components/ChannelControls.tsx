@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, RefreshCw } from "lucide-react";
 
-export function CopyInvite({ path }: { path: string }) {
+export function CopyInvite({ path, label = "招募链接" }: { path: string; label?: string }) {
   const [status, setStatus] = useState("");
   const [manual, setManual] = useState("");
   async function copy() {
@@ -19,9 +19,9 @@ export function CopyInvite({ path }: { path: string }) {
     }
   }
   return <div className="channel-copy">
-    <button type="button" className="button secondary" onClick={copy}><Copy size={16} aria-hidden="true" />复制招募链接</button>
+    <button type="button" className="button secondary" onClick={copy}><Copy size={16} aria-hidden="true" />复制{label}</button>
     <span className="meta" role="status">{status}</span>
-    {manual && <label>招募链接<input readOnly value={manual} onFocus={event => event.currentTarget.select()} /></label>}
+    {manual && <label>{label}<input readOnly value={manual} onFocus={event => event.currentTarget.select()} /></label>}
   </div>;
 }
 

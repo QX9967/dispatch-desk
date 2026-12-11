@@ -12,6 +12,7 @@ export const levels = [
 
 export const pointLabel = (tenths: number) => (tenths / 10).toLocaleString("zh-CN") + " 积分";
 export const pointRate = (tenths: number) => pointLabel(tenths) + "/秒";
+export const experienceLevel = (experience: number) => Math.max(0, levels.findLastIndex(level => experience >= level.min));
 export const orderNumber = (id: string) => id.slice(0, 8).toUpperCase();
 export const claimDurationIssue = (seconds: number | null, remaining: number) => seconds !== null && seconds > remaining
   ? `这个镜头长 ${seconds} 秒，你当前还能领取 ${remaining} 秒。` : null;
@@ -29,7 +30,7 @@ export async function workerLevel(accountId: string, sql?: Sql) {
       coalesce(sum(duration_seconds) FILTER (WHERE status IN ('inspection','claimed','material_review','pending','rework','rejected','disputed')),0)::int AS held
       FROM orders WHERE account_id=$1`, [accountId]))!;
   const experience = completed - penalty;
-  const index = Math.max(0, levels.findLastIndex(level => experience >= level.min));
+  const index = experienceLevel(experience);
   const level = levels[index];
   return { level, next: levels[index + 1], completed, experience, held, remaining: Math.max(0, level.cap - held) };
 }

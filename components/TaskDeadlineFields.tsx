@@ -12,15 +12,15 @@ dayjs.extend(utc);
 
 const format = "YYYY-MM-DD HH:mm";
 
-function DateTimeField({ name, label, initial, required }: {
-  name: string; label: string; initial: string; required?: boolean;
+export function DateTimeField({ name, label, initial, required, allowClear = false }: {
+  name: string; label: string; initial: string; required?: boolean; allowClear?: boolean;
 }) {
   return <div className="task-deadline">
     <label htmlFor={name}>{label}</label>
     <DatePicker
       id={name}
       name={name}
-      defaultValue={dayjs.utc(initial.replace(" ", "T"))}
+      defaultValue={initial ? dayjs.utc(initial.replace(" ", "T")) : null}
       format={format}
       placeholder="选择日期与时间"
       showTime={{ showSecond: false }}
@@ -28,7 +28,7 @@ function DateTimeField({ name, label, initial, required }: {
       needConfirm
       inputReadOnly
       required={required}
-      allowClear={false}
+      allowClear={allowClear}
       classNames={{ popup: { root: "task-deadline-popup" } }}
     />
   </div>;

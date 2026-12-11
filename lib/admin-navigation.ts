@@ -1,5 +1,6 @@
 export const adminTabs = [
   { id: "review", title: "审核工作台" },
+  { id: "training-review", title: "培训审核" },
   { id: "tasks", title: "任务管理" },
   { id: "training", title: "培训资源" },
   { id: "payouts", title: "发放台账" },

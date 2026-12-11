@@ -1,22 +1,67 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
-import { partnerChannel } from "@/lib/recruiting";
+import { channelBands } from "@/lib/channel-points";
+import { queryValue, type QueryArgs } from "@/lib/partner-members";
+import { channelLinks, partnerChannel } from "@/lib/recruiting";
 import { referralPage } from "@/components/ReferralList";
 import { PartnerDesk } from "@/components/PartnerDesk";
-import { Shell } from "@/components/Shell";
+import { PartnerShell, type PartnerSection } from "@/components/partner/PartnerShell";
+import { PartnerInvitePreview, PartnerOverview } from "@/components/partner/PartnerOverview";
+import { PartnerMemberDetail, PartnerMembers, PartnerTraining, PartnerTrainingRecord } from "@/components/partner/PartnerMembers";
+import { PartnerPointDetail, PartnerPoints } from "@/components/partner/PartnerPoints";
+import { BackLink } from "@/components/worker/Primitives";
+import { TrainingView } from "@/components/worker/TrainingView";
 
-export const metadata = { title: "渠道招募" };
+export const metadata = { title: "渠道商工作台" };
 
-export default async function Partner({ searchParams }: {
-  searchParams: Promise<{ link?: string; edit?: string; page?: string; done?: string }>;
-}) {
+export default async function Partner({ searchParams }: { searchParams: Promise<QueryArgs> }) {
   const [actor, args] = await Promise.all([currentAccount(), searchParams]);
   if (!actor) redirect("/login");
   if (actor.role !== "partner") redirect(accountHome(actor.role));
-  const channel = await partnerChannel(actor.id);
-  return <Shell account={actor}>
-    {channel ? <PartnerDesk owner={actor.id} name={channel.name} active={channel.active}
-      linkId={args.link} edit={args.edit} page={referralPage(args.page)} done={args.done === "saved" || args.done === "created" ? args.done : undefined} />
-      : <p className="notice warning">此账号尚未开通渠道，请联系运营。</p>}
-  </Shell>;
+  const [channel, bands] = await Promise.all([partnerChannel(actor.id), channelBands()]);
+  const view = queryValue(args.view) || (args.link || args.edit || args.done ? "recruiting" : "overview");
+  const page = referralPage(args.page);
+  const member = queryValue(args.member);
+  const order = queryValue(args.order);
+  const period = args.period === "month" || args.period === "all" ? args.period : "week";
+  let active: PartnerSection = "overview";
+  let content;
+  if (!channel) {
+    content = <p className="notice warning">此账号尚未开通渠道，请联系运营。</p>;
+  } else {
+    switch (view) {
+      case "members":
+        active = "members";
+        content = member ? <PartnerMemberDetail owner={actor.id} id={member} page={page} /> : <PartnerMembers owner={actor.id} args={args} page={page} />;
+        break;
+      case "training":
+        active = "training";
+        content = member ? <PartnerTrainingRecord owner={actor.id} id={member} /> : <PartnerTraining owner={actor.id} args={args} page={page} />;
+        break;
+      case "course":
+        active = "training";
+        content = <><BackLink href="/partner?view=training">返回培训进度</BackLink><TrainingView preview /></>;
+        break;
+      case "points":
+        active = "points";
+        content = order ? <PartnerPointDetail owner={actor.id} id={order} rawMilestone={args.milestone} /> : <PartnerPoints owner={actor.id} args={args} page={page} />;
+        break;
+      case "invite": {
+        active = "recruiting";
+        const links = await channelLinks(actor.id);
+        const link = links.find(item => item.id === args.link);
+        if (!link) notFound();
+        content = <PartnerInvitePreview channel={channel.name} active={channel.active} link={link} />;
+        break;
+      }
+      case "recruiting":
+        active = "recruiting";
+        content = <PartnerDesk owner={actor.id} name={channel.name} active={channel.active}
+          linkId={queryValue(args.link)} edit={queryValue(args.edit)} page={page} done={queryValue(args.done)} />;
+        break;
+      default:
+        content = <PartnerOverview owner={actor.id} name={channel.name} active={channel.active} bands={bands} period={period} />;
+    }
+  }
+  return <PartnerShell account={actor} channel={channel?.name} active={active} bands={bands}>{content}</PartnerShell>;
 }

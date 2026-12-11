@@ -11,6 +11,7 @@ import { ConceptGallery, FrameCompare } from "./CourseMedia";
 import { CourseTools } from "./CourseTools";
 import { isVideoUrl, PageHeading } from "./Primitives";
 import { WorkspaceDialog } from "./WorkspaceDialog";
+import { TrackLearning } from "./TrackLearning";
 
 function Tutorial({ url }: { url: string }) {
   return isVideoUrl(url) ? <WorkspaceDialog title="数渡小梦全流程教程" label="观看教程">
@@ -38,7 +39,7 @@ function CourseResources({ config }: { config: Settings }) {
   </section>;
 }
 
-export async function TrainingView({ account }: { account?: Account }) {
+export async function TrainingView({ account, preview, learning }: { account?: Account; preview?: boolean; learning?: boolean }) {
   const worker = account?.role === "worker" ? account : undefined;
   const [config, training, records, referral] = await Promise.all([
     settings(),
@@ -46,36 +47,39 @@ export async function TrainingView({ account }: { account?: Account }) {
     worker ? history(worker.id, null) : [],
     worker ? workerReferral(worker.id) : undefined,
   ]);
+  const fullCourse = account || preview;
   return <>
-    <PageHeading title="新人培训" description="学习白模制作、查看课程资源，完成试做后开通接单资格。"
-      aside={<Status value={training?.status ?? "info"} label={account?.role === "admin" ? "管理员浏览" : training ? undefined : "待通过培训"} />} />
+    {referral && !referral.learning_started_at && !training && <TrackLearning />}
+    <PageHeading title={preview ? "课程预览" : learning ? `${account?.username}的新人培训` : "新人培训"}
+      description={preview ? "成员通过自己的学习链接提交试做，由平台审核。" : "学习白模制作、查看课程资源，完成试做后开通接单资格。"}
+      aside={!preview && <Status value={training?.status ?? "info"} label={account?.role === "admin" ? "管理员浏览" : training ? undefined : "待通过培训"} />} />
     <section className="wb-course">
       <div className="wb-course-copy">
         <span><Boxes size={17} aria-hidden="true" />新人培训 · 入门课程</span>
         <h2>AI 视频白模实训</h2>
         <p>对照原片校正角色动作与镜头，制作并提交第一份白模作品。</p>
         <div className="actions">
-          {account ? config.tutorial_url ? <Tutorial url={config.tutorial_url} /> : <a className="button wb-warm" href="#training-work">查看试做要求 <ArrowRight size={15} /></a>
+          {fullCourse ? config.tutorial_url ? <Tutorial url={config.tutorial_url} /> : <a className="button wb-warm" href="#training-work">查看试做要求 <ArrowRight size={15} /></a>
             : <Link className="button wb-warm" href="/login">登录并进入培训 <ArrowRight size={15} /></Link>}
-          {account && config.rubric_url && <External url={config.rubric_url}>查看验收原则</External>}
+          {fullCourse && config.rubric_url && <External url={config.rubric_url}>查看验收原则</External>}
         </div>
       </div>
       <FrameCompare />
     </section>
     <ConceptGallery />
-    {account && <>
+    {fullCourse && <>
       <CourseResources config={config} />
       <div className="wb-columns wb-section" id="training-work">
         <div className="wb-stack">
           <section className="wb-panel"><h2>试做要求</h2>
-            {referral && <p className="meta">招募核对编号 <span className="mono">{referralLabel(account.id)}</span></p>}
+            {referral && worker && <p className="meta">招募核对编号 <span className="mono">{referralLabel(worker.id)}</span></p>}
             <p className="verbatim">{config.tutorial}</p>
-            {account.bonus_until && <p className="notice info">新人奖励 {money(account.bonus_cents)}，首次有效提交截止 {dateTime(account.bonus_until)}（北京时间）。</p>}
+            {account?.bonus_until && <p className="notice info">新人奖励 {money(account.bonus_cents)}，首次有效提交截止 {dateTime(account.bonus_until)}（北京时间）。</p>}
             {training?.status === "rework" && training.rework_until && <p className="notice warning">奖励补交截止 {dateTime(training.rework_until)}。超过时限仍可提交试做。</p>}
             {training?.status === "approved" && <Link className="button" href="/?view=tasks">去任务大厅 <ArrowRight size={16} /></Link>}
             {training?.status === "pending" && <p className="notice info">试做已提交，请等待人工审核。</p>}
           </section>
-          {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} label={training ? "补交试做" : "提交试做"} />}
+          {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} learning={learning} label={training ? "补交试做" : "提交试做"} />}
         </div>
         <aside className="wb-stack">
           <section className="wb-panel"><h2>交付格式</h2><DeliveryRules rubric={config.rubric_url} />

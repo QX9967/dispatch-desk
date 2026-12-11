@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Clapperboard, ClipboardCheck, LayoutGrid } from "lucide-react";
 import { redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
-import { activeReferral } from "@/lib/recruiting";
+import { activeReferral, learningPath } from "@/lib/recruiting";
 import { uuid } from "@/lib/input";
 import { signIn } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -28,13 +28,15 @@ function AuthArtwork() {
   </aside>;
 }
 
-export async function AuthScreen({ register = false, referral, task }: {
-  register?: boolean; referral?: unknown; task?: unknown;
+export async function AuthScreen({ register = false, referral, task, learn }: {
+  register?: boolean; referral?: unknown; task?: unknown; learn?: unknown;
 }) {
   const account = await currentAccount();
-  if (account) redirect(accountHome(account.role));
+  const learning = !register && uuid(learn) ? learn.toLowerCase() : null;
+  if (account) redirect(account.role === "worker" && learning === account.id ? learningPath(account.id) : accountHome(account.role));
   const referred = register && referral !== undefined;
-  const validReferral = referred && uuid(referral) && await activeReferral(referral);
+  const channel = referred ? await activeReferral(referral) : undefined;
+  const validReferral = channel && uuid(referral);
   const validTask = !register && uuid(task) ? task : null;
 
   return <div className="auth-page">
@@ -47,7 +49,7 @@ export async function AuthScreen({ register = false, referral, task }: {
       <section key={register ? "register" : "login"} className="auth-content wb-enter" aria-labelledby="auth-title">
         <div className="auth-content-head">
           <h1 id="auth-title">{register ? "创建接单账号" : "登录接单工作台"}</h1>
-          <p>{register ? "注册后即可进入新人培训并提交试做。" : "登录后继续交付，查看订单和收益。"}</p>
+          <p>{register ? "注册后即可进入新人培训并提交试做。" : learning ? "请使用你的接单账号登录并继续学习。" : "登录后继续交付，查看订单和收益。"}</p>
         </div>
         {referred && !validReferral ? <div className="auth-unavailable">
           <p className="notice warning">这条招募链接已停用或无效，请向邀请人索取有效链接。</p>
@@ -55,8 +57,9 @@ export async function AuthScreen({ register = false, referral, task }: {
         </div> : <ActionForm key={validReferral ? referral : validTask ?? "auth"} action={signIn} className="auth-form">
           <input type="hidden" name="mode" value={register ? "register" : "login"} />
           {validTask && <input type="hidden" name="task" value={validTask} />}
+          {learning && <input type="hidden" name="learn" value={learning} />}
           {validReferral && <><input type="hidden" name="referral" value={referral} />
-            <p className="auth-referral"><ClipboardCheck size={16} aria-hidden="true" />本次注册将通过当前招募链接。</p></>}
+            <p className="auth-referral"><ClipboardCheck size={16} aria-hidden="true" />通过「{channel.name}」的招募链接注册</p></>}
           <div className="auth-field">
             <label htmlFor="auth-username">账号</label>
             <input id="auth-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}

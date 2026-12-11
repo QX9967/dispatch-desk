@@ -1,5 +1,6 @@
 import { FileDown, ExternalLink, Inbox } from "lucide-react";
 import { dateTime, type Submission } from "@/lib/records";
+import { trainingDecisionLabels, trainingScoreFields } from "@/lib/training-scores";
 
 const labels: Record<string, string> = {
   pending: "待审核", rework: "待补交", approved: "已通过", claimed: "待交付",
@@ -28,11 +29,18 @@ export function SubmissionHistory({ records }: { records: Submission[] }) {
   if (!records.length) return null;
   return <div className="history" aria-label="提交记录">
     {records.map((record, index) => <div className="history-line" key={record.id}>
-      <div className="meta"><strong>第 {records.length - index} 次提交</strong><time>{dateTime(record.created_at)}</time></div>
+      <div className="meta"><strong>第 {records.length - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
+        {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}</div>
       <div className="links">{record.url && <External url={record.url}>打开成果链接</External>}
         {record.attachment_name && <a className="external" href={`/files/${record.id}`}><FileDown size={15} />{record.attachment_name}</a>}</div>
       {record.worker_note && <p className="verbatim">{record.worker_note}</p>}
       {(record.reviewer || record.review_note) && <p>{record.reviewer && <span className="muted">{record.reviewer}　</span>}{record.review_note || "审核已记录"}</p>}
+      {record.training_scores && <TrainingScoreSummary scores={record.training_scores} />}
     </div>)}
   </div>;
+}
+
+export function TrainingScoreSummary({ scores }: { scores: number[] }) {
+  return <p className="meta"><strong>总分 {scores.reduce((total, score) => total + score, 0)} / 100</strong>
+    {trainingScoreFields.map((field, index) => <span key={field.name}>{field.label} {scores[index]} / {field.max}</span>)}</p>;
 }

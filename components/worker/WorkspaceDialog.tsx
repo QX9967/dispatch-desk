@@ -3,13 +3,13 @@
 import { X } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 
-export function WorkspaceDialog({ title, label, children, secondary = false }: {
-  title: string; label: string; children: ReactNode; secondary?: boolean;
+export function WorkspaceDialog({ title, label, children, secondary = false, triggerClassName }: {
+  title: string; label: string; children: ReactNode; secondary?: boolean; triggerClassName?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   return <>
-    <button type="button" className={`button${secondary ? " secondary" : ""}`} onClick={() => dialog.current?.showModal()}>{label}</button>
+    <button type="button" className={triggerClassName ?? `button${secondary ? " secondary" : ""}`} onClick={() => dialog.current?.showModal()}>{label}</button>
     <dialog ref={dialog} className="wb-dialog" aria-labelledby={heading} onClose={event => event.currentTarget.querySelector("video")?.pause()} onClick={event => {
       if (event.target === event.currentTarget) dialog.current?.close();
     }}>

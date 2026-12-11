@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Link2, Plus } from "lucide-react";
 import { saveSubLink } from "@/app/channel-actions";
-import { channelLinks, channelReferrals, registrationPath, type RecruitingLink } from "@/lib/recruiting";
+import { channelLinks, channelReferrals, type RecruitingLink } from "@/lib/recruiting";
 import { amount, money } from "@/lib/records";
 import { ActionForm } from "./ActionForm";
-import { CopyInvite, RefreshChannel } from "./ChannelControls";
+import { RefreshChannel } from "./ChannelControls";
+import { InviteActions } from "./partner/PartnerOverview";
 import { Status } from "./Records";
 import { ReferralList } from "./ReferralList";
 
@@ -29,7 +30,8 @@ export async function PartnerDesk({ owner, name, active, linkId, edit, page, don
   const links = await channelLinks(owner);
   const link = links.find(item => item.id === linkId);
   const editing = link && link.cost_cap_cents !== null && edit === "yes";
-  const href = link ? `/partner?link=${link.id}` : "/partner?link=all";
+  const recruiting = "/partner?view=recruiting";
+  const href = link ? `${recruiting}&link=${link.id}` : recruiting;
   const { more, records } = await channelReferrals(owner, link?.id ?? null, page);
   const totals = (link ? [link] : links).reduce((acc, item) => ({
     registered: acc.registered + item.registered, approved: acc.approved + item.approved,
@@ -38,14 +40,14 @@ export async function PartnerDesk({ owner, name, active, linkId, edit, page, don
   return <>
     <div className="page-heading">
       <div><h1>渠道招募</h1><p>{name}</p></div>
-      <div className="actions"><RefreshChannel /><Link className="button" href="/partner?edit=new"><Plus size={16} aria-hidden="true" />新建分链接</Link></div>
+      <div className="actions"><RefreshChannel /><Link className="button" href={recruiting + "&edit=new"}><Plus size={16} aria-hidden="true" />新建分链接</Link></div>
     </div>
-    {done && <p className="notice success" role="status">{done === "created" ? "分链接已生成。" : "分链接已保存。"}</p>}
+    {(done === "created" || done === "saved") && <p className="notice success" role="status">{done === "created" ? "分链接已生成。" : "分链接已保存。"}</p>}
     {!active && <p className="notice warning">渠道已暂停，历史招募与结算仍可查询。</p>}
     <div className="review-layout">
       <nav className="surface order-list" aria-label="招募链接">
-        <Link href="/partner" aria-current={!link ? "page" : undefined} className="order-link"><strong>全部链接</strong></Link>
-        {links.map(item => <Link href={`/partner?link=${item.id}`} key={item.id} aria-current={link?.id === item.id ? "page" : undefined} className="order-link">
+        <Link href={recruiting} aria-current={!link ? "page" : undefined} className="order-link"><strong>全部链接</strong></Link>
+        {links.map(item => <Link href={`${recruiting}&link=${item.id}`} key={item.id} aria-current={link?.id === item.id ? "page" : undefined} className="order-link">
           <div><strong>{item.name}</strong><small>注册 {item.registered} · 通过 {item.approved}</small></div>
           {item.cost_cap_cents === null && <Status value="info" label="主链接" />}
         </Link>)}
@@ -55,7 +57,7 @@ export async function PartnerDesk({ owner, name, active, linkId, edit, page, don
           <div className="row-head"><div className="section-title"><Link2 size={18} aria-hidden="true" /><h2>{link?.name ?? "全部链接"}</h2></div>
             {link?.cost_cap_cents != null && <Link className="external" href={`${href}&edit=yes`}>编辑分链接</Link>}</div>
           {link?.cost_cap_cents != null && <p className="meta">下游单人成本上限 {money(link.cost_cap_cents)}</p>}
-          {link && <CopyInvite key={link.id} path={registrationPath(link.id)} />}
+          {link && <InviteActions link={link} />}
           <dl className="channel-stats">
             <div><dt>注册</dt><dd>{totals.registered} 人</dd></div>
             <div><dt>试做通过</dt><dd>{totals.approved} 人</dd></div>

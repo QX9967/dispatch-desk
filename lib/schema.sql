@@ -192,3 +192,100 @@ CREATE TABLE IF NOT EXISTS material_reports (
 );
 CREATE INDEX IF NOT EXISTS material_reports_order_idx ON material_reports(order_id, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS material_reports_pending_idx ON material_reports(order_id) WHERE verdict IS NULL;
+
+ALTER TABLE recruiting_referrals ADD COLUMN IF NOT EXISTS learning_started_at timestamptz;
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS training_scores smallint[];
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS training_decision text;
+
+CREATE TABLE IF NOT EXISTS channel_acceptances (
+  order_id uuid PRIMARY KEY REFERENCES orders(id),
+  owner_id uuid NOT NULL REFERENCES recruiting_channels(owner_id),
+  seconds_before bigint NOT NULL CHECK (seconds_before >= 0),
+  seconds integer NOT NULL CHECK (seconds > 0),
+  accepted_at timestamptz NOT NULL,
+  UNIQUE (owner_id, seconds_before)
+);
+CREATE INDEX IF NOT EXISTS channel_acceptances_date ON channel_acceptances(owner_id, accepted_at DESC);
+
+CREATE TABLE IF NOT EXISTS channel_point_issues (
+  order_id uuid NOT NULL REFERENCES channel_acceptances(order_id),
+  milestone integer NOT NULL CHECK (milestone IN (0, 500, 1000, 2000)),
+  issued_by uuid NOT NULL REFERENCES accounts(id),
+  issued_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (order_id, milestone)
+);
+
+CREATE OR REPLACE VIEW channel_point_bands AS
+SELECT * FROM (VALUES
+  (1, 0, 500, 1, 1000), (2, 500, 1000, 2, 3000), (3, 1000, 2000, 3, 5000),
+  (4, 2000, 3500, 4, 0), (5, 3500, NULL, 5, 0)
+) AS bands(level, start_seconds, end_seconds, rate_tenths, reward_tenths);
+
+CREATE OR REPLACE VIEW channel_point_segments AS
+SELECT a.order_id, b.level, b.rate_tenths,
+  (least(a.seconds_before + a.seconds, coalesce(b.end_seconds, a.seconds_before + a.seconds))
+    - greatest(a.seconds_before, b.start_seconds))::int AS seconds
+FROM channel_acceptances a JOIN channel_point_bands b
+  ON a.seconds_before + a.seconds > b.start_seconds
+  AND (b.end_seconds IS NULL OR a.seconds_before < b.end_seconds);
+
+CREATE OR REPLACE VIEW channel_point_entries AS
+SELECT a.order_id, a.owner_id, a.accepted_at, a.seconds, a.seconds_before, e.milestone, e.point_tenths,
+  i.issued_at, i.issued_by
+FROM channel_acceptances a
+CROSS JOIN LATERAL (
+  SELECT 0 AS milestone, sum(s.seconds * s.rate_tenths)::int AS point_tenths
+  FROM channel_point_segments s WHERE s.order_id = a.order_id
+  UNION ALL
+  SELECT b.end_seconds, b.reward_tenths FROM channel_point_bands b
+  WHERE b.reward_tenths > 0 AND a.seconds_before < b.end_seconds AND a.seconds_before + a.seconds >= b.end_seconds
+) e LEFT JOIN channel_point_issues i ON (i.order_id, i.milestone) = (a.order_id, e.milestone);
+
+-- Acquire the order-table write lock through trigger creation before backfilling historical approvals.
+CREATE OR REPLACE FUNCTION record_channel_acceptance() RETURNS trigger AS $function$
+DECLARE channel_owner uuid;
+BEGIN
+  SELECT c.owner_id INTO channel_owner
+  FROM recruiting_referrals r JOIN recruiting_links l ON l.id = r.link_id
+  JOIN recruiting_channels c ON c.owner_id = l.owner_id
+  WHERE r.account_id = NEW.account_id FOR UPDATE OF c;
+  IF channel_owner IS NOT NULL THEN
+    INSERT INTO channel_acceptances (order_id, owner_id, seconds_before, seconds, accepted_at)
+    VALUES (NEW.id, channel_owner, coalesce((
+      SELECT seconds_before + seconds FROM channel_acceptances
+      WHERE owner_id = channel_owner ORDER BY seconds_before DESC LIMIT 1
+    ), 0), NEW.duration_seconds, clock_timestamp())
+    ON CONFLICT (order_id) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END
+$function$ LANGUAGE plpgsql;
+
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='orders'::regclass AND tgname='record_channel_acceptance') THEN
+    RETURN;
+  END IF;
+
+  CREATE TRIGGER record_channel_acceptance
+  AFTER UPDATE OF status ON orders FOR EACH ROW
+  WHEN (NEW.status = 'approved' AND OLD.status <> 'approved' AND NEW.duration_seconds > 0)
+  EXECUTE FUNCTION record_channel_acceptance();
+
+  WITH unrecorded AS (
+    SELECT o.id, l.owner_id, o.duration_seconds, coalesce(o.resolved_at, o.created_at) AS accepted_at
+    FROM orders o JOIN recruiting_referrals r ON r.account_id = o.account_id
+    JOIN recruiting_links l ON l.id = r.link_id
+    WHERE o.status = 'approved' AND o.duration_seconds > 0
+      AND NOT EXISTS (SELECT 1 FROM channel_acceptances a WHERE a.order_id = o.id)
+  ), offsets AS (
+    SELECT owner_id, max(seconds_before + seconds) AS seconds FROM channel_acceptances GROUP BY owner_id
+  )
+  INSERT INTO channel_acceptances (order_id, owner_id, seconds_before, seconds, accepted_at)
+  SELECT u.id, u.owner_id, coalesce(b.seconds, 0) + coalesce(sum(u.duration_seconds) OVER (
+    PARTITION BY u.owner_id ORDER BY u.accepted_at, u.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+  ), 0), u.duration_seconds, u.accepted_at
+  FROM unrecorded u LEFT JOIN offsets b ON b.owner_id = u.owner_id
+  ON CONFLICT (order_id) DO NOTHING;
+END
+$migration$;

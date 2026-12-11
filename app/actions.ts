@@ -7,6 +7,8 @@ import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
 import { cents, field, id, InputError, integer, optionalUrl, passwordField, shanghaiDate, usernameField, uuid } from "@/lib/input";
 import { claimDurationIssue, recoverExpiredOrders, workerLevel } from "@/lib/workbench";
+import { learningPath } from "@/lib/recruiting";
+import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
 
 export type { Result } from "@/lib/action-result";
 const admin = () => requireAccount(["admin"]);
@@ -16,9 +18,11 @@ const payer = () => requireAccount(["admin", "payer"]);
 export async function signIn(_: Result, data: FormData) {
   return run(async () => {
     const register = data.get("mode") === "register";
-    const role = await authenticate(usernameField(data), passwordField(data, register ? "register" : "login"), register, data.get("referral"));
+    const referral = data.get("referral");
+    const { id, role } = await authenticate(usernameField(data), passwordField(data, register ? "register" : "login"), register, referral);
     const task = data.get("task");
-    if (register) return "/?view=training";
+    if (register) return referral ? learningPath(id) : "/?view=training";
+    if (role === "worker" && data.get("learn") === id) return learningPath(id);
     return role === "worker" && uuid(task) ? `/?view=tasks&item=${task}` : accountHome(role);
   });
 }
@@ -38,6 +42,12 @@ async function recordSubmission(tx: Sql, data: FormData, account: string, order:
     [account, order, url, key, file?.name ?? null, note || null]);
 }
 
+export async function startTraining() {
+  const account = await worker();
+  await (await db()).query(`UPDATE recruiting_referrals SET learning_started_at=clock_timestamp()
+    WHERE account_id=$1 AND learning_started_at IS NULL`, [account.id]);
+}
+
 export async function submitTraining(_: Result, data: FormData) {
   return run(async () => {
     const account = await worker();
@@ -45,12 +55,14 @@ export async function submitTraining(_: Result, data: FormData) {
       await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [account.id]);
       const row = await first<{ status: string }>(tx, "SELECT status FROM training WHERE account_id=$1", [account.id]);
       if (row && row.status !== "rework") throw new InputError("当前试做无需再次提交");
+      await tx.query(`UPDATE recruiting_referrals SET learning_started_at=now()
+        WHERE account_id=$1 AND learning_started_at IS NULL`, [account.id]);
       await recordSubmission(tx, data, account.id, null);
       await tx.query(`INSERT INTO training(account_id,status) VALUES($1,'pending')
         ON CONFLICT(account_id) DO UPDATE SET status='pending',
         first_submitted_at=CASE WHEN training.rework_until<now() THEN 'infinity'::timestamptz ELSE coalesce(training.first_submitted_at,now()) END`, [account.id]);
     });
-    return "/?view=training&done=submitted";
+    return data.get("learning") === "yes" ? learningPath(account.id) + "?done=submitted" : "/?view=training&done=submitted";
   });
 }
 
@@ -61,14 +73,22 @@ export async function reviewTraining(_: Result, data: FormData) {
     const decision = data.get("decision");
     if (!["basic", "pro", "rework", "invalid"].includes(String(decision))) throw new InputError("请选择审核结果");
     const approved = decision === "basic" || decision === "pro";
-    const note = field(data, "note", "审核意见", 1000, approved);
     await (await db()).transaction(async (tx) => {
       await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [accountId]);
       const training = await first<{ status: string }>(tx, "SELECT status FROM training WHERE account_id=$1", [accountId]);
       if (training?.status !== "pending") throw new InputError("这份试做已经处理");
-      const latest = await first<{ id: string }>(tx, "SELECT id FROM submissions WHERE account_id=$1 AND order_id IS NULL ORDER BY created_at DESC LIMIT 1", [accountId]);
+      const latest = await first<{ id: string }>(tx, "SELECT id FROM submissions WHERE account_id=$1 AND order_id IS NULL ORDER BY created_at DESC,id DESC LIMIT 1", [accountId]);
       if (!latest) throw new InputError("试做材料不存在");
-      await tx.query("UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now() WHERE id=$3", [note || null, actor.id, latest.id]);
+      if (data.get("submission") !== latest.id) throw new InputError("提交版本已更新，请重新打开审核记录");
+      const referred = Boolean(await first(tx, "SELECT 1 FROM recruiting_referrals WHERE account_id=$1", [accountId]));
+      const note = field(data, "note", "审核意见", 1000, approved && !referred);
+      const scores = referred && decision !== "invalid" ?
+        trainingScoreFields.map(({ name, label, max }) => integer(data, name, label, 0, max)) : null;
+      if (approved && scores && scores.reduce((total, score) => total + score, 0) < trainingPassMark) {
+        throw new InputError(`总分须达到 ${trainingPassMark} 分才能通过培训`);
+      }
+      await tx.query(`UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),training_scores=$4,training_decision=$5
+        WHERE id=$3`, [note || null, actor.id, latest.id, scores, decision]);
       if (approved) {
         await tx.query("UPDATE accounts SET tier=$1 WHERE id=$2", [decision, accountId]);
         await tx.query("UPDATE training SET status='approved' WHERE account_id=$1", [accountId]);
@@ -83,7 +103,7 @@ export async function reviewTraining(_: Result, data: FormData) {
           THEN NULL ELSE first_submitted_at END WHERE account_id=$2`, [hours, accountId, decision === "invalid", latest.id]);
       }
     });
-    return "/admin?done=reviewed";
+    return data.get("source") === "training" ? "/admin?view=training-review&done=reviewed" : "/admin?done=reviewed";
   });
 }
 
