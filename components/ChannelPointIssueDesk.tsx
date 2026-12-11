@@ -13,26 +13,26 @@ const ledger = "/admin?view=payouts&ledger=points";
 export async function ChannelPointIssueDesk({ args, page }: { args: QueryArgs; page: number }) {
   const { rows, status, kind, window, more } = await channelPoints(null, args, page);
   return <>
-    <div className="page-heading"><div><h1>渠道积分发放</h1><p>核对正式订单提成和达标奖励，登记发放结果。</p></div></div>
+    <div className="page-heading"><div><h1>渠道积分兑换</h1><p>核对正式订单提成和达标奖励，登记兑换结果。</p></div></div>
     <FilterTheme>
       <form action="/admin" method="get" className="partner-filters wb-panel" key={JSON.stringify([kind, status, window.from, window.to])}>
         <input type="hidden" name="view" value="payouts" />
         <input type="hidden" name="ledger" value="points" />
-        <FilterSelect name="state" label="发放状态" initial={status} options={{ pending: "待发放", issued: "已发放", all: "全部状态" }} />
+        <FilterSelect name="state" label="兑换状态" initial={status} options={{ pending: "待兑换", issued: "已兑换", all: "全部状态" }} />
         <FilterSelect name="type" label="流水类型" initial={kind} options={{ "": "全部类型", commission: "任务提成", reward: "达标奖励" }} />
         <FilterDates from={window.from} to={window.to} />
         <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="external" href={ledger}>清空筛选</Link></div>
       </form>
     </FilterTheme>
     <WindowError reversed={window.reversed} />
-    <PartnerTable label="渠道积分发放流水" columns={["渠道", "来源", "验收时间", "积分", "发放状态", "操作"]}
+    <PartnerTable label="渠道积分兑换流水" columns={["渠道", "来源", "验收时间", "积分", "兑换状态", "操作"]}
       rows={rows.map(line => ({ id: line.order_id + ":" + line.milestone, cells: [
         line.channel_name, <div><strong>{line.milestone ? line.milestone + " 秒达标奖励" : line.title}</strong>
           <p className="meta">{line.username} · {orderNumber(line.order_id)}</p></div>,
         briefDate(line.accepted_at), pointLabel(line.point_tenths), <Status value={line.issued_at ? "paid" : "unpaid"} />,
         line.issued_at ? <p className="meta">{briefDate(line.issued_at)} · {line.issuer}</p> : <ActionForm action={confirmChannelPointIssue}>
           <input type="hidden" name="id" value={line.order_id} /><input type="hidden" name="milestone" value={line.milestone} />
-          <button className="button secondary">登记发放</button>
+          <button className="button secondary">登记兑换</button>
         </ActionForm>,
       ] }))} empty="没有符合当前条件的积分流水。" />
     <PartnerPagination href="/admin" args={args} page={page} more={more} />

@@ -44,7 +44,7 @@ export async function PartnerMembers({ owner, args, page }: { owner: string; arg
         <FilterSelect name="status" label="培训状态" initial={f.status} options={{ "": "全部状态", ...trainingStates }} />
         <FilterSelect name="first" label="首单状态" initial={f.first} options={{ "": "全部状态", yes: "已完成", no: "未完成" }} />
         <FilterSelect name="level" label="成员等级" initial={f.level}
-          options={{ "": "全部等级", ...Object.fromEntries(levels.map((level, index) => [String(index), level.title + " 级"])) }} />
+          options={{ "": "全部等级", ...Object.fromEntries(levels.map((level, index) => [String(index), level.title])) }} />
         <FilterSelect name="rate" label="正式任务达标率" initial={f.rate} options={{ "": "全部", ...rateFilters }} />
         <FilterSelect name="stage" label="跟进事项" initial={f.stage} options={{ "": "全部成员", ...memberStages }} />
         <FilterSelect name="date" label="时间类型" initial={f.date} options={memberDateFields} />
@@ -55,7 +55,7 @@ export async function PartnerMembers({ owner, args, page }: { owner: string; arg
     <WindowError reversed={f.window.reversed} />
     <PartnerTable label="渠道成员列表" columns={["学员", "等级", "培训进度", "首单", "正式任务达标率", "达标秒数", "贡献提成", memberDateFields[f.date as keyof typeof memberDateFields]]}
       rows={rows.map(member => ({ id: member.id, cells: [
-        <MemberName member={member} />, levels[experienceLevel(member.experience)].title + " 级",
+        <MemberName member={member} />, levels[experienceLevel(member.experience)].title,
         <TrainingStatus value={member.training_status} />, member.first_accepted_at ? "已完成" : "未完成", acceptanceRate(member),
         member.passed_seconds + " 秒", pointLabel(member.commission_tenths), DateColumn(member, f.date),
       ] }))} empty="没有符合当前条件的成员。" />
@@ -74,7 +74,7 @@ export async function PartnerMemberDetail({ owner, id, page }: { owner: string; 
   ] as const;
   return <>
     <BackLink href={membersPath}>返回我的用户</BackLink>
-    <PageHeading title={member.username} description={referralLabel(member.id) + " · " + levels[experienceLevel(member.experience)].title + " 级"}
+    <PageHeading title={member.username} description={referralLabel(member.id) + " · " + levels[experienceLevel(member.experience)].title}
       aside={<Link className="button secondary" href={trainingPath + "&member=" + member.id}>查看培训记录</Link>} />
     <div className="partner-split">
       <section className="wb-panel">

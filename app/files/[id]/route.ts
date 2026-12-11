@@ -27,5 +27,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     "Content-Disposition": `${contentType ? "inline" : "attachment"}; filename*=UTF-8''${name}`,
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
   } });
 }

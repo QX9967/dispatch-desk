@@ -2,12 +2,12 @@ import { db, first, type Sql } from "./db";
 import type { Order } from "./records";
 
 export const levels = [
-  { title: "0–1", min: 0, cap: 20, rate: 10 },
-  { title: "1–2", min: 50, cap: 50, rate: 12 },
-  { title: "2–3", min: 200, cap: 100, rate: 14 },
-  { title: "3–4", min: 500, cap: 200, rate: 16 },
-  { title: "4–5", min: 1000, cap: 500, rate: 18 },
-  { title: "5–6", min: 2000, cap: 1000, rate: 20 },
+  { title: "1 级", min: 0, cap: 20, rate: 10 },
+  { title: "2 级", min: 50, cap: 50, rate: 12 },
+  { title: "3 级", min: 200, cap: 100, rate: 14 },
+  { title: "4 级", min: 500, cap: 200, rate: 16 },
+  { title: "5 级", min: 1000, cap: 500, rate: 18 },
+  { title: "6 级", min: 2000, cap: 1000, rate: 20 },
 ];
 
 export const pointLabel = (tenths: number) => (tenths / 10).toLocaleString("zh-CN") + " 积分";
@@ -15,7 +15,7 @@ export const pointRate = (tenths: number) => pointLabel(tenths) + "/秒";
 export const experienceLevel = (experience: number) => Math.max(0, levels.findLastIndex(level => experience >= level.min));
 export const orderNumber = (id: string) => id.slice(0, 8).toUpperCase();
 export const claimDurationIssue = (seconds: number | null, remaining: number) => seconds !== null && seconds > remaining
-  ? `这个镜头长 ${seconds} 秒，你当前还能领取 ${remaining} 秒。` : null;
+  ? `这个任务的视频时长为 ${seconds} 秒，你当前还能领取 ${remaining} 秒。` : null;
 
 export async function recoverExpiredOrders() {
   await (await db()).query(`UPDATE orders SET status='expired'

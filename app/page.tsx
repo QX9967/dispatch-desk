@@ -7,7 +7,8 @@ import { LevelCard } from "@/components/worker/LevelCard";
 import { TaskMarket } from "@/components/worker/TaskMarket";
 import { TrainingView } from "@/components/worker/TrainingView";
 import { OrdersView } from "@/components/worker/OrdersView";
-import { AccountView, EarningsView, HelpView } from "@/components/worker/AccountViews";
+import { AccountView, EarningsView } from "@/components/worker/AccountViews";
+import { HelpView } from "@/components/worker/HelpView";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export default async function Home({ searchParams }: {
     orders: () => <OrdersView accountId={account!.id} item={args.item} filter={args.filter} />,
     earnings: () => <EarningsView accountId={account!.id} filter={args.filter} />,
     account: () => <AccountView account={account} progress={progress} />,
-    levels: () => <><PageHeading title="等级与额度" description="按净经验定级，领取时锁定任务积分单价。" /><LevelCard progress={progress} full /></>,
+    levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,
     help: () => <HelpView />,
   };
   return <Workspace account={account} level={admin ? undefined : progress?.level.title} active={view} title={title} pageKey={pageKey}>

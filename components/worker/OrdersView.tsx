@@ -3,6 +3,7 @@ import { disputeOrder, submitOrder } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { dateTime, history, money, settings, type Order } from "@/lib/records";
+import { revisionAction } from "@/lib/revisions";
 import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
 import { BackLink, Facts, FilterLinks, OrderLink, PageHeading } from "./Primitives";
 import { DeliveryForm, DeliveryHistory, DeliveryRules } from "./Delivery";
@@ -17,7 +18,8 @@ const filters = [
   { id: "approved", title: "已通过", statuses: ["approved"] },
   { id: "closed", title: "其他", statuses: ["rejected", "cancelled", "material_void", "expired"] },
 ];
-const working = (order: Order) => order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
+const working = (order: Order) => order.status === "rework" ? "待" + revisionAction(order.revision_kind)
+  : order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
 
 export async function OrdersView({ accountId, item, filter }: { accountId: string; item?: string; filter?: string }) {
   const orders = await workerOrders(accountId);
@@ -38,7 +40,7 @@ export async function OrdersView({ accountId, item, filter }: { accountId: strin
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
         <div><small className="mono">本单 {orderNumber(order.id)}</small><h2>{order.title}</h2>
           <p className="meta">{order.status === "material_review" ? "交付计时已暂停" :
-            `${order.status === "rework" ? "补交" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
+            `${order.status === "rework" ? revisionAction(order.revision_kind) : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
         <Status value={order.status} label={working(order)} />
       </OrderLink>)}</section> : <Empty>{orders.length ? "当前没有符合条件的订单。" : "还没有领取任务。"}</Empty>}
@@ -53,6 +55,8 @@ async function OrderDetail({ accountId, order }: { accountId: string; order: Ord
   const deadline = deliveryDeadline(order);
   const open = now < +new Date(deadline);
   const submit = ["claimed", "rework"].includes(order.status);
+  const revision = revisionAction(order.revision_kind);
+  const deadlineLabel = order.status === "rework" ? revision + "截止" : "交付截止";
   return <>
     <BackLink href={home}>我的订单</BackLink>
     <PageHeading title={order.title} description={`本单编号 ${orderNumber(order.id)} · 订单详情`}
@@ -60,13 +64,14 @@ async function OrderDetail({ accountId, order }: { accountId: string; order: Ord
     <div className="wb-columns">
       <div className="wb-stack">
         {order.resolution && <div className="notice warning">
-          {order.status === "rework" && <strong>待补交 · 修改意见</strong>}
+          {order.status === "rework" && <strong>打回{revision} · 审核意见</strong>}
           <p className="verbatim">{order.resolution}</p>
-          {order.status === "rework" && <small>补交截止 {dateTime(deadline)}（北京时间）</small>}
+          {order.status === "rework" && <small>{deadlineLabel} {dateTime(deadline)}（北京时间）</small>}
         </div>}
         <MaterialPanel order={order} reports={reports} now={now} />
-        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? "补交新版本" : "提交订单成果"} />
-          : <p className="notice warning">交付已截止。<Link className="wb-text-link" href="/?view=help">联系运营</Link></p>)}
+        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? revision + "后重新提交" : "提交订单成果"} />
+          : <p className="notice warning">{deadlineLabel}时间已过。</p>)}
+        {order.status === "pending" && <p className="notice info">成果已提交。审核要求重做或修改时，这里会显示具体意见和重新提交入口。</p>}
         {order.status === "rejected" && <section className="wb-panel"><h2>申请交付复核</h2>
           <ActionForm action={disputeOrder} className="work-form">
             <input type="hidden" name="id" value={order.id} />
@@ -89,12 +94,12 @@ async function OrderDetail({ accountId, order }: { accountId: string; order: Ord
               ["积分单价", pointRate(order.point_tenths / order.duration_seconds)],
               ["本单积分", pointLabel(order.point_tenths)],
             ] as [string, string][] : []),
-            ["本单报酬", money(order.amount_cents)],
-            ["交付截止", order.status === "material_review" ? "计时已暂停" : dateTime(deadline)],
+            ...(order.point_tenths === null ? [["兑换金额", money(order.amount_cents)] as [string, string]] : []),
+            [deadlineLabel, order.status === "material_review" ? "计时已暂停" : dateTime(deadline)],
           ]} />
           <p className="verbatim">{order.requirements}</p>
           {order.material_url && <External url={order.material_url}>打开项目素材</External>}
-          {order.status === "approved" && <Link className="wb-text-link" href="/?view=earnings">查看积分与报酬</Link>}
+          {order.status === "approved" && <Link className="wb-text-link" href={order.point_tenths === null ? "/?view=earnings&filter=money" : "/?view=earnings"}>查看积分与兑换</Link>}
         </section>
         {order.duration_seconds && <section className="wb-panel"><h2>交付要求</h2><DeliveryRules rubric={config.rubric_url} /></section>}
       </aside>

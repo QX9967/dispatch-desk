@@ -12,9 +12,11 @@ export async function acceptMaterial(_: Result, data: FormData) {
   return run(async () => {
     const account = await requireAccount(["worker"]);
     const order = id(data);
-    const changed = await first(await db(), `UPDATE orders SET status='claimed' WHERE id=$1 AND account_id=$2
-      AND status='inspection' AND due_at>clock_timestamp() RETURNING id`, [order, account.id]);
+    const changed = await first<{ status: string }>(await db(), `UPDATE orders
+      SET status=CASE WHEN due_at<=clock_timestamp() THEN 'expired' ELSE 'claimed' END
+      WHERE id=$1 AND account_id=$2 AND status='inspection' AND duration_seconds IS NOT NULL RETURNING status`, [order, account.id]);
     if (!changed) throw new InputError("当前订单无法确认素材，请刷新后查看状态");
+    if (changed.status === "expired") return `/?view=orders&item=${order}`;
     return orderPage(order, "material-ok");
   });
 }
@@ -26,20 +28,24 @@ export async function reportMaterial(_: Result, data: FormData) {
     const location = field(data, "location", "异常位置", 160, true);
     const note = field(data, "note", "问题说明", 1000);
     const file = attachment(data);
-    if (file && !/\.(png|jpe?g|webp)$/i.test(file.name)) throw new InputError("截图格式须为 PNG、JPG 或 WebP");
-    if (!location && !file) throw new InputError("请提供异常位置或截图");
-    await (await db()).transaction(async tx => {
+    if (!location && !file) throw new InputError("请提供异常位置或附件");
+    const reported = await (await db()).transaction(async tx => {
       const current = await first<{ status: string }>(tx, `SELECT status FROM orders
         WHERE id=$1 AND account_id=$2 AND duration_seconds IS NOT NULL
         AND status IN ('inspection','claimed') FOR UPDATE`, [order, account.id]);
       if (!current) throw new InputError("当前订单无法申请打回");
       const remaining = await first<{ ms: number }>(tx, `SELECT greatest(0,ceil(extract(epoch FROM (due_at-clock_timestamp()))*1000))::int AS ms FROM orders WHERE id=$1`, [order]);
-      if (!remaining?.ms) throw new InputError("首次交付已截止");
+      if (!remaining?.ms) {
+        await tx.query("UPDATE orders SET status='expired' WHERE id=$1", [order]);
+        return false;
+      }
       const key = file ? await saveAttachment(file) : null;
       await tx.query(`INSERT INTO material_reports(order_id,previous_status,remaining_ms,location,note,attachment_key,attachment_name)
         VALUES($1,$2,$3,$4,$5,$6,$7)`, [order, current.status, remaining.ms, location || null, note, key, file?.name ?? null]);
       await tx.query("UPDATE orders SET status='material_review' WHERE id=$1", [order]);
+      return true;
     });
+    if (!reported) return `/?view=orders&item=${order}`;
     return orderPage(order, "material-reported");
   });
 }

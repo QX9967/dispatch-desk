@@ -20,13 +20,13 @@ export function DeliveryForm({ action, orderId, label, learning }: {
     <ActionForm action={action} className="work-form">
       {orderId && <input type="hidden" name="id" value={orderId} />}
       {learning && <input type="hidden" name="learning" value="yes" />}
-      <AttachmentInput label="上传附件" accept=".png,.jpg,.jpeg,.webp,.pdf,.zip" formats="ZIP、PDF 和图片" dropzone />
+      <AttachmentInput label="上传附件" dropzone />
       <details className="wb-delivery-link">
         <summary>使用成果链接交付</summary>
         <label>成果链接<input name="url" type="url" maxLength={2000} placeholder="https://" />
           <small>支持网盘或文件链接，请确认运营可打开。</small></label>
       </details>
-      <label>交付说明（选填）<textarea name="worker_note" maxLength={500} rows={3} placeholder="可以注明修改的镜头和时间点" /></label>
+      <label>交付说明（选填）<textarea name="worker_note" maxLength={500} rows={3} placeholder="可以注明修改内容和时间点" /></label>
       <button className="button">提交人工审核 <ArrowRight size={16} aria-hidden="true" /></button>
     </ActionForm>
   </section>;

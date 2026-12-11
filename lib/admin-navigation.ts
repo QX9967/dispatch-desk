@@ -3,7 +3,7 @@ export const adminTabs = [
   { id: "training-review", title: "培训审核" },
   { id: "tasks", title: "任务管理" },
   { id: "training", title: "培训资源" },
-  { id: "payouts", title: "发放台账" },
+  { id: "payouts", title: "兑换台账" },
   { id: "channels", title: "渠道管理" },
   { id: "materials", title: "素材复核" },
 ];

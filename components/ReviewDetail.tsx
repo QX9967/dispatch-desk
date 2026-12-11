@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { reviewOrder, reviewTraining } from "@/app/actions";
 import { history, money, settings } from "@/lib/records";
+import { pointLabel } from "@/lib/workbench";
 import { workerReferral } from "@/lib/recruiting";
 import { overdueReview, reviewStatusLabel, type ReviewItem } from "@/lib/review";
 import { ActionForm } from "./ActionForm";
@@ -21,23 +22,25 @@ function ReviewDecision({ item, submission, score, trainingSource }: {
     <h2 id="decision-heading">审核处理</h2>
     <ActionForm className="work-form" action={training ? reviewTraining : reviewOrder}>
       <input name="id" type="hidden" value={item.id} />
-      {training && <input name="submission" type="hidden" value={submission} />}
+      {submission && <input name="submission" type="hidden" value={submission} />}
       {trainingSource && <input name="source" type="hidden" value="training" />}
       {score && <TrainingScoreInput />}
       <label>{score ? "给成员的反馈" : "处理说明"}<textarea name="note" maxLength={1000} rows={3} required={score}
-        placeholder={score ? "填写通过依据或需要补交的内容" : "退回、拒绝或关闭时填写原因"} /></label>
-      {item.status === "pending" && <label className="short-field">补交时限（小时）<input name="hours" type="number" min={1} max={720} defaultValue={48} /></label>}
+        placeholder={score ? "填写通过依据、重做要求或修改意见" : "填写打回重做、修改、不通过或关闭的原因"} /></label>
+      {item.status === "pending" && <label className="short-field">重做或修改时限（小时）<input name="hours" type="number" min={1} max={720} defaultValue={48} /></label>}
       <div className="actions">{training ? <>
         <button className="button" name="decision" value="basic">通过并定为基础</button>
         <button className="button secondary" name="decision" value="pro">通过并定为进阶</button>
-        <button className="button secondary" name="decision" value="rework">退回补交</button>
-        <button className="button secondary" name="decision" value="invalid">判为无效提交</button>
       </> : overdueReview(item) ?
         <button className="button secondary" name="decision" value="cancelled">关闭逾期订单</button> : <>
-          <button className="button" name="decision" value="approved">通过并生成报酬</button>
-          {item.status === "pending" && <button className="button secondary" name="decision" value="rework">退回补交</button>}
+          <button className="button" name="decision" value="approved">{item.point_tenths !== null ? "通过并计入积分" : "通过验收"}</button>
           <button className="button secondary" name="decision" value="rejected">不通过</button>
-        </>}</div>
+        </>}
+        {item.status === "pending" && <>
+          <button className="button secondary" name="decision" value="redo">打回重做</button>
+          <button className="button secondary" name="decision" value="revise">打回修改</button>
+        </>}
+      </div>
     </ActionForm>
   </section>;
 }
@@ -54,7 +57,8 @@ export async function ReviewDetail({ item, trainingSource }: { item: ReviewItem;
     <div className="page-heading">
       <div><h1>{item.title}</h1><p className="meta">{item.username} <span className="mono">{item.id}</span></p></div>
       <div className="actions">
-        {item.amount_cents !== null && <strong className="money">{money(item.amount_cents)}</strong>}
+        {item.point_tenths !== null ? <strong className="money">{pointLabel(item.point_tenths)}</strong> :
+          item.amount_cents !== null && <span className="meta">兑换金额 {money(item.amount_cents)}</span>}
         <Status value={item.status} label={reviewStatusLabel(item)} />
       </div>
     </div>

@@ -17,23 +17,23 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
     channelPointSummary(owner), channelPoints(owner, args, page),
   ]);
   return <>
-    <PageHeading title="积分明细" description="查看正式订单提成、达标奖励和发放记录。" />
-    <nav className="partner-metrics" aria-label="按发放状态查看积分">
+    <PageHeading title="积分明细" description="查看正式订单提成、达标奖励和兑换记录。" />
+    <nav className="partner-metrics" aria-label="按兑换状态查看积分">
       <Link aria-current={status === "all" ? "page" : undefined} href={pointsPath}><span>累计渠道积分</span><strong>{pointLabel(totals.total)}</strong></Link>
-      <Link aria-current={status === "pending" ? "page" : undefined} href={pointsPath + "&state=pending"}><span>待发放</span><strong>{pointLabel(totals.pending)}</strong></Link>
-      <Link aria-current={status === "issued" ? "page" : undefined} href={pointsPath + "&state=issued"}><span>已发放</span><strong>{pointLabel(totals.issued)}</strong></Link>
+      <Link aria-current={status === "pending" ? "page" : undefined} href={pointsPath + "&state=pending"}><span>待兑换</span><strong>{pointLabel(totals.pending)}</strong></Link>
+      <Link aria-current={status === "issued" ? "page" : undefined} href={pointsPath + "&state=issued"}><span>已兑换</span><strong>{pointLabel(totals.issued)}</strong></Link>
     </nav>
     <FilterTheme>
       <form action="/partner" method="get" className="partner-filters wb-panel" key={JSON.stringify([kind, status, window.from, window.to])}>
         <input type="hidden" name="view" value="points" />
         <FilterSelect name="type" label="流水类型" initial={kind} options={{ "": "全部类型", commission: "任务提成", reward: "达标奖励" }} />
-        <FilterSelect name="state" label="发放状态" initial={status} options={{ all: "全部状态", pending: "待发放", issued: "已发放" }} />
+        <FilterSelect name="state" label="兑换状态" initial={status} options={{ all: "全部状态", pending: "待兑换", issued: "已兑换" }} />
         <FilterDates from={window.from} to={window.to} />
         <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="external" href={pointsPath}>清空筛选</Link></div>
       </form>
     </FilterTheme>
     <WindowError reversed={window.reversed} />
-    <PartnerTable label="渠道积分流水" columns={["验收时间", "类型", "来源", "有效秒数", "积分", "发放状态", "明细"]}
+    <PartnerTable label="渠道积分流水" columns={["验收时间", "类型", "来源", "有效秒数", "积分", "兑换状态", "明细"]}
       rows={rows.map(line => ({ id: line.order_id + ":" + line.milestone, cells: [
         briefDate(line.accepted_at), channelPointType(line.milestone),
         line.milestone ? "团队满 " + line.milestone + " 秒" :
@@ -81,7 +81,7 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
             ["正式订单", entry.title], ["订单编号", orderNumber(id)],
             ["贡献学员", <Link href={"/partner?view=members&member=" + entry.account_id}>{entry.username}</Link>],
             ["本单有效时长", entry.seconds + " 秒"],
-            ["发放时间", briefDate(entry.issued_at)],
+            ["兑换时间", briefDate(entry.issued_at)],
           ]} />
         </section>
         {related.length > 0 && <section className="wb-panel">

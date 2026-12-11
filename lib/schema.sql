@@ -196,6 +196,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS material_reports_pending_idx ON material_repor
 ALTER TABLE recruiting_referrals ADD COLUMN IF NOT EXISTS learning_started_at timestamptz;
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS training_scores smallint[];
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS training_decision text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS revision_kind text CHECK (revision_kind IN ('redo','revise'));
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS revision_kind text CHECK (revision_kind IN ('redo','revise'));
+
+UPDATE settings SET tutorial='对照原片校正白模人物的动作、比例和画面，提交原片、白模视频、对比视频和可编辑工程。请使用有权使用的素材。'
+WHERE id=1 AND tutorial='对照原片校正白模人物的动作、比例和镜头，提交原片、白模视频、对比视频和可编辑工程。请使用有权使用的素材。';
 
 CREATE TABLE IF NOT EXISTS channel_acceptances (
   order_id uuid PRIMARY KEY REFERENCES orders(id),

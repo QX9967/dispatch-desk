@@ -19,13 +19,12 @@ const folder = join(dataDir, "files");
 const localEnabled = process.env.NODE_ENV !== "production"
   || process.env.APP_LOCAL_MODE === "1"
   || process.env.APP_LOCAL_ATTACHMENTS === "1";
-const extensions = /\.(png|jpe?g|webp|pdf|zip)$/i;
 
 export function attachment(data: FormData) {
   const file = data.get("file");
   if (!(file instanceof File) || file.size === 0) return null;
   if (file.size > attachmentLimitBytes) throw new InputError(attachmentSizeError);
-  if (!extensions.test(file.name) || file.name.length > 120) throw new InputError("请上传 PNG、JPG、WebP、PDF 或 ZIP");
+  if (file.name.length > 255) throw new InputError("附件名称不能超过 255 个字符");
   return file;
 }
 

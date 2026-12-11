@@ -65,7 +65,7 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
       </section>
       <section className="wb-panel partner-overview-points">
         <div className="row-head"><h2>渠道积分</h2><Link className="external" href="/partner?view=points">查看流水</Link></div>
-        <Link className="partner-pending" href="/partner?view=points&state=pending"><span>当前待发放</span><strong>{pointLabel(summary.pending)}</strong></Link>
+        <Link className="partner-pending" href="/partner?view=points&state=pending"><span>当前待兑换</span><strong>{pointLabel(summary.pending)}</strong></Link>
         <div className="partner-point-totals">
           <Link href="/partner?view=points&type=commission"><span>累计任务提成</span><strong>{pointLabel(summary.commission)}</strong></Link>
           <Link href="/partner?view=points&type=reward"><span>累计达标奖励</span><strong>{pointLabel(summary.reward)}</strong></Link>
@@ -93,7 +93,7 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
           briefDate(row.accepted_at), <Link href={"/partner?view=members&member=" + row.account_id}>{row.username}</Link>,
           <Link className="external" href={channelPointPath(row.order_id, 0)}>{row.title} · {orderNumber(row.order_id)}</Link>,
           row.seconds + " 秒", <strong>+{pointLabel(row.point_tenths)}</strong>,
-        ] }))} empty="渠道还没有已验收的正式镜头订单。" />
+        ] }))} empty="渠道还没有已验收的正式订单。" />
     </section>
   </>;
 }

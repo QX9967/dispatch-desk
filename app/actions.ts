@@ -9,6 +9,7 @@ import { cents, field, id, InputError, integer, optionalUrl, passwordField, shan
 import { claimDurationIssue, recoverExpiredOrders, workerLevel } from "@/lib/workbench";
 import { learningPath } from "@/lib/recruiting";
 import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
+import { revisionKind } from "@/lib/revisions";
 
 export type { Result } from "@/lib/action-result";
 const admin = () => requireAccount(["admin"]);
@@ -71,7 +72,8 @@ export async function reviewTraining(_: Result, data: FormData) {
     const actor = await admin();
     const accountId = id(data);
     const decision = data.get("decision");
-    if (!["basic", "pro", "rework", "invalid"].includes(String(decision))) throw new InputError("请选择审核结果");
+    const revision = revisionKind(decision);
+    if (!revision && !["basic", "pro", "invalid"].includes(String(decision))) throw new InputError("请选择审核结果");
     const approved = decision === "basic" || decision === "pro";
     await (await db()).transaction(async (tx) => {
       await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [accountId]);
@@ -88,7 +90,7 @@ export async function reviewTraining(_: Result, data: FormData) {
         throw new InputError(`总分须达到 ${trainingPassMark} 分才能通过培训`);
       }
       await tx.query(`UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),training_scores=$4,training_decision=$5
-        WHERE id=$3`, [note || null, actor.id, latest.id, scores, decision]);
+        WHERE id=$3`, [note || null, actor.id, latest.id, scores, revision ?? decision]);
       if (approved) {
         await tx.query("UPDATE accounts SET tier=$1 WHERE id=$2", [decision, accountId]);
         await tx.query("UPDATE training SET status='approved' WHERE account_id=$1", [accountId]);
@@ -97,7 +99,7 @@ export async function reviewTraining(_: Result, data: FormData) {
           SELECT a.id,a.bonus_cents FROM accounts a JOIN training t ON t.account_id=a.id
           WHERE a.id=$1 AND a.bonus_cents>0 AND t.first_submitted_at<=a.bonus_until ON CONFLICT DO NOTHING`, [accountId]);
       } else {
-        const hours = integer(data, "hours", "补交时限", 1, 720);
+        const hours = integer(data, "hours", "重做或修改时限", 1, 720);
         await tx.query(`UPDATE training SET status='rework',rework_until=now()+$1::int*interval '1 hour',
           first_submitted_at=CASE WHEN $3 AND first_submitted_at=(SELECT created_at FROM submissions WHERE id=$4)
           THEN NULL ELSE first_submitted_at END WHERE account_id=$2`, [hours, accountId, decision === "invalid", latest.id]);
@@ -123,9 +125,9 @@ export async function updateSettings(_: Result, data: FormData) {
 export async function saveTask(_: Result, data: FormData) {
   return run(async () => {
     await admin();
-    const basic = cents(data, "basic_price", "基础报价") || null;
-    const pro = cents(data, "pro_price", "进阶报价") || null;
-    if (!basic && !pro) throw new InputError("至少填写一个大于 0 的等级报价");
+    const basic = cents(data, "basic_price", "基础兑换金额") || null;
+    const pro = cents(data, "pro_price", "进阶兑换金额") || null;
+    if (!basic && !pro) throw new InputError("至少填写一个大于 0 的兑换金额");
     const claim = shanghaiDate(data, "claim_until", "领取截止");
     const duration = field(data, "duration_seconds", "视频时长", 4, true) ? integer(data, "duration_seconds", "视频时长", 1, 1000) : null;
     const due = duration ? new Date(new Date(claim).valueOf() + 86400000).toISOString() : shanghaiDate(data, "due_at", "交付截止");
@@ -199,14 +201,23 @@ export async function submitOrder(_: Result, data: FormData) {
   return run(async () => {
     const account = await worker();
     const order = id(data);
-    await (await db()).transaction(async (tx) => {
-      const row = await first<{ status: string; open: boolean }>(tx, `SELECT status,coalesce(rework_until,due_at)>clock_timestamp() AS open
+    const submitted = await (await db()).transaction(async (tx) => {
+      const row = await first<{ status: string; open: boolean; duration_seconds: number | null }>(tx, `SELECT status,duration_seconds,
+        (CASE WHEN status='rework' THEN coalesce(rework_until,due_at) ELSE due_at END)>clock_timestamp() AS open
         FROM orders WHERE id=$1 AND account_id=$2 FOR UPDATE`, [order, account.id]);
-      if (!row || !["claimed", "rework"].includes(row.status)) throw new InputError("当前订单不可提交");
+      if (row?.status === "expired") return false;
+      if (!row || !["inspection", "claimed", "rework"].includes(row.status)) throw new InputError("当前订单不可重复提交，等待审核结果");
+      if (!row.open && row.duration_seconds !== null && row.status !== "rework") {
+        await tx.query("UPDATE orders SET status='expired' WHERE id=$1", [order]);
+        return false;
+      }
+      if (row.status === "inspection") throw new InputError("请先确认素材");
       if (!row.open) throw new InputError("提交已截止，请联系运营");
       await recordSubmission(tx, data, account.id, order);
-      await tx.query("UPDATE orders SET status='pending',rework_until=NULL WHERE id=$1", [order]);
+      await tx.query("UPDATE orders SET status='pending',rework_until=NULL,revision_kind=NULL WHERE id=$1", [order]);
+      return true;
     });
+    if (!submitted) return `/?view=orders&item=${order}`;
     return `/?view=orders&item=${order}&done=submitted`;
   });
 }
@@ -228,25 +239,35 @@ export async function reviewOrder(_: Result, data: FormData) {
     const actor = await admin();
     const order = id(data);
     const decision = String(data.get("decision"));
-    if (!["approved", "rework", "rejected", "cancelled"].includes(decision)) throw new InputError("审核结果无效");
+    const revision = revisionKind(decision);
+    if (!revision && !["approved", "rejected", "cancelled"].includes(decision)) throw new InputError("审核结果无效");
     const note = field(data, "note", "处理说明", 1000, decision === "approved");
-    const hours = decision === "rework" ? integer(data, "hours", "补交时限", 1, 720) : null;
+    const hours = revision ? integer(data, "hours", "重做或修改时限", 1, 720) : null;
     await (await db()).transaction(async (tx) => {
-      const row = await first<{ status: string; resolved_by: string | null; account_id: string; amount_cents: number }>(
-        tx, "SELECT status,resolved_by,account_id,amount_cents FROM orders WHERE id=$1 FOR UPDATE", [order]);
+      const row = await first<{ status: string; resolved_by: string | null; account_id: string; amount_cents: number; duration_seconds: number | null; overdue: boolean }>(
+        tx, `SELECT status,resolved_by,account_id,amount_cents,duration_seconds,coalesce(rework_until,due_at)<=clock_timestamp() AS overdue
+          FROM orders WHERE id=$1 FOR UPDATE`, [order]);
       if (!row) throw new InputError("订单不存在");
       if (decision === "cancelled" ? !["claimed", "rework"].includes(row.status) : !["pending", "disputed"].includes(row.status)) {
         throw new InputError("当前订单状态不允许此操作");
       }
-      if (row.status === "disputed" && (row.resolved_by === actor.id || decision === "rework")) {
+      if (decision === "cancelled" && !row.overdue) throw new InputError("交付尚未截止");
+      if (decision === "cancelled" && row.status === "claimed" && row.duration_seconds !== null) {
+        await tx.query("UPDATE orders SET status='expired' WHERE id=$1", [order]);
+        return;
+      }
+      if (row.status === "disputed" && (row.resolved_by === actor.id || revision)) {
         throw new InputError("请由另一名审核员确认最终复核结果");
       }
       if (row.status === "pending") {
-        await tx.query(`UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now()
-          WHERE id=(SELECT id FROM submissions WHERE order_id=$3 ORDER BY created_at DESC LIMIT 1)`, [note || null, actor.id, order]);
+        const latest = await first<{ id: string }>(tx, "SELECT id FROM submissions WHERE order_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1", [order]);
+        if (!latest || data.get("submission") !== latest.id) throw new InputError("提交版本已更新，请重新打开审核记录");
+        await tx.query("UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),revision_kind=$3 WHERE id=$4",
+          [note || null, actor.id, revision, latest.id]);
       }
       await tx.query(`UPDATE orders SET status=$1,resolution=$2,resolved_by=$3,resolved_at=now(),
-        rework_until=now()+$4::int*interval '1 hour' WHERE id=$5`, [decision, note || null, actor.id, hours, order]);
+        rework_until=now()+$4::int*interval '1 hour',revision_kind=$6 WHERE id=$5`,
+      [revision ? "rework" : decision, note || null, actor.id, hours, order, revision]);
       if (decision === "approved") {
         await tx.query("INSERT INTO payouts(account_id,order_id,amount_cents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
           [row.account_id, order, row.amount_cents]);
@@ -271,7 +292,7 @@ export async function handlePayout(_: Result, data: FormData) {
     } else {
       const changed = await first(await db(), `UPDATE payouts SET status='processing',handled_by=$1,handled_at=now()
         WHERE id=$2 AND status='unpaid' RETURNING id`, [actor.id, payout]);
-      if (!changed) throw new InputError("这笔款项正在办理或已经发放");
+      if (!changed) throw new InputError("这笔兑换正在办理或已经完成");
     }
     return "/admin?view=payouts&done=saved";
   });

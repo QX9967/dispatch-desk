@@ -1,11 +1,12 @@
 import { FileDown, ExternalLink, Inbox } from "lucide-react";
 import { dateTime, type Submission } from "@/lib/records";
 import { trainingDecisionLabels, trainingScoreFields } from "@/lib/training-scores";
+import { revisionAction } from "@/lib/revisions";
 
 const labels: Record<string, string> = {
-  pending: "待审核", rework: "待补交", approved: "已通过", claimed: "待交付",
+  pending: "待审核", rework: "待修改", approved: "已通过", claimed: "待交付",
   rejected: "未通过", cancelled: "已关闭", disputed: "待复核",
-  unpaid: "待发放", processing: "处理中", paid: "已发放",
+  unpaid: "待兑换", processing: "兑换中", paid: "已兑换",
   basic: "基础", pro: "进阶",
   inspection: "待验素材", material_review: "素材复核中", material_void: "素材作废", expired: "超时回收",
 };
@@ -30,7 +31,8 @@ export function SubmissionHistory({ records }: { records: Submission[] }) {
   return <div className="history" aria-label="提交记录">
     {records.map((record, index) => <div className="history-line" key={record.id}>
       <div className="meta"><strong>第 {records.length - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
-        {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}</div>
+        {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}
+        {record.revision_kind && <span>打回{revisionAction(record.revision_kind)}</span>}</div>
       <div className="links">{record.url && <External url={record.url}>打开成果链接</External>}
         {record.attachment_name && <a className="external" href={`/files/${record.id}`}><FileDown size={15} />{record.attachment_name}</a>}</div>
       {record.worker_note && <p className="verbatim">{record.worker_note}</p>}

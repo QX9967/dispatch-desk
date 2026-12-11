@@ -5,14 +5,14 @@ import { queryValue, type QueryArgs } from "@/lib/partner-members";
 import { FilterSelect, FilterTheme } from "./partner/PartnerFilters";
 import { briefDate, PartnerPagination, PartnerTable, TrainingStatus } from "./partner/PartnerPrimitives";
 
-const statuses = { pending: "待审核", rework: "待补交", approved: "已通过", all: "全部状态" };
+const statuses = { pending: "待审核", rework: "待重做或修改", approved: "已通过", all: "全部状态" };
 
 export async function TrainingReviewDesk({ args, page }: { args: QueryArgs; page: number }) {
   const q = queryValue(args.q).trim().slice(0, 60);
   const status = typeof args.status === "string" && Object.hasOwn(statuses, args.status) ? args.status : "pending";
   const { rows, more } = await trainingApplications(null, q, status, page);
   return <>
-    <div className="page-heading"><div><h1>平台培训审核</h1><p>查看试做版本、附件、评分和补交记录。</p></div></div>
+    <div className="page-heading"><div><h1>平台培训审核</h1><p>查看试做版本、附件、评分和重做和修改记录。</p></div></div>
     <FilterTheme>
       <form action="/admin" method="get" className="partner-filters wb-panel" key={q + ":" + status}>
         <input type="hidden" name="view" value="training-review" />

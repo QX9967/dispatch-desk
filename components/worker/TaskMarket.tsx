@@ -38,24 +38,24 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
   const blockedByQuota = quota && available.some(task => !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining));
   const emptyMessage = scope === "claimable" && quota && blockedByQuota
     ? quota.held > 0
-      ? `当前剩余 ${quota.remaining} 秒，现有镜头超出了剩余额度。手上的订单处理完后，可释放额度。`
-      : `当前开放的镜头都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的镜头。`
+      ? `当前剩余 ${quota.remaining} 秒，现有任务超出了剩余额度。手上的订单处理完后，可释放额度。`
+      : `当前开放的任务都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的任务。`
     : "当前暂无可领取的任务。";
   const current = orders.find(order => ["rework", "inspection", "claimed"].includes(order.status));
-  const activeTitle = current?.status === "rework" ? "一份作品等你补交" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
+  const activeTitle = current?.status === "rework" ? "有订单需要重做或修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
   const perPage = sizes.find(value => String(value) === size) ?? 20;
   const pageCount = Math.max(1, Math.ceil(visible.length / perPage));
   const index = /^\d{1,8}$/.test(page ?? "") ? Math.min(pageCount, Math.max(1, Number(page))) : 1;
   const listUrl = (nextPage: number, nextSize = perPage, nextScope = scope) =>
     `${hall}${nextScope ? `&filter=${nextScope}` : ""}&size=${nextSize}&page=${nextPage}#tasks`;
   return <>
-    <PageHeading title="任务大厅" description="查看可领取的镜头任务、交付要求和报价。"
+    <PageHeading title="任务大厅" description="查看可领取的任务、交付要求和预计积分。"
       aside={<Status value={account?.tier ? "approved" : "info"} label={admin ? "管理员浏览" : account?.tier ? "接单资格已开通" : "试做通过后可接单"} />} />
     {!admin && <div className="wb-dashboard">
       <section className="wb-feature">
         <Image src="/workbench/frame-model.jpg" fill priority sizes="(max-width: 780px) 100vw, 60vw" alt="" />
-        <div><small>我的工作台</small><h2>{current ? activeTitle : "选择下一段白模镜头"}</h2>
-          <p>{current ? current.title : "按可用时长选择任务，领取时锁定本单报价。"}</p>
+        <div><small>我的工作台</small><h2>{current ? activeTitle : "选择下一个白模任务"}</h2>
+          <p>{current ? current.title : "按可用时长选择任务，领取时锁定本单积分单价。"}</p>
           <Link className="button wb-soft" href={current ? orderUrl(current.id) : account?.tier ? "/?view=orders" : "/?view=training"}>
             {current ? "打开当前订单" : account?.tier ? "查看我的订单" : "进入新人培训"} <ArrowRight size={16} />
           </Link>
@@ -64,7 +64,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
       <LevelCard progress={progress} />
     </div>}
     <section id="tasks" className="wb-section">
-      <div className="wb-section-head"><div><h2>镜头任务</h2><p>
+      <div className="wb-section-head"><div><h2>任务列表</h2><p>
         {scope === "claimable" ? `${claimable.length} 个当前可领 · 还可领取 ${quota?.remaining} 秒` : `${available.length} 个开放任务`}
       </p></div>
         {visible.length > Math.min(...sizes) && <div className="wb-page-size"><span>每页显示</span>
@@ -89,8 +89,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
             </div>
             <div className="wb-task-foot">
               <div className="wb-task-quote">
-                <strong>{admin ? `剩余 ${task.remaining} 个名额` : points ? pointLabel(points) : price !== null ? money(price) : "培训后可领"}</strong>
-                {points && price !== null && <small>{money(price)}</small>}
+                <strong>{admin ? `剩余 ${task.remaining} 个名额` : points ? pointLabel(points) : price !== null ? `可兑换 ${money(price)}` : "培训后可领"}</strong>
                 {quota && !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining) && <small>超出当前额度</small>}
               </div>
               <Link className="wb-text-link" href={task.my_order ? orderUrl(task.my_order) : detailUrl(task.id)}>{task.my_order ? "查看订单" : "查看任务"} <ArrowRight size={14} /></Link>
@@ -116,16 +115,16 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
     : progress ? claimDurationIssue(seconds, progress.remaining) : null;
   const deadline = seconds ? "领取后 24 小时" : dateTime(task.due_at);
   const terms: [string, string][] = admin ? [
-    ["基础报价", task.basic_cents === null ? "未设置" : money(task.basic_cents)],
-    ["进阶报价", task.pro_cents === null ? "未设置" : money(task.pro_cents)],
-  ] : [["本单报酬", price === null ? "通过培训后可见" : money(price)]];
+    ["基础兑换金额", task.basic_cents === null ? "未设置" : money(task.basic_cents)],
+    ["进阶兑换金额", task.pro_cents === null ? "未设置" : money(task.pro_cents)],
+  ] : seconds ? [] : [["兑换金额", price === null ? "通过培训后可见" : money(price)]];
   return <>
     <BackLink href={hall}>任务大厅</BackLink>
     <PageHeading title={task.title} description={`任务编号 WM–${orderNumber(task.id)}`} />
     <div className="wb-columns">
       <div className="wb-stack">
         <section className="wb-panel"><TaskPreview url={task.preview_url} />
-          <h2>镜头要求</h2><p className="verbatim">{task.requirements}</p>
+          <h2>任务要求</h2><p className="verbatim">{task.requirements}</p>
           {!task.preview_url && <p className="meta">领取后可在订单内查看任务素材。</p>}
         </section>
         {seconds && <section className="wb-panel"><h2>交付内容</h2><DeliveryRules /></section>}
@@ -149,7 +148,8 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
                 : <WorkspaceDialog title="确认领取任务" label="领取任务">
                   <p>{task.title}</p>
                   <Facts rows={[
-                    ["锁定报酬", money(price!)], ["首次交付", deadline],
+                    ["首次交付", deadline],
+                    ...(!seconds ? [["兑换金额", money(price!)] as [string, string]] : []),
                     ...(seconds && progress && points ? [["领取后在手", `${progress.held + seconds} / ${progress.level.cap} 秒`], ["锁定单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
                   ]} />
                   {seconds && <p>确认后开始计时。首次交付超时将回收任务并扣除 {seconds} 经验。</p>}

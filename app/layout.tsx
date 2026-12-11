@@ -6,7 +6,7 @@ const tagManagerId = "GTM-T8LBC55D";
 
 export const metadata: Metadata = {
   title: { default: "接单平台", template: "%s | 接单平台" },
-  description: "任务领取、成果交付与报酬查询",
+  description: "任务领取、成果交付与积分兑换",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -31,7 +31,7 @@ export default async function Admin({ searchParams }: {
   if (view === "review" && uuid(args.item)) redirect(reviewRoute(args.item));
   if (view === "tasks" && args.item === "settings") redirect("/admin?view=training");
   if (view === "review" || view === "tasks") await recoverExpiredOrders();
-  const messages = { reviewed: "处理结果已记录。", saved: "已保存。", "settings-saved": "培训与客服设置已保存。", created: "渠道已开通，主链接已生成。", started: "已认领付款批次。", paid: "已登记微信付款，批次明细已结清。", "points-issued": "渠道积分已登记发放。" };
+  const messages = { reviewed: "处理结果已记录。", saved: "已保存。", "settings-saved": "培训与客服设置已保存。", created: "渠道已开通，主链接已生成。", started: "已认领付款批次。", paid: "已登记微信付款，批次明细已结清。", "points-issued": "渠道积分已登记兑换。" };
   const message = args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
   const recruiting = args.ledger === "channels";
   const channelPoints = args.ledger === "points";
@@ -42,10 +42,10 @@ export default async function Admin({ searchParams }: {
       : view === "training-review" ? <TrainingReviewDesk args={args} page={referralPage(args.page)} />
       : view === "materials" ? <MaterialReviewDesk />
       : view === "payouts" ? <>
-        <nav className="actions ledger-nav" aria-label="发放类型">
-          <Link className={recruiting || channelPoints ? "button secondary" : "button"} aria-current={!recruiting && !channelPoints ? "page" : undefined} href="/admin?view=payouts">用户报酬与奖励</Link>
+        <nav className="actions ledger-nav" aria-label="台账类型">
+          <Link className={recruiting || channelPoints ? "button secondary" : "button"} aria-current={!recruiting && !channelPoints ? "page" : undefined} href="/admin?view=payouts">用户积分兑换</Link>
           <Link className={recruiting ? "button" : "button secondary"} aria-current={recruiting ? "page" : undefined} href="/admin?view=payouts&ledger=channels">渠道结算</Link>
-          <Link className={channelPoints ? "button" : "button secondary"} aria-current={channelPoints ? "page" : undefined} href="/admin?view=payouts&ledger=points">渠道积分发放</Link>
+          <Link className={channelPoints ? "button" : "button secondary"} aria-current={channelPoints ? "page" : undefined} href="/admin?view=payouts&ledger=points">渠道积分兑换</Link>
         </nav>
         {recruiting ? <ChannelPayoutDesk actor={account} batchId={args.batch} owner={args.owner} page={referralPage(args.page)} />
           : channelPoints ? <ChannelPointIssueDesk args={args} page={referralPage(args.page)} /> : <PayoutDesk actor={account} query={args.q} />}

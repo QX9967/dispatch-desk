@@ -9,9 +9,9 @@ export function MaterialReportDetails({ report }: { report: MaterialReport }) {
     {report.location && <p className="verbatim">异常位置 · {report.location}</p>}
     <p className="verbatim">问题说明 · {report.note}</p>
     {report.attachment_name && <div className="material-proof">
-      <a href={`/files/${report.id}?preview=1`} target="_blank" rel="noreferrer">
+      {/\.(png|jpe?g|webp)$/i.test(report.attachment_name) && <a href={`/files/${report.id}?preview=1`} target="_blank" rel="noreferrer">
         <img src={`/files/${report.id}?preview=1`} alt="查看素材异常截图" width={96} height={96} loading="lazy" />
-      </a>
+      </a>}
       <a className="external" href={`/files/${report.id}`}><FileDown size={16} />{report.attachment_name}</a>
     </div>}
     {report.reply && <p className="verbatim">审核反馈 · {report.reply}</p>}

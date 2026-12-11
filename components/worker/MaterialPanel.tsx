@@ -26,7 +26,7 @@ export function MaterialPanel({ order, reports, now }: { order: Order; reports: 
     </div>}
     {open && <section className="wb-panel">
       <div className="row-head"><h2>领取后检查素材</h2><Countdown key={String(order.due_at)} deadline={+new Date(order.due_at)} initial={Math.max(0, +new Date(order.due_at) - now)} /></div>
-      <p>检查原片和工程是否缺失、损坏或与镜头不符。提交打回申请后暂停计时。</p>
+      <p>检查原片和工程是否缺失、损坏或与任务要求不符。在首次交付截止前提交素材复核申请，可暂停计时。</p>
       <div className="actions">
         {order.material_url && <External url={order.material_url}>打开项目素材</External>}
         {order.preview_url && <External url={order.preview_url}>查看原片</External>}
@@ -34,11 +34,11 @@ export function MaterialPanel({ order, reports, now }: { order: Order; reports: 
           <input type="hidden" name="id" value={order.id} /><button className="button">素材正常，开始制作</button>
         </ActionForm>}
         <WorkspaceDialog title="申请打回任务素材" label="素材异常，申请打回" secondary>
-          <p>填写问题说明，并提供异常位置或截图，便于审核员定位。</p>
+          <p>填写问题说明，并提供异常位置或附件，便于审核员定位。</p>
           <ActionForm action={reportMaterial} className="work-form">
             <input type="hidden" name="id" value={order.id} />
             <label>异常位置<input name="location" maxLength={160} placeholder="例如：原视频.mp4，00:09–00:11 黑屏" /></label>
-            <AttachmentInput label="异常截图" accept="image/png,image/jpeg,image/webp" formats="PNG、JPG 和 WebP" />
+            <AttachmentInput label="异常附件" />
             <label>问题说明<textarea name="note" maxLength={1000} rows={3} required /></label>
             <button className="button">提交申请并暂停计时</button>
           </ActionForm>

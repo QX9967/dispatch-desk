@@ -1,10 +1,11 @@
 import { db, first } from "./db";
+import type { revisionKind } from "./revisions";
 
 export type Settings = { tutorial: string; tutorial_url: string | null; practice_url: string | null; rubric_url: string | null; support_wechat: string | null; bonus_cents: number; bonus_hours: number };
 export type Task = { id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; basic_cents: number | null; pro_cents: number | null; capacity: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null };
-export type Order = { id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string };
+export type Order = { id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: ReturnType<typeof revisionKind>; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string };
 export type Submission = { id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
-  reviewed_at: Date | null; training_scores: number[] | null; training_decision: string | null };
+  reviewed_at: Date | null; revision_kind: ReturnType<typeof revisionKind>; training_scores: number[] | null; training_decision: string | null };
 export type Payout = { id: string; order_id: string | null; title: string | null; amount_cents: number; point_tenths: number | null; status: string; username?: string; handled_by: string | null; handler: string | null; paid_at: Date | null; reference: string | null; created_at: Date };
 
 export async function settings() {
@@ -23,7 +24,7 @@ export async function taskList(accountId: string | null, staff = false, taskId: 
 
 export async function history(accountId: string, orderId: string | null) {
   return (await (await db()).query<Submission>(`SELECT s.id,s.url,s.attachment_name,s.worker_note,s.review_note,s.created_at,
-    s.reviewed_at,s.training_scores,s.training_decision,a.username AS reviewer
+    s.reviewed_at,s.revision_kind,s.training_scores,s.training_decision,a.username AS reviewer
     FROM submissions s LEFT JOIN accounts a ON a.id=s.reviewed_by
     WHERE s.account_id=$1 AND s.order_id IS NOT DISTINCT FROM $2::uuid ORDER BY s.created_at DESC,s.id DESC`, [accountId, orderId])).rows;
 }

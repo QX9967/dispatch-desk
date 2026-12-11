@@ -17,11 +17,11 @@ export function ReferralList({ records, page, more, href }: {
         const settlement = record.paid_at ? "paid" : record.batch_id ? "processing" : record.approved_at ? "unpaid" : null;
         return <li className="referral-row" key={record.label}>
           <div><strong className="mono">{record.label}</strong><p className="meta">{record.link_name}　{dateTime(record.joined_at)} 注册</p></div>
-          <div><Status value={record.training_status ?? "new"} label={record.approved_at ? "试做通过" : record.training_status === "pending" ? "试做待审核" : record.training_status === "rework" ? "待补交试做" : "未交试做"} />
+          <div><Status value={record.training_status ?? "new"} label={record.approved_at ? "试做通过" : record.training_status === "pending" ? "试做待审核" : record.training_status === "rework" ? "试做已打回" : "未交试做"} />
             {record.approved_at && <p className="meta">{dateTime(record.approved_at)} 通过</p>}</div>
           <div>
             {settlement ? <div className="actions"><strong className="money">{money(record.rate_cents)}</strong><Status value={record.overdue ? "rejected" : settlement}
-              label={record.overdue ? "逾期未付" : settlement === "paid" ? "已结清" : settlement === "unpaid" ? "待结算" : undefined} /></div> : <p className="meta">通过试做后入账</p>}
+              label={record.overdue ? "逾期未付" : settlement === "paid" ? "已结清" : settlement === "unpaid" ? "待结算" : "结算中"} /></div> : <p className="meta">通过试做后入账</p>}
             {record.due_at && <p className="meta">最晚付款 {dateTime(record.due_at)}</p>}
             {record.batch_id && <p className="meta">微信批次 <span className="mono">{batchLabel(record.batch_id)}</span>{record.paid_at && <span>{dateTime(record.paid_at)} 结清</span>}</p>}
           </div>

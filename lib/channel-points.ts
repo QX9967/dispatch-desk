@@ -76,5 +76,5 @@ export async function issueChannelPoints(order: string, milestone: number, actor
     SELECT order_id,milestone,$3 FROM channel_point_entries
     WHERE order_id=$1 AND milestone=$2 AND issued_at IS NULL
     ON CONFLICT DO NOTHING RETURNING issued_at`, [order, milestone, actor]);
-  if (!issued) throw new InputError("此笔积分不存在或已发放");
+  if (!issued) throw new InputError("此笔积分不存在或已兑换");
 }

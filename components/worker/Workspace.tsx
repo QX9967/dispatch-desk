@@ -41,7 +41,7 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
           <span>创作者工作台</span><Image src="/workbench/mark.png" alt="" width={28} height={27} />
         </Link><ChevronRight size={14} aria-hidden="true" /><strong>{title}</strong></div>
         <div className="wb-identity">
-          {level && <Link href="/?view=levels" className="wb-level-tag">等级 {level}</Link>}
+          {level && <Link href="/?view=levels" className="wb-level-tag">{level}</Link>}
           {admin && <Link className="wb-person" href="/admin">返回运营后台</Link>}
           {account ? <Link className="wb-person" href="/?view=account" aria-label={`账号设置 · ${account.username}`}>
             <span className="wb-avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span><span>{account.username}</span><ChevronRight size={14} />

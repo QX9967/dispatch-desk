@@ -49,7 +49,7 @@ export async function AuthScreen({ register = false, referral, task, learn }: {
       <section key={register ? "register" : "login"} className="auth-content wb-enter" aria-labelledby="auth-title">
         <div className="auth-content-head">
           <h1 id="auth-title">{register ? "创建接单账号" : "登录接单工作台"}</h1>
-          <p>{register ? "注册后即可进入新人培训并提交试做。" : learning ? "请使用你的接单账号登录并继续学习。" : "登录后继续交付，查看订单和收益。"}</p>
+          <p>{register ? "注册后即可进入新人培训并提交试做。" : learning ? "请使用你的接单账号登录并继续学习。" : "登录后继续交付，查看订单和积分。"}</p>
         </div>
         {referred && !validReferral ? <div className="auth-unavailable">
           <p className="notice warning">这条招募链接已停用或无效，请向邀请人索取有效链接。</p>
