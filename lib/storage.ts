@@ -1,4 +1,4 @@
-import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { File } from "node:buffer";
 import { mkdir, open, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -57,4 +57,12 @@ export async function loadAttachment(key: string): Promise<ReadableStream<Uint8A
   if (!localEnabled) throw new Error("Local attachment storage is disabled");
   const file = await open(join(folder, key), "r");
   return Readable.toWeb(file.createReadStream()) as unknown as ReadableStream<Uint8Array>;
+}
+
+export async function discardAttachment(key: string) {
+  if (client) {
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  } else if (localEnabled) {
+    await rm(join(folder, key), { force: true });
+  }
 }

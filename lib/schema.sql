@@ -92,6 +92,25 @@ CREATE TABLE IF NOT EXISTS submissions (
 );
 CREATE INDEX IF NOT EXISTS submissions_account_idx ON submissions(account_id, created_at);
 CREATE INDEX IF NOT EXISTS orders_account_idx ON orders(account_id, created_at);
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id uuid PRIMARY KEY,
+  account_id uuid REFERENCES accounts(id),
+  contact text NOT NULL,
+  description text NOT NULL,
+  attachment_key text UNIQUE NOT NULL,
+  attachment_name text NOT NULL,
+  image_type text NOT NULL CHECK (image_type IN ('image/png','image/jpeg','image/webp','image/gif')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  resolved_by uuid REFERENCES accounts(id),
+  resolution text,
+  CHECK ((resolved_at IS NULL AND resolved_by IS NULL AND resolution IS NULL)
+    OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL AND resolution IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS support_tickets_open ON support_tickets(created_at DESC) WHERE resolved_at IS NULL;
+CREATE INDEX IF NOT EXISTS support_tickets_account ON support_tickets(account_id,created_at DESC) WHERE account_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS payouts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id uuid NOT NULL REFERENCES accounts(id),

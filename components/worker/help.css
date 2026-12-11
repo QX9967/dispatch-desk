@@ -1,6 +1,7 @@
 .help-controls { margin-bottom: 16px; }
 .help-search { max-width: 560px; }
 .help-search > span { display: flex; align-items: center; gap: 7px; }
+.help-result-head { flex-wrap: wrap; }
 .help-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .help-quick .button { min-height: 36px; font-size: var(--meta-size); }
 .help-layout { display: grid; grid-template-columns: minmax(185px, .65fr) minmax(0, 2fr); gap: 16px; align-items: start; }

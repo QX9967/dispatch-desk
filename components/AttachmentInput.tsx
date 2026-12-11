@@ -4,8 +4,8 @@ import { useId, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { attachmentLimitBytes, attachmentLimitMb, attachmentSizeError } from "@/lib/attachment-limits";
 
-export function AttachmentInput({ label, dropzone = false }: {
-  label: string; dropzone?: boolean;
+export function AttachmentInput({ label, dropzone = false, accept, required }: {
+  label: string; dropzone?: boolean; accept?: string; required?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const hint = useId();
@@ -28,7 +28,7 @@ export function AttachmentInput({ label, dropzone = false }: {
     checkSize(field);
   }}>
     <span>{dropzone && <Upload size={17} aria-hidden="true" />}{label}</span>
-    <input ref={input} name="file" type="file" aria-describedby={hint}
+    <input ref={input} name="file" type="file" accept={accept} required={required} aria-describedby={hint}
       aria-invalid={error ? true : undefined} onChange={event => checkSize(event.currentTarget)} />
     <small id={hint} className={error ? "attachment-error" : undefined} aria-live="polite">
       {error || `${dropzone ? "可拖入文件。" : ""}单个文件最大 ${attachmentLimitMb} MB。`}

@@ -15,6 +15,7 @@ import { MaterialReviewDesk } from "@/components/MaterialReviewDesk";
 import { recoverExpiredOrders } from "@/lib/workbench";
 import { TrainingReviewDesk } from "@/components/TrainingReviewDesk";
 import { ChannelPointIssueDesk } from "@/components/ChannelPointIssueDesk";
+import { SupportTicketDesk } from "@/components/SupportTicketDesk";
 
 export const metadata = { title: "运营工作台" };
 
@@ -40,6 +41,7 @@ export default async function Admin({ searchParams }: {
     {view === "tasks" ? <TaskDesk item={args.item} /> : view === "channels" ? <ChannelAdmin item={args.item} />
       : view === "training" ? <TrainingSettings />
       : view === "training-review" ? <TrainingReviewDesk args={args} page={referralPage(args.page)} />
+      : view === "support" ? <SupportTicketDesk item={args.item} status={args.status} page={referralPage(args.page)} />
       : view === "materials" ? <MaterialReviewDesk />
       : view === "payouts" ? <>
         <nav className="actions ledger-nav" aria-label="台账类型">

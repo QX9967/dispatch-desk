@@ -36,6 +36,7 @@ export function SubmissionHistory({ records }: { records: Submission[] }) {
       <div className="links">{record.url && <External url={record.url}>打开成果链接</External>}
         {record.attachment_name && <a className="external" href={`/files/${record.id}`}><FileDown size={15} />{record.attachment_name}</a>}</div>
       {record.worker_note && <p className="verbatim">{record.worker_note}</p>}
+      {record.reviewed_at && <p className="meta">审核时间 <time>{dateTime(record.reviewed_at)}</time></p>}
       {(record.reviewer || record.review_note) && <p>{record.reviewer && <span className="muted">{record.reviewer}　</span>}{record.review_note || "审核已记录"}</p>}
       {record.training_scores && <TrainingScoreSummary scores={record.training_scores} />}
     </div>)}

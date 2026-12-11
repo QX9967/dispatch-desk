@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import manual from "@/lib/help-manual.json";
@@ -67,7 +68,10 @@ export function HelpView() {
         <input type="search" value={query} onChange={event => setQuery(event.target.value)}
           placeholder="输入问题、关键词或编号，如 Q037" />
       </label>
-      <p className="meta" aria-live="polite">{terms.length ? `找到 ${resultCount} 条问答` : `共 ${totalQuestions} 条问答 · ${manual.length} 个主题`}</p>
+      <div className="row-head help-result-head">
+        <p className="meta" aria-live="polite">{terms.length ? `找到 ${resultCount} 条问答` : `共 ${totalQuestions} 条问答 · ${manual.length} 个主题`}</p>
+        {visible.length > 0 && <Link className="button secondary" href="/support">没找到答案？提交工单</Link>}
+      </div>
       {!terms.length && <div className="help-quick" aria-label="按现象速查">
         {quickLinks.map(([label, id]) => <a className="button secondary" key={id} href={"#" + id} onClick={() => {
           const question = document.getElementById(id);
@@ -86,6 +90,10 @@ export function HelpView() {
           {topic.questions.map(item => <HelpQuestion key={item.id} item={item} open={terms.length > 0 || item.id === "Q001"} />)}
         </section>)}
       </div>
-    </div> : <p className="empty">没有找到匹配的问答，可以换一个关键词或问答编号。</p>}
+    </div> : <section className="wb-panel">
+      <h2>没有找到匹配的问答</h2>
+      <p>换一个关键词，或提交工单，把图片和问题描述发给客服。</p>
+      <div><Link className="button" href="/support">提交工单</Link></div>
+    </section>}
   </>;
 }

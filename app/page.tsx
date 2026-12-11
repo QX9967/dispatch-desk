@@ -33,9 +33,9 @@ export default async function Home({ searchParams }: {
   const pageKey = view === "tasks" || view === "orders" ? `${view}:${args.item ?? ""}` : view;
   const message = !admin && args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
   const views = {
-    training: () => <TrainingView account={account} />,
+    training: () => <TrainingView account={account} justSubmitted={args.done === "submitted"} />,
     tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} filter={args.filter} />,
-    orders: () => <OrdersView accountId={account!.id} item={args.item} filter={args.filter} />,
+    orders: () => <OrdersView accountId={account!.id} item={args.item} filter={args.filter} justSubmitted={args.done === "submitted"} />,
     earnings: () => <EarningsView accountId={account!.id} filter={args.filter} />,
     account: () => <AccountView account={account} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,

@@ -7,7 +7,7 @@ import { db, first } from "@/lib/db";
 import { dateTime, history, money, settings, type Settings } from "@/lib/records";
 import { referralLabel, workerReferral } from "@/lib/recruiting";
 import { revisionAction } from "@/lib/revisions";
-import { DeliveryForm, DeliveryHistory, DeliveryRules } from "./Delivery";
+import { DeliveryForm, DeliveryHistory, DeliveryRules, SubmissionResult } from "./Delivery";
 import { ConceptGallery, FrameCompare } from "./CourseMedia";
 import { CourseTools } from "./CourseTools";
 import { isVideoUrl, PageHeading } from "./Primitives";
@@ -40,7 +40,7 @@ function CourseResources({ config }: { config: Settings }) {
   </section>;
 }
 
-export async function TrainingView({ account, preview, learning }: { account?: Account; preview?: boolean; learning?: boolean }) {
+export async function TrainingView({ account, preview, learning, justSubmitted }: { account?: Account; preview?: boolean; learning?: boolean; justSubmitted?: boolean }) {
   const worker = account?.role === "worker" ? account : undefined;
   const [config, training, records, referral] = await Promise.all([
     settings(),
@@ -83,6 +83,7 @@ export async function TrainingView({ account, preview, learning }: { account?: A
             {training?.status === "pending" && <p className="notice info">试做已提交，请等待人工审核。</p>}
           </section>
           {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} learning={learning} label={training ? `${revision}后重新提交试做` : "提交试做"} />}
+          {worker && <DeliveryHistory records={records} />}
         </div>
         <aside className="wb-stack">
           <section className="wb-panel"><h2>交付格式</h2><DeliveryRules rubric={config.rubric_url} />
@@ -92,9 +93,11 @@ export async function TrainingView({ account, preview, learning }: { account?: A
               <li>逐帧检查最后一秒，排除黑帧、错位和卡顿。</li>
             </ul></details>
           </section>
-          {worker && <DeliveryHistory records={records} />}
         </aside>
       </div>
     </>}
+    {worker && training && <SubmissionResult kind="training" status={training.status}
+      statusLabel={training.status === "rework" ? "待" + revision : undefined}
+      records={records} justSubmitted={justSubmitted} deadline={training.rework_until} />}
   </>;
 }

@@ -1,16 +1,27 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
-export function WorkspaceDialog({ title, label, children, secondary = false, triggerClassName }: {
+export function WorkspaceDialog({ title, label, children, secondary = false, triggerClassName, autoOpenKey, onOpen }: {
   title: string; label: string; children: ReactNode; secondary?: boolean; triggerClassName?: string;
+  autoOpenKey?: string; onOpen?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const heading = useId();
+  useEffect(() => {
+    if (autoOpenKey && !dialog.current?.open) dialog.current?.showModal();
+  }, [autoOpenKey]);
   return <>
-    <button type="button" className={triggerClassName ?? `button${secondary ? " secondary" : ""}`} onClick={() => dialog.current?.showModal()}>{label}</button>
-    <dialog ref={dialog} className="wb-dialog" aria-labelledby={heading} onClose={event => event.currentTarget.querySelector("video")?.pause()} onClick={event => {
+    <button type="button" ref={trigger} className={triggerClassName ?? `button${secondary ? " secondary" : ""}`} onClick={() => {
+      dialog.current?.showModal();
+      onOpen?.();
+    }}>{label}</button>
+    <dialog ref={dialog} className="wb-dialog" aria-labelledby={heading} onClose={event => {
+      event.currentTarget.querySelector("video")?.pause();
+      if (autoOpenKey) trigger.current?.focus({ preventScroll: true });
+    }} onClick={event => {
       if (event.target === event.currentTarget) dialog.current?.close();
     }}>
       <div className="wb-dialog-content">

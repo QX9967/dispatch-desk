@@ -6,7 +6,7 @@ import { dateTime, history, money, settings, type Order } from "@/lib/records";
 import { revisionAction } from "@/lib/revisions";
 import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
 import { BackLink, Facts, FilterLinks, OrderLink, PageHeading } from "./Primitives";
-import { DeliveryForm, DeliveryHistory, DeliveryRules } from "./Delivery";
+import { DeliveryForm, DeliveryHistory, DeliveryRules, SubmissionResult } from "./Delivery";
 import { MaterialHistory, MaterialPanel } from "./MaterialPanel";
 import { CopyNumber } from "./CopyNumber";
 
@@ -21,11 +21,11 @@ const filters = [
 const working = (order: Order) => order.status === "rework" ? "待" + revisionAction(order.revision_kind)
   : order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
 
-export async function OrdersView({ accountId, item, filter }: { accountId: string; item?: string; filter?: string }) {
+export async function OrdersView({ accountId, item, filter, justSubmitted }: { accountId: string; item?: string; filter?: string; justSubmitted?: boolean }) {
   const orders = await workerOrders(accountId);
   const selected = orders.find(order => order.id === item);
   if (item !== undefined) {
-    return selected ? <OrderDetail order={selected} accountId={accountId} /> :
+    return selected ? <OrderDetail order={selected} accountId={accountId} justSubmitted={justSubmitted} /> :
       <><BackLink href={home}>我的订单</BackLink><Empty>找不到该订单。</Empty></>;
   }
   const active = filters.find(group => group.id === filter) ?? filters[0];
@@ -47,7 +47,7 @@ export async function OrdersView({ accountId, item, filter }: { accountId: strin
   </>;
 }
 
-async function OrderDetail({ accountId, order }: { accountId: string; order: Order }) {
+async function OrderDetail({ accountId, order, justSubmitted }: { accountId: string; order: Order; justSubmitted?: boolean }) {
   const [records, config, reports] = await Promise.all([
     history(accountId, order.id), settings(), order.duration_seconds ? orderReports(order.id) : [],
   ]);
@@ -104,5 +104,7 @@ async function OrderDetail({ accountId, order }: { accountId: string; order: Ord
         {order.duration_seconds && <section className="wb-panel"><h2>交付要求</h2><DeliveryRules rubric={config.rubric_url} /></section>}
       </aside>
     </div>
+    <SubmissionResult kind="order" status={order.status} statusLabel={working(order)} records={records}
+      justSubmitted={justSubmitted} resolution={order.status !== "pending" ? order.resolution : null} deadline={deadline} />
   </>;
 }
