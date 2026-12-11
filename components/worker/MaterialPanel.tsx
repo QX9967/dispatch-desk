@@ -3,6 +3,7 @@ import { acceptMaterial, reportMaterial } from "@/app/material-actions";
 import type { Order } from "@/lib/records";
 import type { MaterialReport } from "@/lib/workbench";
 import { ActionForm } from "@/components/ActionForm";
+import { AttachmentInput } from "@/components/AttachmentInput";
 import { External } from "@/components/Records";
 import { MaterialReportDetails } from "@/components/MaterialReportDetails";
 import { Countdown } from "./Countdown";
@@ -37,7 +38,7 @@ export function MaterialPanel({ order, reports, now }: { order: Order; reports: 
           <ActionForm action={reportMaterial} className="work-form">
             <input type="hidden" name="id" value={order.id} />
             <label>异常位置<input name="location" maxLength={160} placeholder="例如：原视频.mp4，00:09–00:11 黑屏" /></label>
-            <label>异常截图<input type="file" name="file" accept="image/png,image/jpeg,image/webp" /></label>
+            <AttachmentInput label="异常截图" accept="image/png,image/jpeg,image/webp" formats="PNG、JPG 和 WebP" />
             <label>问题说明<textarea name="note" maxLength={1000} rows={3} required /></label>
             <button className="button">提交申请并暂停计时</button>
           </ActionForm>

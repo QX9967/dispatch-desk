@@ -47,13 +47,14 @@ export function AccountView({ account, progress }: { account?: Account; progress
     <PageHeading title="账号设置" description="查看接单资格、等级和账号状态。" />
     {account ? <div className="wb-dashboard">
       <section className="wb-panel"><h2>{account.username}</h2>
-        <Facts rows={[["接单资格", account.tier ? "已开通" : "待通过培训"], ["报价等级", account.tier ? <Status value={account.tier} /> : "待审核"]]} />
+        <Facts rows={account.role === "admin" ? [["账号角色", "管理员"]] :
+          [["接单资格", account.tier ? "已开通" : "待通过培训"], ["报价等级", account.tier ? <Status value={account.tier} /> : "待审核"]]} />
         <div className="actions"><Link className="button secondary" href="/?view=help">使用帮助</Link>
           <form action={signOut}><button className="button secondary"><LogOut size={15} />退出登录</button></form></div>
       </section>
       <LevelCard progress={progress} />
     </div> : <section className="wb-panel"><h2>登录接单工作台</h2>
-      <div className="actions"><Link className="button" href="/login">登录</Link><Link className="button secondary" href="/register">注册账号</Link><Link className="wb-text-link" href="/?view=help">使用帮助</Link></div>
+      <div className="actions"><Link className="button" href="/login">登录</Link><Link className="wb-text-link" href="/?view=help">使用帮助</Link></div>
     </section>}
   </>;
 }

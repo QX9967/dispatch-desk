@@ -13,6 +13,8 @@ export const levels = [
 export const pointLabel = (tenths: number) => (tenths / 10).toLocaleString("zh-CN") + " 积分";
 export const pointRate = (tenths: number) => pointLabel(tenths) + "/秒";
 export const orderNumber = (id: string) => id.slice(0, 8).toUpperCase();
+export const claimDurationIssue = (seconds: number | null, remaining: number) => seconds !== null && seconds > remaining
+  ? `这个镜头长 ${seconds} 秒，你当前还能领取 ${remaining} 秒。` : null;
 
 export async function recoverExpiredOrders() {
   await (await db()).query(`UPDATE orders SET status='expired'

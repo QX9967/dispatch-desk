@@ -14,13 +14,15 @@ npm run dev
 - 用户端打开 [http://127.0.0.1:3000](http://127.0.0.1:3000)，可直接注册测试用户。
 - 管理端打开 [http://127.0.0.1:3000/admin](http://127.0.0.1:3000/admin)。开发模式的初始账号为 `operator`，密码为 `Local-operator-2026`。开发服务器只绑定本机。
 - 用另一个浏览器窗口或无痕窗口登录测试用户，方便和后台交替操作。到「任务管理」发布第一条任务，设置对应等级报价及截止时间。在「培训与客服设置」填写试做要求、客服微信及可选新人奖励。
-- 本地使用嵌入式 PostgreSQL（PGlite）和私有附件目录，数据存于 `.data/`。试做和交付可上传 PNG、JPG、WebP、PDF、ZIP（单份不超过 5 MB），也可提交链接。
+- 本地使用嵌入式 PostgreSQL（PGlite）和私有附件目录，数据存于 `.data/`。试做和交付可上传 PNG、JPG、WebP、PDF、ZIP（单个文件最大 100 MB），也可提交链接。
 
 ## 部署
 
 将 `.env.example` 的变量配置到实际运行环境。设置 PostgreSQL 的 `DATABASE_URL`。如使用私有 S3 兼容存储，请设置 `S3_BUCKET`、区域和凭证。数据库连接账号需要创建首版表的权限。应用启动后的首次访问会初始化表结构。服务对外通过 HTTPS 提供访问。
 
 单台服务器也可设置 `APP_LOCAL_ATTACHMENTS=1` 和持久化的 `APP_DATA_DIR`，让应用把私有附件写入该目录下的 `files/`。此设置仍使用生产 PostgreSQL 和安全登录 Cookie。备份时同时保存数据库和附件目录，切换到 S3 前将原附件按原对象键迁移。
+
+使用 Nginx 时，将站点的 `client_max_body_size` 设为至少 `101m`，给 100 MB 文件及表单开销留出空间。其他反向代理与 CDN 的请求体限制也会影响实际上传上限。
 
 设置 `ADMIN_USERNAME` 和长度至少 12 的 `ADMIN_PASSWORD`，用于首次登录时创建运营账号。已有账号不会因修改环境变量而重置密码。可配置 `PAYER_USERNAME` / `PAYER_PASSWORD` 创建仅能访问发放台账的账号，也可用 `REVIEWER_USERNAME` / `REVIEWER_PASSWORD` 配置另一位可办理复核的管理员。账号使用小写字母、数字、短横线或下划线。
 

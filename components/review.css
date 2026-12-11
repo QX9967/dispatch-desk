@@ -1,0 +1,44 @@
+.review-queue { border: 1px solid var(--border-weak); padding: 0 12px; }
+.review-queue ul { list-style: none; padding: 0; margin: 0; }
+
+.review-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 62px 128px 84px 68px 17px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: var(--meta-size);
+}
+
+.review-queue li + li, .review-row-header { border-top: 1px solid var(--border-weak); }
+.review-row-header { border-top: 0; border-bottom: 1px solid var(--border-weak); color: var(--text-secondary); }
+.review-queue a { border-radius: var(--radius); }
+.review-queue a:focus-visible { outline-offset: -2px; }
+.review-row-subject { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.review-row-subject strong { color: var(--text-strong); font-size: var(--body-size); }
+.review-row-subject small { color: var(--text-secondary); font-size: var(--meta-size); }
+.review-row-amount, .review-row-date { font-variant-numeric: tabular-nums; }
+.review-row-kind, .review-row-date { color: var(--text-secondary); }
+.review-row .status { justify-self: end; }
+.review-row-amount, .review-row-header > :nth-child(4), .review-row-header > :nth-child(5) { text-align: end; }
+.review-back { margin-bottom: 8px; }
+.review-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); align-items: start; gap: 16px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .review-queue a:hover { background: var(--surface-hover); }
+}
+
+@media (max-width: 760px) {
+  .review-detail { grid-template-columns: minmax(0, 1fr); }
+  .review-queue { padding: 0 6px; }
+  .review-row { grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto; gap: 4px 8px; padding: 10px 6px; }
+  .review-row-header { display: none; }
+  .review-row-subject { grid-column: 1 / 3; }
+  .review-row-kind { grid-column: 1; grid-row: 2; }
+  .review-row-date { grid-column: 1 / 3; grid-row: 3; }
+  .review-row-amount { grid-column: 2; grid-row: 2; text-align: start; }
+  .review-row .status { grid-column: 3; grid-row: 1 / 4; }
+  .review-row > svg { grid-column: 4; grid-row: 1 / 4; }
+}

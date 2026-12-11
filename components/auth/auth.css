@@ -63,6 +63,8 @@
 .auth-field { display: grid; gap: 5px; }
 .auth-field input:not([type=hidden]) { height: 48px; }
 .auth-field small { color: var(--text-secondary); font-size: 12px; }
+.auth-field .auth-field-error { color: var(--danger); }
+.auth-field input[aria-invalid=true] { border-color: var(--danger); }
 .auth-password { position: relative; }
 .auth-password input:not([type=hidden]) { padding-right: 46px; }
 .auth-password button {

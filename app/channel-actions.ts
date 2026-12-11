@@ -23,7 +23,7 @@ export async function saveChannel(_: Result, data: FormData) {
       return channelDesk + "&done=saved";
     }
     await sql.transaction(async tx => {
-      const owner = await createPartnerAccount(tx, usernameField(data), passwordField(data, true));
+      const owner = await createPartnerAccount(tx, usernameField(data), passwordField(data, "partner"));
       await tx.query("INSERT INTO recruiting_channels(owner_id,name,rate_cents,wechat) VALUES ($1,$2,$3,$4)", [owner, name, rate, wechat]);
       await tx.query("INSERT INTO recruiting_links(owner_id,name) VALUES ($1,'主链接')", [owner]);
     });

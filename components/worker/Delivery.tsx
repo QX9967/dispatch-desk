@@ -1,9 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import type { Result } from "@/lib/action-result";
 import { ActionForm } from "@/components/ActionForm";
+import { AttachmentInput } from "@/components/AttachmentInput";
 import { Empty, External, SubmissionHistory } from "@/components/Records";
 import type { Submission } from "@/lib/records";
-import { DeliveryAttachment } from "./DeliveryAttachment";
 
 export function DeliveryRules({ rubric }: { rubric?: string | null }) {
   return <>
@@ -19,7 +19,7 @@ export function DeliveryForm({ action, orderId, label }: {
   return <section id="delivery" className="wb-panel"><h2>{label}</h2>
     <ActionForm action={action} className="work-form">
       {orderId && <input type="hidden" name="id" value={orderId} />}
-      <DeliveryAttachment />
+      <AttachmentInput label="上传附件" accept=".png,.jpg,.jpeg,.webp,.pdf,.zip" formats="ZIP、PDF 和图片" dropzone />
       <details className="wb-delivery-link">
         <summary>使用成果链接交付</summary>
         <label>成果链接<input name="url" type="url" maxLength={2000} placeholder="https://" />

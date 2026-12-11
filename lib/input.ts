@@ -1,3 +1,5 @@
+import { registrationPasswordIssue } from "./registration-password";
+
 export class InputError extends Error {}
 
 export function usernameField(data: FormData) {
@@ -6,10 +8,16 @@ export function usernameField(data: FormData) {
   return username;
 }
 
-export function passwordField(data: FormData, register: boolean) {
+export function passwordField(data: FormData, mode: "login" | "register" | "partner") {
   const password = data.get("password");
-  if (typeof password !== "string" || password.length > 128 || password.length < (register ? 12 : 1)) {
-    throw new InputError(register ? "密码需要 12–128 个字符" : "请输入密码");
+  if (mode === "register") {
+    const candidate = typeof password === "string" ? password : "";
+    const issue = registrationPasswordIssue(candidate);
+    if (issue) throw new InputError(issue);
+    return candidate;
+  }
+  if (typeof password !== "string" || password.length > 128 || password.length < (mode === "partner" ? 12 : 1)) {
+    throw new InputError(mode === "partner" ? "密码需要 12–128 个字符" : "请输入密码");
   }
   return password;
 }

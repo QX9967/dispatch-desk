@@ -22,24 +22,25 @@ export default async function Home({ searchParams }: {
   searchParams: Promise<{ view?: string; item?: string; done?: string; page?: string; size?: string; filter?: string }>;
 }) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
-  if (account && account.role !== "worker") redirect(accountHome(account.role));
   const view = args.view && Object.hasOwn(workspaceTitles, args.view) ? args.view as keyof typeof workspaceTitles : "training";
+  const admin = account?.role === "admin";
+  if (account && account.role !== "worker" && !admin) redirect(accountHome(account.role));
   if (!account && ["orders", "earnings", "levels"].includes(view)) redirect("/login");
   if (account || view === "tasks") await recoverExpiredOrders();
   const progress = account ? await workerLevel(account.id) : undefined;
   const title = args.item && view === "tasks" ? "任务详情" : args.item && view === "orders" ? "订单详情" : workspaceTitles[view];
   const pageKey = view === "tasks" || view === "orders" ? `${view}:${args.item ?? ""}` : view;
-  const message = args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
+  const message = !admin && args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
   const views = {
     training: () => <TrainingView account={account} />,
-    tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} />,
+    tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} filter={args.filter} />,
     orders: () => <OrdersView accountId={account!.id} item={args.item} filter={args.filter} />,
     earnings: () => <EarningsView accountId={account!.id} filter={args.filter} />,
     account: () => <AccountView account={account} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="按净经验定级，领取时锁定任务积分单价。" /><LevelCard progress={progress} full /></>,
     help: () => <HelpView />,
   };
-  return <Workspace account={account} level={progress?.level.title} active={view} title={title} pageKey={pageKey}>
+  return <Workspace account={account} level={admin ? undefined : progress?.level.title} active={view} title={title} pageKey={pageKey}>
     {message && <p key={args.done} className="notice success wb-notification wb-enter" role="status">{message}</p>}
     {views[view]()}
   </Workspace>;

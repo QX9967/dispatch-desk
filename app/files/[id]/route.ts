@@ -20,9 +20,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!row || !uuid(row.attachment_key)) return missing();
   const format = row.attachment_name.split(".").at(-1)?.toLowerCase() ?? "";
   const contentType = row.screenshot && new URL(request.url).searchParams.get("preview") === "1" ? screenshotTypes[format] : undefined;
-  const bytes = await loadAttachment(row.attachment_key);
+  const file = await loadAttachment(row.attachment_key);
   const name = encodeURIComponent(row.attachment_name).replace(/['()*]/g, (ch) => "%" + ch.charCodeAt(0).toString(16));
-  return new Response(Uint8Array.from(bytes), { headers: {
+  return new Response(file, { headers: {
     "Content-Type": contentType ?? "application/octet-stream",
     "Content-Disposition": `${contentType ? "inline" : "attachment"}; filename*=UTF-8''${name}`,
     "Cache-Control": "private, no-store",

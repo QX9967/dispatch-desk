@@ -1,0 +1,9 @@
+.training-settings > fieldset {
+  display: grid;
+  gap: 16px;
+}
+
+.training-settings-group .form-note {
+  margin: 0;
+  font-weight: 400;
+}

@@ -5,7 +5,7 @@ import { claimTask } from "@/app/actions";
 import type { Account } from "@/lib/auth";
 import { uuid } from "@/lib/input";
 import { dateTime, money, taskList, type Task } from "@/lib/records";
-import { orderNumber, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
+import { claimDurationIssue, orderNumber, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { BackLink, Facts, FilterLinks, isVideoUrl, PageHeading, TaskPreview } from "./Primitives";
@@ -17,28 +17,41 @@ const hall = "/?view=tasks";
 const detailUrl = (id: string) => `${hall}&item=${id}`;
 const orderUrl = (id: string) => `/?view=orders&item=${id}`;
 const sizes = [12, 20, 40, 60];
-const taskPrice = (task: Task, account?: Account) => account?.tier === "pro" ? task.pro_cents : account?.tier === "basic" ? task.basic_cents : null;
+const taskPrice = (task: Task, account?: Account) => account?.role !== "worker" ? null : account.tier === "pro" ? task.pro_cents : account.tier === "basic" ? task.basic_cents : null;
 
-export async function TaskMarket({ account, progress, item, page, size }: {
-  account?: Account; progress?: Progress; item?: string; page?: string; size?: string;
+export async function TaskMarket({ account, progress, item, page, size, filter }: {
+  account?: Account; progress?: Progress; item?: string; page?: string; size?: string; filter?: string;
 }) {
+  const admin = account?.role === "admin";
+  const workerId = account?.role === "worker" ? account.id : null;
   if (item !== undefined) {
-    const task = uuid(item) ? (await taskList(account?.id ?? null, false, item))[0] : undefined;
+    const task = uuid(item) ? (await taskList(workerId, false, item))[0] : undefined;
     return task ? <TaskDetail task={task} account={account} progress={progress} /> :
       <><BackLink href={hall}>任务大厅</BackLink><Empty>该任务已下架或超过领取时间。</Empty></>;
   }
-  const [tasks, orders] = await Promise.all([taskList(account?.id ?? null), account ? workerOrders(account.id) : []]);
-  const available = tasks.filter(task => task.remaining > 0 && (!account?.tier || taskPrice(task, account)));
+  const [tasks, orders] = await Promise.all([taskList(workerId), workerId ? workerOrders(workerId) : []]);
+  const available = tasks.filter(task => task.remaining > 0 && (!workerId || !account?.tier || taskPrice(task, account)));
+  const quota = workerId && account?.tier ? progress : undefined;
+  const scope = quota ? filter === "all" ? "all" : "claimable" : null;
+  const claimable = quota ? available.filter(task => !task.my_order && !claimDurationIssue(task.duration_seconds, quota.remaining)) : available;
+  const visible = scope === "claimable" ? claimable : available;
+  const blockedByQuota = quota && available.some(task => !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining));
+  const emptyMessage = scope === "claimable" && quota && blockedByQuota
+    ? quota.held > 0
+      ? `当前剩余 ${quota.remaining} 秒，现有镜头超出了剩余额度。手上的订单处理完后，可释放额度。`
+      : `当前开放的镜头都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的镜头。`
+    : "当前暂无可领取的任务。";
   const current = orders.find(order => ["rework", "inspection", "claimed"].includes(order.status));
   const activeTitle = current?.status === "rework" ? "一份作品等你补交" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
   const perPage = sizes.find(value => String(value) === size) ?? 20;
-  const pageCount = Math.max(1, Math.ceil(available.length / perPage));
+  const pageCount = Math.max(1, Math.ceil(visible.length / perPage));
   const index = /^\d{1,8}$/.test(page ?? "") ? Math.min(pageCount, Math.max(1, Number(page))) : 1;
-  const pageUrl = (value: number) => `${hall}&size=${perPage}&page=${value}#tasks`;
+  const listUrl = (nextPage: number, nextSize = perPage, nextScope = scope) =>
+    `${hall}${nextScope ? `&filter=${nextScope}` : ""}&size=${nextSize}&page=${nextPage}#tasks`;
   return <>
     <PageHeading title="任务大厅" description="查看可领取的镜头任务、交付要求和报价。"
-      aside={<Status value={account?.tier ? "approved" : "info"} label={account?.tier ? "接单资格已开通" : "试做通过后可接单"} />} />
-    <div className="wb-dashboard">
+      aside={<Status value={account?.tier ? "approved" : "info"} label={admin ? "管理员浏览" : account?.tier ? "接单资格已开通" : "试做通过后可接单"} />} />
+    {!admin && <div className="wb-dashboard">
       <section className="wb-feature">
         <Image src="/workbench/frame-model.jpg" fill priority sizes="(max-width: 780px) 100vw, 60vw" alt="" />
         <div><small>我的工作台</small><h2>{current ? activeTitle : "选择下一段白模镜头"}</h2>
@@ -49,15 +62,21 @@ export async function TaskMarket({ account, progress, item, page, size }: {
         </div>
       </section>
       <LevelCard progress={progress} />
-    </div>
+    </div>}
     <section id="tasks" className="wb-section">
-      <div className="wb-section-head"><div><h2>可领取的镜头任务</h2><p>{available.length} 个开放任务</p></div>
-        {available.length > Math.min(...sizes) && <div className="wb-page-size"><span>每页显示</span>
-          <FilterLinks label="每页显示" items={sizes.map(value => ({ title: String(value), href: `${hall}&size=${value}#tasks`, active: perPage === value }))} />
+      <div className="wb-section-head"><div><h2>镜头任务</h2><p>
+        {scope === "claimable" ? `${claimable.length} 个当前可领 · 还可领取 ${quota?.remaining} 秒` : `${available.length} 个开放任务`}
+      </p></div>
+        {visible.length > Math.min(...sizes) && <div className="wb-page-size"><span>每页显示</span>
+          <FilterLinks label="每页显示" items={sizes.map(value => ({ title: String(value), href: listUrl(1, value), active: perPage === value }))} />
         </div>}
       </div>
-      {!available.length ? <Empty>当前暂无可领取的任务。</Empty> : <div key={`${perPage}:${index}`} className="wb-task-grid wb-enter">
-        {available.slice((index - 1) * perPage, index * perPage).map(task => {
+      {quota && <FilterLinks label="筛选任务" items={[
+        { title: "当前可领", href: listUrl(1, perPage, "claimable"), active: scope === "claimable" },
+        { title: "全部开放任务", href: listUrl(1, perPage, "all"), active: scope === "all" },
+      ]} />}
+      {!visible.length ? <Empty>{emptyMessage}</Empty> : <div key={`${scope}:${perPage}:${index}`} className="wb-task-grid wb-enter">
+        {visible.slice((index - 1) * perPage, index * perPage).map(task => {
           const price = taskPrice(task, account);
           const points = task.duration_seconds && progress && price !== null ? task.duration_seconds * progress.level.rate : null;
           return <article className="wb-task-card" key={task.id}>
@@ -70,8 +89,9 @@ export async function TaskMarket({ account, progress, item, page, size }: {
             </div>
             <div className="wb-task-foot">
               <div className="wb-task-quote">
-                <strong>{points ? pointLabel(points) : price !== null ? money(price) : "培训后可领"}</strong>
+                <strong>{admin ? `剩余 ${task.remaining} 个名额` : points ? pointLabel(points) : price !== null ? money(price) : "培训后可领"}</strong>
                 {points && price !== null && <small>{money(price)}</small>}
+                {quota && !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining) && <small>超出当前额度</small>}
               </div>
               <Link className="wb-text-link" href={task.my_order ? orderUrl(task.my_order) : detailUrl(task.id)}>{task.my_order ? "查看订单" : "查看任务"} <ArrowRight size={14} /></Link>
             </div>
@@ -79,21 +99,26 @@ export async function TaskMarket({ account, progress, item, page, size }: {
         })}
       </div>}
       {pageCount > 1 && <nav className="wb-pagination" aria-label="任务分页">
-        {index > 1 ? <Link className="button secondary" href={pageUrl(index - 1)}><ChevronLeft size={16} />上一页</Link> : <button className="button secondary" disabled><ChevronLeft size={16} />上一页</button>}
+        {index > 1 ? <Link className="button secondary" href={listUrl(index - 1)}><ChevronLeft size={16} />上一页</Link> : <button className="button secondary" disabled><ChevronLeft size={16} />上一页</button>}
         <span>第 {index} / {pageCount} 页</span>
-        {index < pageCount ? <Link className="button secondary" href={pageUrl(index + 1)}>下一页<ChevronRight size={16} /></Link> : <button className="button secondary" disabled>下一页<ChevronRight size={16} /></button>}
+        {index < pageCount ? <Link className="button secondary" href={listUrl(index + 1)}>下一页<ChevronRight size={16} /></Link> : <button className="button secondary" disabled>下一页<ChevronRight size={16} /></button>}
       </nav>}
     </section>
   </>;
 }
 
 function TaskDetail({ task, account, progress }: { task: Task; account?: Account; progress?: Progress }) {
+  const admin = account?.role === "admin";
   const price = taskPrice(task, account);
   const seconds = task.duration_seconds;
   const points = seconds && progress ? seconds * progress.level.rate : null;
   const problem = task.remaining < 1 ? "名额已领完。" : price === null ? "当前资格无法领取此任务。"
-    : seconds && progress && seconds > progress.remaining ? `在手额度不足，当前还可领取 ${progress.remaining} 秒。` : null;
+    : progress ? claimDurationIssue(seconds, progress.remaining) : null;
   const deadline = seconds ? "领取后 24 小时" : dateTime(task.due_at);
+  const terms: [string, string][] = admin ? [
+    ["基础报价", task.basic_cents === null ? "未设置" : money(task.basic_cents)],
+    ["进阶报价", task.pro_cents === null ? "未设置" : money(task.pro_cents)],
+  ] : [["本单报酬", price === null ? "通过培训后可见" : money(price)]];
   return <>
     <BackLink href={hall}>任务大厅</BackLink>
     <PageHeading title={task.title} description={`任务编号 WM–${orderNumber(task.id)}`} />
@@ -106,18 +131,21 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
         {seconds && <section className="wb-panel"><h2>交付内容</h2><DeliveryRules /></section>}
       </div>
       <section className="wb-panel">
-        <h2>领取前确认</h2>
+        <h2>{admin ? "发布信息" : "领取前确认"}</h2>
         <Facts rows={[
-          ...(seconds ? [["视频时长", `${seconds} 秒`], ["在手剩余额度", progress ? `${progress.remaining} 秒` : "登录后查看"]] as [string, string][] : []),
+          ...(seconds ? [["视频时长", `${seconds} 秒`]] as [string, string][] : []),
+          ...(seconds && !admin ? [["在手剩余额度", progress ? `${progress.remaining} 秒` : "登录后查看"]] as [string, string][] : []),
           ["可领名额", `${Math.max(0, task.remaining)} / ${task.capacity}`],
-          ["本单报酬", price === null ? "通过培训后可见" : money(price)],
+          ...terms,
           ...(points && price !== null && progress ? [["积分单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
           ["领取截止", dateTime(task.claim_until)], ["首次交付", deadline],
         ]} />
-        {task.my_order ? <Link className="button" href={orderUrl(task.my_order)}>打开我的订单 <ArrowRight size={16} /></Link>
+        {admin ? <Link className="button" href={`/admin?view=tasks&item=${task.id}`}>编辑任务</Link>
+          : task.my_order ? <Link className="button" href={orderUrl(task.my_order)}>打开我的订单 <ArrowRight size={16} /></Link>
           : !account ? <Link className="button" href={`/login?task=${task.id}`}>登录查看资格</Link>
             : !account.tier ? <Link className="button" href="/?view=training">前往新人培训</Link>
-              : problem ? <p className="notice warning">{problem}</p>
+              : problem ? <div className="notice warning"><p>{problem}</p>
+                <Link className="wb-text-link" href={`${hall}&filter=claimable#tasks`}>查看当前可领任务</Link></div>
                 : <WorkspaceDialog title="确认领取任务" label="领取任务">
                   <p>{task.title}</p>
                   <Facts rows={[

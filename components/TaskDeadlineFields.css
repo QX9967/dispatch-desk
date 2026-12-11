@@ -1,0 +1,43 @@
+.task-deadline {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.task-deadline .ant-picker {
+  width: 100%;
+  min-height: 44px;
+  border-color: var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.task-deadline .ant-picker-focused,
+.task-deadline .ant-picker:hover {
+  border-color: var(--brand);
+}
+
+.task-deadline .ant-picker-input > input:not([type=hidden]) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+@media (max-width: 440px) {
+  .task-deadline-popup.ant-picker-dropdown .ant-picker-datetime-panel {
+    flex-direction: column;
+  }
+
+  .task-deadline-popup.ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel {
+    border-inline-start: 0;
+    border-top: 1px solid var(--border-weak);
+  }
+
+  .task-deadline-popup.ant-picker-dropdown .ant-picker-time-panel .ant-picker-content {
+    height: 112px;
+  }
+}

@@ -21,6 +21,7 @@ export const workspaceTitles = {
 export function Workspace({ account, active, title, level, pageKey, children }: {
   account?: Account; active?: string; title: string; level?: string; pageKey: string; children: ReactNode;
 }) {
+  const admin = account?.role === "admin";
   return <div className="workbench">
     <a className="skip" href="#content">跳到正文</a>
     <aside className="wb-rail">
@@ -41,12 +42,10 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
         </Link><ChevronRight size={14} aria-hidden="true" /><strong>{title}</strong></div>
         <div className="wb-identity">
           {level && <Link href="/?view=levels" className="wb-level-tag">等级 {level}</Link>}
+          {admin && <Link className="wb-person" href="/admin">返回运营后台</Link>}
           {account ? <Link className="wb-person" href="/?view=account" aria-label={`账号设置 · ${account.username}`}>
             <span className="wb-avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span><span>{account.username}</span><ChevronRight size={14} />
-          </Link> : <>
-            <Link className="wb-person" href="/login"><LogIn size={16} aria-hidden="true" />登录</Link>
-            <Link className="wb-register" href="/register">注册</Link>
-          </>}
+          </Link> : <Link className="button" href="/login"><LogIn size={16} aria-hidden="true" />登录</Link>}
         </div>
       </header>
       <main key={pageKey} id="content" className="wb-content wb-enter">{children}</main>

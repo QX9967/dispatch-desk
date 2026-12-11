@@ -99,7 +99,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .material-proof img { display: block; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); object-fit: contain; }
 .links, .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .external { display: inline-flex; align-items: center; gap: 5px; justify-self: start; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
-.settings { margin-top: 24px; }
 .search { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .search label { max-width: 420px; flex: 1; }
 .payout-list { padding-inline: 20px; }

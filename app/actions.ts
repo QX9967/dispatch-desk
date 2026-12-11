@@ -6,7 +6,7 @@ import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
 import { cents, field, id, InputError, integer, optionalUrl, passwordField, shanghaiDate, usernameField, uuid } from "@/lib/input";
-import { recoverExpiredOrders, workerLevel } from "@/lib/workbench";
+import { claimDurationIssue, recoverExpiredOrders, workerLevel } from "@/lib/workbench";
 
 export type { Result } from "@/lib/action-result";
 const admin = () => requireAccount(["admin"]);
@@ -16,7 +16,7 @@ const payer = () => requireAccount(["admin", "payer"]);
 export async function signIn(_: Result, data: FormData) {
   return run(async () => {
     const register = data.get("mode") === "register";
-    const role = await authenticate(usernameField(data), passwordField(data, register), register, data.get("referral"));
+    const role = await authenticate(usernameField(data), passwordField(data, register ? "register" : "login"), register, data.get("referral"));
     const task = data.get("task");
     if (register) return "/?view=training";
     return role === "worker" && uuid(task) ? `/?view=tasks&item=${task}` : accountHome(role);
@@ -91,12 +91,12 @@ export async function updateSettings(_: Result, data: FormData) {
   return run(async () => {
     await admin();
     await (await db()).query("UPDATE settings SET tutorial=$1,tutorial_url=$2,support_wechat=$3,bonus_cents=$4,bonus_hours=$5,practice_url=$6,rubric_url=$7 WHERE id=1", [
-      field(data, "tutorial", "训练要求", 2500), optionalUrl(data, "tutorial_url", "教程链接"),
+      field(data, "tutorial", "训练要求", 2500), optionalUrl(data, "tutorial_url", "全流程教程链接"),
       field(data, "support_wechat", "客服微信", 100, true) || null,
       cents(data, "bonus", "奖励金额") ?? 0, integer(data, "hours", "活动时长", 1, 720),
       optionalUrl(data, "practice_url", "练习素材链接"), optionalUrl(data, "rubric_url", "验收文档链接"),
     ]);
-    return "/admin?view=tasks&done=saved";
+    return "/admin?view=tasks&done=settings-saved";
   });
 }
 
@@ -158,7 +158,8 @@ export async function claimTask(_: Result, data: FormData) {
       let points = null;
       if (row.duration_seconds !== null) {
         const { level, remaining } = await workerLevel(account.id, tx);
-        if (row.duration_seconds > remaining) throw new InputError(`在手额度不足，当前还可领取 ${remaining} 秒`);
+        const issue = claimDurationIssue(row.duration_seconds, remaining);
+        if (issue) throw new InputError(issue);
         points = row.duration_seconds * level.rate;
       }
       const created = await first<{ id: string }>(tx, `INSERT INTO orders
