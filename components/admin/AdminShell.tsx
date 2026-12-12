@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { BookOpen, ChevronRight, CircleHelp, ClipboardCheck, House, ListTodo, Search, Settings2, UsersRound, WalletCards } from "lucide-react";
 import type { ReactNode } from "react";
 import { MobileAdminMenu } from "./MobileAdminMenu";
@@ -39,10 +38,7 @@ export function AdminShell({ account, view, children, message }: { account: Acco
   const name = account.staff_name || account.username;
   return <div className="workbench adm-app">
     <aside className="adm-rail">
-      <Link className="adm-brand" href="/admin">
-        <span><Image src="/workbench/mark.png" alt="" width={34} height={33} priority />shudu.it.com</span>
-        <small>平台总管理台</small>
-      </Link>
+      <Link className="adm-brand" href="/admin">平台总管理台</Link>
       <Nav account={account} active={active} />
       <form action={signOut} className="adm-logout"><button>退出登录</button></form>
     </aside>

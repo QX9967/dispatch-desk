@@ -1,9 +1,6 @@
 .adm-app { grid-template-columns: 210px minmax(0, 1fr); font-size: 14px; }
 .adm-rail { position: sticky; inset-block-start: 0; height: 100dvh; overflow: auto; display: flex; flex-direction: column; gap: 21px; padding: 20px 14px; background: var(--rail); color: var(--rail-text); }
-.adm-brand { display: grid; justify-items: start; gap: 5px; color: inherit; font-size: 14px; font-weight: 750; padding: 2px 8px 5px; }
-.adm-brand > span { display: flex; align-items: center; gap: 5px; padding: 3px 7px 3px 3px; color: var(--text-strong); background: #e8f1ec; border-radius: 5px; }
-.adm-brand small { font-weight: 550; color: #c3d7cd; }
-.adm-brand img { border-radius: 7px; }
+.adm-brand { display: flex; align-items: center; min-height: 44px; padding-inline: 9px; color: inherit; font-size: 15px; font-weight: 750; }
 .adm-nav-group { display: grid; gap: 4px; padding-block: 0 17px; }
 .adm-nav-group > span { padding: 0 9px 4px; color: #a9c1b1; font-size: 11px; font-weight: 650; letter-spacing: .05em; }
 .adm-nav-group a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 7px 9px; border-radius: var(--radius); color: inherit; font-weight: 650; }
