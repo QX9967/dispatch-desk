@@ -23,7 +23,7 @@ function Tutorial({ url }: { url: string }) {
 }
 
 function CourseResources({ config, course }: { config: Settings; course?: CourseContent }) {
-  return <section className="wb-section">
+  return <section className="wb-section" id="course-resources">
     <div className="wb-section-head"><h2>课程资源</h2><p>项目 1 · 白模动作校正</p></div>
     <div className="wb-resources">
       <article className="wb-panel"><PackageOpen size={21} aria-hidden="true" />
@@ -36,13 +36,15 @@ function CourseResources({ config, course }: { config: Settings; course?: Course
       </article>
       <article className="wb-panel"><Play size={21} aria-hidden="true" />
         <div><h3>全流程教程</h3><p>数渡小梦白模制作录屏</p></div>
-        {config.tutorial_url ? <External url={config.tutorial_url}>打开教程资源</External> : <small>视频待发布</small>}
+        {config.tutorial_url ? <Tutorial url={config.tutorial_url} /> : <small>视频待发布</small>}
       </article>
     </div>
   </section>;
 }
 
-export async function TrainingView({ account, preview, learning, justSubmitted, courseOverride }: { account?: Account; preview?: boolean; learning?: boolean; justSubmitted?: boolean; courseOverride?: CourseContent }) {
+export async function TrainingView({ account, preview, learning, justSubmitted, courseOverride, version }: {
+  account?: Account; preview?: boolean; learning?: boolean; justSubmitted?: boolean; courseOverride?: CourseContent; version?: number;
+}) {
   const worker = account?.role === "worker" ? account : undefined;
   const [settingsRow, training, records, referral, published] = await Promise.all([
     settings(),
@@ -52,6 +54,7 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
     courseOverride ? undefined : liveCourse(),
   ]);
   const course = courseOverride ?? published?.content;
+  const courseVersion = version ?? published?.version;
   const config = { ...settingsRow, ...course };
   const fullCourse = account || preview;
   const revision = revisionAction(records[0]?.training_decision);
@@ -63,11 +66,11 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
         training?.status === "rework" ? "待" + revision : training ? undefined : "待通过培训"} />} />
     <section className="wb-course">
       <div className="wb-course-copy">
-        <span><Boxes size={17} aria-hidden="true" />新人培训 · 入门课程</span>
+        <span><Boxes size={17} aria-hidden="true" />新人培训{courseVersion ? ` · 已发布 V${courseVersion}` : " · 课程草稿"}</span>
         <h2>{course?.title ?? "AI 视频白模实训"}</h2>
         <p>{course?.intro ?? "对照原片校正角色动作与画面，制作并提交第一份白模作品。"}</p>
         <div className="actions">
-          {fullCourse ? config.tutorial_url ? <Tutorial url={config.tutorial_url} /> : <a className="button wb-warm" href="#training-work">查看试做要求 <ArrowRight size={15} /></a>
+          {fullCourse ? config.tutorial_url ? <a className="button wb-warm" href="#course-resources">查看课程资源 <ArrowRight size={15} /></a> : <a className="button wb-warm" href="#training-work">查看试做要求 <ArrowRight size={15} /></a>
             : <Link className="button wb-warm" href="/login">登录并进入培训 <ArrowRight size={15} /></Link>}
           {fullCourse && config.rubric_url && <External url={config.rubric_url}>查看验收原则</External>}
         </div>

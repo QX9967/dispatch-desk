@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authenticate, clearSession, loginDestination, requireAccount, requireStaff } from "@/lib/auth";
+import { authenticate, clearSession, currentAccount, loginDestination, requireAccount, requireStaff } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
@@ -10,9 +10,10 @@ import { claimDurationIssue, recoverExpiredOrders, workerLevel } from "@/lib/wor
 import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
 import { auditPlatform } from "@/lib/platform-audit";
 import { liveCourse } from "@/lib/platform-course";
-import { learningPath } from "@/lib/recruiting";
+import { activeReferral, learningPath, registrationPath } from "@/lib/recruiting";
 import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
 import { revisionKind } from "@/lib/revisions";
+import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers, type TaskTerms, type TaskTier } from "@/lib/task-terms";
 
 export type { Result } from "@/lib/action-result";
 const worker = () => requireAccount(["worker"]);
@@ -21,6 +22,7 @@ const payer = () => requireStaff("points");
 export async function signIn(_: Result, data: FormData) {
   return run(async () => {
     if (data.get("mode") !== "register") return loginDestination(data);
+    if (await currentAccount()) throw new InputError("请先退出当前账号再注册");
     const referral = data.get("referral");
     const { id } = await authenticate(usernameField(data), passwordField(data, "register"), true, referral);
     return referral ? learningPath(id) : "/?view=training";
@@ -30,6 +32,15 @@ export async function signIn(_: Result, data: FormData) {
 export async function signOut() {
   await clearSession();
   redirect("/");
+}
+
+export async function switchForRegistration(_: Result, data: FormData) {
+  return run(async () => {
+    const referral = data.get("referral");
+    if (!uuid(referral) || !await activeReferral(referral)) throw new InputError("这条招募链接已停用或无效");
+    await clearSession();
+    return registrationPath(referral);
+  });
 }
 
 async function recordSubmission(tx: Sql, data: FormData, account: string, order: string | null) {
@@ -135,8 +146,11 @@ export async function saveTask(_: Result, data: FormData) {
     const actor = await requireStaff("tasks");
     const taskId = data.has("id") ? id(data) : null;
     const intent = data.get("intent");
-    const basic = cents(data,"basic_price","基础兑换金额") || null;
-    const pro = cents(data,"pro_price","进阶兑换金额") || null;
+    const mode = data.get("settlement_mode");
+    if (mode !== "points" && mode !== "cash" && mode !== "legacy") throw new InputError("请选择结算方式");
+    const tiers = (Object.keys(taskTiers) as TaskTier[]).filter(tier => data.getAll("eligible_tiers").includes(tier));
+    const basic = mode !== "points" && tiers.includes("basic") ? cents(data,"basic_price","基础资格现金金额") || null : null;
+    const pro = mode !== "points" && tiers.includes("pro") ? cents(data,"pro_price","进阶资格现金金额") || null : null;
     const title = field(data,"title","任务标题",100);
     const requirements = field(data,"requirements","任务要求",3000);
     const display = field(data,"display_number","任务编号",12,true) || null;
@@ -152,33 +166,46 @@ export async function saveTask(_: Result, data: FormData) {
     const sql = await db();
     const stored: string[] = [];
     const result = await sql.transaction(async tx => {
-      const current = taskId ? await first<{ is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; claim_until: Date }>(tx,
-        "SELECT is_draft,active,preview_url,material_url,claim_until FROM tasks WHERE id=$1 FOR UPDATE",[taskId]) : undefined;
+      const current = taskId ? await first<TaskTerms & { is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; claim_until: Date; capacity: number }>(tx,
+        "SELECT * FROM tasks WHERE id=$1 FOR UPDATE",[taskId]) : undefined;
       if (taskId && !current) throw new InputError("任务不存在");
+      if (mode === "legacy" && (!current || taskSettlement(current) !== "legacy")) throw new InputError("请选择纯积分或现金结算");
       if (intent === "draft" && current && !current.is_draft) throw new InputError("已发布的任务请通过下架处理");
       const draft = (!current || current.is_draft) && intent === "draft";
       const active = !draft && (!current || current.is_draft || current.active);
-      if (!draft && !basic && !pro) throw new InputError("发布前至少填写一个大于 0 的兑换金额");
+      if (!draft && !tiers.length) throw new InputError("发布前至少选择一种领取资格");
+      if (!draft && mode === "points" && !duration) throw new InputError("纯积分任务须填写原视频时长");
+      if (!draft && mode !== "points" && ((tiers.includes("basic") && !basic) || (tiers.includes("pro") && !pro))) {
+        throw new InputError("请为每种允许领取的资格填写大于 0 的现金金额");
+      }
       if (!draft && new Date(claim) <= new Date() && (!current || current.is_draft || new Date(current.claim_until) > new Date())) {
         throw new InputError("领取截止须晚于当前时间");
       }
       if (taskId) {
         const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status NOT IN ('cancelled','expired')",[taskId]);
-        if (used && used.count > capacity) throw new InputError("名额不能少于已领取数量");
+        if (used && used.count > capacity && !(duration && current?.duration_seconds && current.capacity === capacity)) throw new InputError("名额不能少于已领取数量");
       }
-      const course = data.get("material_source") === "course" ? await liveCourse(tx) : null;
-      if (course && (!course.content.practice_url || !course.content.tutorial_url)) throw new InputError("当前课程还没有完整的视频和练习素材，请上传文件或填写链接");
+      const courseSource = data.get("material_source") === "course";
+      const course = courseSource ? await liveCourse(tx) : null;
+      if (courseSource && (!course?.content.practice_url || !course.content.tutorial_url)) throw new InputError("当前课程还没有完整的视频和练习素材，请上传文件或填写链接");
+      const keepVideo = data.get("keep_preview") === "yes" ? current?.preview_url : null;
+      const keepArchive = data.get("keep_material") === "yes" ? current?.material_url : null;
+      if (!draft && mode === "points" && ((!assets.has("task_archive") && !course?.content.practice_url && !material && !keepArchive) ||
+        (!assets.has("task_video") && !course?.content.tutorial_url && !preview && !keepVideo))) {
+        throw new InputError("纯积分任务发布前请提供原片和任务素材");
+      }
       const files = await storeAssets(tx,assets,"task",stored);
       const materialUrl = files.get("task_archive") ?? course?.content.practice_url ?? material ??
-        (data.get("keep_material") === "yes" ? current?.material_url : null);
+        keepArchive ?? null;
       const previewUrl = files.get("task_video") ?? course?.content.tutorial_url ?? preview ??
-        (data.get("keep_preview") === "yes" ? current?.preview_url : null);
-      const values = [taskId,title,requirements,materialUrl,basic,pro,capacity,claim,due,duration,previewUrl,active,draft,display];
+        keepVideo ?? null;
+      const values = [taskId,title,requirements,materialUrl,basic,pro,capacity,claim,due,duration,previewUrl,active,draft,display,mode,tiers];
       const saved = await first<{ id: string }>(tx, taskId ? `UPDATE tasks SET title=$2,requirements=$3,material_url=$4,basic_cents=$5,
-        pro_cents=$6,capacity=$7,claim_until=$8,due_at=$9,duration_seconds=$10,preview_url=$11,active=$12,is_draft=$13,display_number=$14
+        pro_cents=$6,capacity=$7,claim_until=$8,due_at=$9,duration_seconds=$10,preview_url=$11,active=$12,is_draft=$13,display_number=$14,
+        settlement_mode=$15,eligible_tiers=$16
         WHERE id=$1 RETURNING id` : `INSERT INTO tasks(id,title,requirements,material_url,basic_cents,pro_cents,capacity,claim_until,
-        due_at,duration_seconds,preview_url,active,is_draft,display_number)
-        VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, values);
+        due_at,duration_seconds,preview_url,active,is_draft,display_number,settlement_mode,eligible_tiers)
+        VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`, values);
       if (!saved) throw new InputError("任务不存在");
       await auditPlatform(tx,actor.id,draft ? "保存任务草稿" : !current || current.is_draft ? "发布任务" : "更新任务",saved.id,title);
       return saved.id;
@@ -224,25 +251,26 @@ export async function claimTask(_: Result, data: FormData) {
   return run(async () => {
     const account = await worker();
     const task = id(data);
-    if (!account.tier) throw new InputError("通过试做审核后即可接单");
     await recoverExpiredOrders();
     const order = await (await db()).transaction(async (tx) => {
-      await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [account.id]);
-      const row = await first<{ active: boolean; is_draft: boolean; open: boolean; capacity: number; basic_cents: number | null; pro_cents: number | null; duration_seconds: number | null }>(
+      const member = await first<{ tier: TaskTier | null }>(tx,"SELECT tier FROM accounts WHERE id=$1 FOR UPDATE", [account.id]);
+      if (!member?.tier) throw new InputError("通过试做审核后即可接单");
+      const row = await first<TaskTerms & { active: boolean; is_draft: boolean; open: boolean; capacity: number }>(
         tx, "SELECT *,claim_until>clock_timestamp() AS open FROM tasks WHERE id=$1 FOR UPDATE", [task]);
       if (!row) throw new InputError("任务不存在");
       const existing = await first<{ id: string }>(tx, "SELECT id FROM orders WHERE task_id=$1 AND account_id=$2 AND status<>'expired'", [task, account.id]);
       if (existing) return existing;
-      const amount = account.tier === "pro" ? row.pro_cents : row.basic_cents;
-      if (!row.active || row.is_draft || !row.open || !amount) throw new InputError("此任务当前不可领取");
+      const mode = taskSettlement(row);
+      const amount = mode === "points" ? 0 : taskPrice(row,member.tier);
+      if (!row.active || row.is_draft || !row.open || amount === null || !taskEligibleTiers(row).includes(member.tier)) throw new InputError("此任务当前不可领取");
       const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status NOT IN ('cancelled','expired')", [task]);
-      if (used && used.count >= row.capacity) throw new InputError("名额已领完");
+      if (used && used.count >= row.capacity) throw new InputError(row.duration_seconds ? "任务已被领取" : "名额已领完");
       let points = null;
       if (row.duration_seconds !== null) {
         const { level, remaining } = await workerLevel(account.id, tx);
         const issue = claimDurationIssue(row.duration_seconds, remaining);
         if (issue) throw new InputError(issue);
-        points = row.duration_seconds * level.rate;
+        if (mode !== "cash") points = row.duration_seconds * level.rate;
       }
       const created = await first<{ id: string }>(tx, `INSERT INTO orders
         (task_id,account_id,title,requirements,material_url,preview_url,amount_cents,due_at,status,duration_seconds,point_tenths)

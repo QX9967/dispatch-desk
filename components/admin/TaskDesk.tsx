@@ -10,7 +10,9 @@ import { uuid } from "@/lib/input";
 import { liveCourse } from "@/lib/platform-course";
 import { amount, dateTime, money, platformTaskPage, taskList, type Task } from "@/lib/records";
 import { levels, orderNumber } from "@/lib/workbench";
+import { taskEligibleTiers, taskSettlement, taskTiers } from "@/lib/task-terms";
 import { TaskEditorPreview } from "./TaskEditorPreview";
+import { TaskSettlementFields } from "./TaskSettlementFields";
 import { adminHref } from "./AdminShell";
 import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, param, type AdminArgs } from "./AdminPrimitives";
 
@@ -60,14 +62,12 @@ async function TaskEditor({ task }: { task?: Task }) {
             <label>任务编号<input name="display_number" inputMode="numeric" pattern="[0-9]{3,12}" maxLength={12} placeholder="3 至 12 位数字，可留空" defaultValue={task?.display_number ?? ""} /></label>
           </div>
           <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={5} defaultValue={task?.requirements} /></label>
-          <div className="form-grid">
-            <label>基础资格兑换金额（元）<input name="basic_price" inputMode="decimal" defaultValue={amount(task?.basic_cents ?? null)} /></label>
-            <label>进阶资格兑换金额（元）<input name="pro_price" inputMode="decimal" defaultValue={amount(task?.pro_cents ?? null)} /></label>
-          </div>
-          <p className="form-note">只有填写了对应资格兑换金额的成员可以领取。</p>
-          <TaskScheduleFields initialDuration={task?.duration_seconds?.toString() ?? ""} initialCapacity={task?.capacity ?? 5}
-            claimUntil={task ? dateTime(task.claim_until) : fromNow(24)} dueAt={task ? dateTime(task.due_at) : fromNow(72)}
-            newcomerLimit={levels[0].cap} />
+          <TaskSettlementFields initial={task ? taskSettlement(task) : "points"} initialTiers={task ? taskEligibleTiers(task) : []}
+            prices={{ basic: amount(task?.basic_cents ?? null), pro: amount(task?.pro_cents ?? null) }}>
+            <TaskScheduleFields initialDuration={task?.duration_seconds?.toString() ?? ""} initialCapacity={task?.capacity ?? 5}
+              claimUntil={task ? dateTime(task.claim_until) : fromNow(24)} dueAt={task ? dateTime(task.due_at) : fromNow(72)}
+              newcomerLimit={levels[0].cap} />
+          </TaskSettlementFields>
           <h2>任务素材</h2>
           {course && <FilterTheme><FilterSelect name="material_source" label="素材来源" initial="upload" options={{upload:"上传文件或填写链接",course:"使用已发布课程资源"}} /></FilterTheme>}
           <div className="form-grid">
@@ -118,7 +118,9 @@ async function TaskDetail({ task, canReview, canBrowseWorker }: { task: Task; ca
         <div><dt>剩余名额</dt><dd>{task.remaining} / {task.capacity}</dd></div>
         <div><dt>领取截止</dt><dd>{dateTime(task.claim_until)}</dd></div>
         <div><dt>交付截止</dt><dd>{task.duration_seconds ? "领取后 24 小时" : dateTime(task.due_at)}</dd></div>
-        <div><dt>基础 / 进阶兑换</dt><dd>{task.basic_cents ? money(task.basic_cents) : "—"} / {task.pro_cents ? money(task.pro_cents) : "—"}</dd></div>
+        <div><dt>允许领取的资格</dt><dd>{taskEligibleTiers(task).map(tier => taskTiers[tier]).join("、") || "未设置"}</dd></div>
+        <div><dt>结算方式</dt><dd>{{points:"纯积分",cash:"现金",legacy:"积分与现金"}[taskSettlement(task)]}</dd></div>
+        {taskSettlement(task) !== "points" && <div><dt>基础 / 进阶现金金额</dt><dd>{task.basic_cents ? money(task.basic_cents) : "—"} / {task.pro_cents ? money(task.pro_cents) : "—"}</dd></div>}
       </dl></section>
     </div></div>
   </>;

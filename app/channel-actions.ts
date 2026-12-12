@@ -13,20 +13,23 @@ const channelLedger = "/admin?view=payouts&ledger=channels";
 export async function saveChannel(_: Result, data: FormData) {
   return run(async () => {
     await requireAccount(["admin"]);
-    const rate = cents(data, "rate", "平台结算单价");
-    if (!rate) throw new InputError("平台结算单价须大于 0");
+    const cash = data.get("cash_enabled") === "yes";
+    const rate = cash ? cents(data, "rate", "平台结算单价") : 0;
+    if (cash && !rate) throw new InputError("平台结算单价须大于 0");
     const name = field(data, "name", "渠道名称", 60);
-    const wechat = field(data, "wechat", "链主收款微信", 100);
+    const wechat = cash ? field(data, "wechat", "链主收款微信", 100) : "";
     const sql = await db();
     if (data.has("id")) {
       const owner = id(data);
-      const updated = await first(sql, "UPDATE recruiting_channels SET name=$1, rate_cents=$2, wechat=$3 WHERE owner_id=$4 RETURNING owner_id", [name, rate, wechat, owner]);
+      const updated = await first(sql, `UPDATE recruiting_channels SET name=$1,cash_enabled=$2,
+        rate_cents=CASE WHEN $2 THEN $3 ELSE rate_cents END,wechat=CASE WHEN $2 THEN $4 ELSE wechat END
+        WHERE owner_id=$5 RETURNING owner_id`, [name, cash, rate, wechat, owner]);
       if (!updated) throw new InputError("渠道不存在");
       return channelDesk + "&done=saved";
     }
     await sql.transaction(async tx => {
       const owner = await createPartnerAccount(tx, usernameField(data), passwordField(data, "partner"));
-      await tx.query("INSERT INTO recruiting_channels(owner_id,name,rate_cents,wechat) VALUES ($1,$2,$3,$4)", [owner, name, rate, wechat]);
+      await tx.query("INSERT INTO recruiting_channels(owner_id,name,rate_cents,wechat,cash_enabled) VALUES ($1,$2,$3,$4,$5)", [owner, name, rate, wechat, cash]);
       await tx.query("INSERT INTO recruiting_links(owner_id,name) VALUES ($1,'主链接')", [owner]);
     });
     return channelDesk + "&done=created";
@@ -46,18 +49,21 @@ export async function saveSubLink(_: Result, data: FormData) {
   return run(async () => {
     const partner = await requireAccount(["partner"]);
     const name = field(data, "name", "分链接名称", 60);
-    const cap = cents(data, "cap", "下游单人成本上限");
-    if (cap === null) throw new InputError("请填写下游单人成本上限");
-    const sql = await db();
-    if (!data.has("id")) {
-      await sql.query("INSERT INTO recruiting_links(owner_id,name,cost_cap_cents) VALUES ($1,$2,$3)", [partner.id, name, cap]);
-      return "/partner?view=recruiting&done=created";
-    }
-    const link = id(data);
-    const updated = await first(sql, `UPDATE recruiting_links SET name=$1,cost_cap_cents=$2
-      WHERE id=$3 AND owner_id=$4 AND cost_cap_cents IS NOT NULL RETURNING id`, [name, cap, link, partner.id]);
-    if (!updated) throw new InputError("分链接不存在");
-    return `/partner?view=recruiting&link=${link}&done=saved`;
+    return (await db()).transaction(async tx => {
+      const channel = await first<{ cash_enabled: boolean }>(tx,"SELECT cash_enabled FROM recruiting_channels WHERE owner_id=$1 FOR SHARE",[partner.id]);
+      if (!channel) throw new InputError("渠道不存在");
+      const cap = channel.cash_enabled ? cents(data, "cap", "下游单人成本上限") : null;
+      if (channel.cash_enabled && cap === null) throw new InputError("请填写下游单人成本上限");
+      if (!data.has("id")) {
+        await tx.query("INSERT INTO recruiting_links(owner_id,name,cost_cap_cents) VALUES ($1,$2,$3)", [partner.id, name, cap ?? 0]);
+        return "/partner?view=recruiting&done=created";
+      }
+      const link = id(data);
+      const updated = await first(tx, `UPDATE recruiting_links SET name=$1,cost_cap_cents=coalesce($2,cost_cap_cents)
+        WHERE id=$3 AND owner_id=$4 AND cost_cap_cents IS NOT NULL RETURNING id`, [name, cap, link, partner.id]);
+      if (!updated) throw new InputError("分链接不存在");
+      return `/partner?view=recruiting&link=${link}&done=saved`;
+    });
   });
 }
 
@@ -90,7 +96,7 @@ export async function startChannelBatch(_: Result, data: FormData) {
         [owner, channel.wechat, actor.id]);
       if (!batch) throw new Error("Channel batch insert returned no row");
       const assigned = await first(tx, `UPDATE recruiting_referrals r SET batch_id=$1 FROM recruiting_links l
-        WHERE l.id=r.link_id AND l.owner_id=$2 AND r.approved_at IS NOT NULL AND r.batch_id IS NULL RETURNING r.account_id`, [batch.id, owner]);
+        WHERE l.id=r.link_id AND l.owner_id=$2 AND r.rate_cents>0 AND r.approved_at IS NOT NULL AND r.batch_id IS NULL RETURNING r.account_id`, [batch.id, owner]);
       if (!assigned) throw new InputError("当前没有可纳入批次的招募费用");
       return batch.id;
     });

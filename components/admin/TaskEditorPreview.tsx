@@ -69,7 +69,7 @@ export function TaskEditorPreview({ children, initial, courseVideo, courseArchiv
           <img className="adm-asset" src={preview.video} alt="任务封面预览" /> :
           <div className="wb-task-preview"><Film size={27} aria-hidden="true" />{preview.video ? <a className="external" href={preview.video} target="_blank" rel="noreferrer">打开原片预览</a> : <span>暂无原片预览</span>}</div>}
       <div><h3>{preview.title || "任务标题"}</h3>
-        <p className="meta">{preview.reference && <span>WM–{preview.reference}</span>}{preview.seconds && <span>{preview.seconds} 秒 · 单人领取</span>}</p>
+        <p className="meta">{preview.reference && <span>WM–{preview.reference}</span>}{preview.seconds && <span>{preview.seconds} 秒 · 单人领取（1 个名额）</span>}</p>
       </div>
       {preview.archive && (preview.archive.startsWith("blob:") ?
         <a className="external" href={preview.archive} download="任务素材.zip">检查已选素材包</a> : <a className="external" href={preview.archive} target="_blank" rel="noreferrer">检查任务素材包</a>)}

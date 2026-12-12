@@ -4,13 +4,13 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { registrationPasswordHint, registrationPasswordIssue, registrationPasswordMinLength, registrationPasswordPattern } from "@/lib/registration-password";
 
-export function PasswordField({ register }: { register: boolean }) {
+export function PasswordField({ register, label = "密码" }: { register: boolean; label?: string }) {
   const [visible, setVisible] = useState(false);
   const [issue, setIssue] = useState("");
   const Icon = visible ? EyeOff : Eye;
 
   return <div className="auth-field">
-    <label htmlFor="auth-password">密码</label>
+    <label htmlFor="auth-password">{label}</label>
     <div className="auth-password">
       <input id="auth-password" type={visible ? "text" : "password"} name="password"
         autoComplete={register ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false}

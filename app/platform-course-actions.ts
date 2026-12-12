@@ -6,11 +6,26 @@ import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { field, InputError, optionalUrl } from "@/lib/input";
 import { courseDraft, liveCourse } from "@/lib/platform-course";
-import { defaultSlides, defaultTools, missingCourseRequirements, type CourseContent } from "@/lib/course-content";
+import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystems, type CourseContent } from "@/lib/course-content";
 import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
 import { auditPlatform } from "@/lib/platform-audit";
 
 const where = "/admin?view=training";
+
+async function validateCourseUploads(assets: ReturnType<typeof assetFiles>) {
+  const video = assets.get("tutorial_file")?.file;
+  if (video) {
+    const header = Buffer.from(await video.slice(0,12).arrayBuffer());
+    if (!["ftyp","moov","mdat","wide","free"].includes(header.toString("ascii",4,8))) {
+      throw new InputError("教程视频须为可播放的 MP4 文件");
+    }
+  }
+  const practice = assets.get("practice_file")?.file;
+  if (practice) {
+    const header = Buffer.from(await practice.slice(0,4).arrayBuffer());
+    if (!header.equals(Buffer.from([0x50,0x4b,0x03,0x04]))) throw new InputError("练习素材须为包含文件的 ZIP 压缩包");
+  }
+}
 
 export async function saveCourseDraft(_: Result, data: FormData) {
   return run(async () => {
@@ -29,9 +44,9 @@ export async function saveCourseDraft(_: Result, data: FormData) {
     const tools = defaultTools.map((_, i) => ({
       name: field(data,`tool_name_${i}`,"工具名称",60),
       description: field(data,`tool_description_${i}`,"工具用途",160),
-      url: optionalUrl(data,`tool_url_${i}`,"工具下载链接") ?? "",
+      downloads: Object.fromEntries(Object.entries(operatingSystems).map(([key, label]) =>
+        [key,optionalUrl(data,`tool_${key}_${i}`,label+" 官方获取页")])),
     }));
-    if (tools.some(tool => !tool.url)) throw new InputError("请填写制作工具的下载链接");
     const slideCopy = defaultSlides.map((_, i) => ({
       title: field(data,`slide_title_${i}`,"配图标题",100),
       text: field(data,`slide_text_${i}`,"配图说明",800),
@@ -41,6 +56,7 @@ export async function saveCourseDraft(_: Result, data: FormData) {
       ["tutorial_file",["mp4"]], ["practice_file",["zip"]], ["rubric_file",["pdf"]],
       ...defaultSlides.map((_, i) => [`slide_file_${i}`,["png","jpg","jpeg","webp"]] as const),
     ]);
+    await validateCourseUploads(assets);
     const stored: string[] = [];
     await sql.transaction(async tx => {
       // Both editing and publishing serialize on the settings row, including creation of the first draft.

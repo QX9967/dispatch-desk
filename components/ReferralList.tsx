@@ -20,7 +20,7 @@ export function ReferralList({ records, page, more, href }: {
           <div><Status value={record.training_status ?? "new"} label={record.approved_at ? "试做通过" : record.training_status === "pending" ? "试做待审核" : record.training_status === "rework" ? "试做已打回" : "未交试做"} />
             {record.approved_at && <p className="meta">{dateTime(record.approved_at)} 通过</p>}</div>
           <div>
-            {settlement ? <div className="actions"><strong className="money">{money(record.rate_cents)}</strong><Status value={record.overdue ? "rejected" : settlement}
+            {record.rate_cents === 0 ? <p className="meta">按任务验收计入渠道积分</p> : settlement ? <div className="actions"><strong className="money">{money(record.rate_cents)}</strong><Status value={record.overdue ? "rejected" : settlement}
               label={record.overdue ? "逾期未付" : settlement === "paid" ? "已结清" : settlement === "unpaid" ? "待结算" : "结算中"} /></div> : <p className="meta">通过试做后入账</p>}
             {record.due_at && <p className="meta">最晚付款 {dateTime(record.due_at)}</p>}
             {record.batch_id && <p className="meta">微信批次 <span className="mono">{batchLabel(record.batch_id)}</span>{record.paid_at && <span>{dateTime(record.paid_at)} 结清</span>}</p>}

@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   attempts integer NOT NULL,
   expires_at timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS password_resets (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  issued_by uuid NOT NULL REFERENCES accounts(id),
+  expires_at timestamptz NOT NULL
+);
 CREATE TABLE IF NOT EXISTS training (
   account_id uuid PRIMARY KEY REFERENCES accounts(id),
   status text NOT NULL CHECK (status IN ('pending','rework','approved')),
@@ -174,6 +180,22 @@ CREATE TABLE IF NOT EXISTS recruiting_referrals (
 CREATE INDEX IF NOT EXISTS recruiting_referrals_link ON recruiting_referrals(link_id);
 CREATE INDEX IF NOT EXISTS recruiting_referrals_batch ON recruiting_referrals(batch_id);
 
+ALTER TABLE recruiting_channels ADD COLUMN IF NOT EXISTS cash_enabled boolean NOT NULL DEFAULT true;
+DO $migration$
+BEGIN
+  IF pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conrelid='recruiting_channels'::regclass
+    AND conname='recruiting_channels_rate_cents_check')) NOT LIKE '%>=%' THEN
+    ALTER TABLE recruiting_channels DROP CONSTRAINT recruiting_channels_rate_cents_check;
+    ALTER TABLE recruiting_channels ADD CONSTRAINT recruiting_channels_rate_cents_check CHECK (rate_cents >= 0);
+  END IF;
+  IF pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conrelid='recruiting_referrals'::regclass
+    AND conname='recruiting_referrals_rate_cents_check')) NOT LIKE '%>=%' THEN
+    ALTER TABLE recruiting_referrals DROP CONSTRAINT recruiting_referrals_rate_cents_check;
+    ALTER TABLE recruiting_referrals ADD CONSTRAINT recruiting_referrals_rate_cents_check CHECK (rate_cents >= 0);
+  END IF;
+END
+$migration$;
+
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS practice_url text;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS rubric_url text;
 UPDATE settings SET tutorial='对照原片校正白模人物的动作、比例和镜头，提交原片、白模视频、对比视频和可编辑工程。请使用有权使用的素材。'
@@ -279,6 +301,9 @@ CROSS JOIN LATERAL (
 CREATE OR REPLACE FUNCTION record_channel_acceptance() RETURNS trigger AS $function$
 DECLARE channel_owner uuid;
 BEGIN
+  IF NEW.point_tenths IS NULL THEN
+    RETURN NEW;
+  END IF;
   SELECT c.owner_id INTO channel_owner
   FROM recruiting_referrals r JOIN recruiting_links l ON l.id = r.link_id
   JOIN recruiting_channels c ON c.owner_id = l.owner_id
@@ -366,6 +391,8 @@ CREATE INDEX IF NOT EXISTS platform_audit_at ON platform_audit(created_at DESC);
 
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS display_number text;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS settlement_mode text CHECK (settlement_mode IN ('points','cash','legacy'));
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS eligible_tiers text[] CHECK (eligible_tiers <@ ARRAY['basic','pro']::text[]);
 DO $migration$
 DECLARE quote_check text;
 BEGIN
@@ -376,6 +403,23 @@ BEGIN
   IF quote_check IS NOT NULL THEN
     EXECUTE format('ALTER TABLE tasks DROP CONSTRAINT %I', quote_check);
     ALTER TABLE tasks ADD CONSTRAINT tasks_published_quote_check CHECK (is_draft OR basic_cents IS NOT NULL OR pro_cents IS NOT NULL);
+  END IF;
+END
+$migration$;
+DO $migration$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='tasks'::regclass AND conname='tasks_settlement_check') THEN
+    ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_published_quote_check;
+    ALTER TABLE tasks ADD CONSTRAINT tasks_settlement_check CHECK (is_draft OR CASE settlement_mode
+      WHEN 'points' THEN duration_seconds IS NOT NULL AND coalesce(cardinality(eligible_tiers),0)>0
+        AND material_url IS NOT NULL AND preview_url IS NOT NULL AND basic_cents IS NULL AND pro_cents IS NULL
+      ELSE basic_cents IS NOT NULL OR pro_cents IS NOT NULL END);
+    UPDATE tasks SET capacity=1 WHERE duration_seconds IS NOT NULL AND capacity<>1;
+    ALTER TABLE tasks ADD CONSTRAINT tasks_video_capacity_check CHECK (duration_seconds IS NULL OR capacity=1);
+    ALTER TABLE orders DROP CONSTRAINT orders_amount_cents_check;
+    ALTER TABLE orders ADD CONSTRAINT orders_amount_cents_check CHECK (amount_cents>0 OR (amount_cents=0 AND point_tenths IS NOT NULL));
+    ALTER TABLE payouts DROP CONSTRAINT payouts_amount_cents_check;
+    ALTER TABLE payouts ADD CONSTRAINT payouts_amount_cents_check CHECK (amount_cents>0 OR (amount_cents=0 AND order_id IS NOT NULL));
   END IF;
 END
 $migration$;

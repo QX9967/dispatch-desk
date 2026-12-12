@@ -11,7 +11,7 @@ export type Account = { id: string; username: string; role: "worker" | "admin" |
   staff_rights?: StaffRight[] | null; staff_name?: string | null };
 const derive = promisify(scrypt);
 const sessionKey = "dispatch_session";
-const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+export const authHash = (value: string) => createHash("sha256").update(value).digest("hex");
 const dev = process.env.NODE_ENV !== "production";
 const adminName = process.env.ADMIN_USERNAME || "operator";
 const payerName = process.env.PAYER_USERNAME || "payer";
@@ -60,7 +60,7 @@ export async function currentAccount() {
   return first<Account>(await db(), `SELECT a.id,a.username,a.role,a.tier,a.bonus_cents,a.bonus_until,r.rights AS staff_rights,st.display_name AS staff_name
     FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN platform_staff st ON st.account_id=a.id
     LEFT JOIN platform_roles r ON r.id=st.role_id
-    WHERE s.token_hash=$1 AND s.expires_at>now() AND (a.role<>'staff' OR st.enabled)`, [sha(token)]);
+    WHERE s.token_hash=$1 AND s.expires_at>now() AND (a.role<>'staff' OR st.enabled)`, [authHash(token)]);
 }
 
 export async function requireAccount(roles: Account["role"][]) {
@@ -77,12 +77,17 @@ export async function requireStaff(right: StaffRight) {
   return account;
 }
 
-async function session(sql: Sql, account: Pick<Account, "id">) {
+async function session(sql: Awaited<ReturnType<typeof db>>, account: Pick<Account, "id">, expectedPassword?: string) {
   const token = randomBytes(32).toString("hex");
   const jar = await cookies();
   const old = jar.get(sessionKey)?.value;
-  if (old) await sql.query("DELETE FROM sessions WHERE token_hash=$1", [sha(old)]);
-  await sql.query("INSERT INTO sessions VALUES ($1,$2,now()+interval '7 days')", [sha(token), account.id]);
+  await sql.transaction(async tx => {
+    if (expectedPassword && !await first(tx,"SELECT id FROM accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE", [account.id,expectedPassword])) {
+      throw new InputError("账号或密码不正确");
+    }
+    if (old) await tx.query("DELETE FROM sessions WHERE token_hash=$1", [authHash(old)]);
+    await tx.query("INSERT INTO sessions VALUES ($1,$2,now()+interval '7 days')", [authHash(token), account.id]);
+  });
   jar.set(sessionKey, token, { httpOnly: true, sameSite: "lax", secure: !dev && process.env.APP_LOCAL_MODE !== "1", path: "/", maxAge: 604800 });
 }
 
@@ -99,7 +104,7 @@ export async function authenticate(username: string, password: string, register:
       if (!created) throw new InputError("此账号名称不可用");
       if (referral) {
         const attributed = await first(tx, `INSERT INTO recruiting_referrals(account_id,link_id,rate_cents)
-          SELECT $1,l.id,c.rate_cents FROM recruiting_links l JOIN recruiting_channels c USING(owner_id)
+          SELECT $1,l.id,CASE WHEN c.cash_enabled THEN c.rate_cents ELSE 0 END FROM recruiting_links l JOIN recruiting_channels c USING(owner_id)
           WHERE l.id=$2 AND c.active FOR SHARE OF c RETURNING account_id`, [created.id, referral]);
         if (!attributed) throw new InputError("此招募链接已停用或无效");
       }
@@ -109,7 +114,7 @@ export async function authenticate(username: string, password: string, register:
     return account;
   }
 
-  const bucket = sha(username);
+  const bucket = authHash(username);
   const limit = await first<{ attempts: number }>(sql, `INSERT INTO login_attempts VALUES($1,1,now()+interval '10 minutes')
     ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN login_attempts.expires_at<=now() THEN 1 ELSE LEAST(login_attempts.attempts+1,13) END,
     expires_at=CASE WHEN login_attempts.expires_at<=now() THEN excluded.expires_at ELSE login_attempts.expires_at END RETURNING attempts`, [bucket]);
@@ -128,13 +133,13 @@ export async function authenticate(username: string, password: string, register:
     throw new InputError("此后台账号已停用");
   }
   await sql.query("DELETE FROM login_attempts WHERE bucket=$1", [bucket]);
-  await session(sql, account);
+  await session(sql, account, account.password_hash);
   return { id: account.id, role: account.role };
 }
 
 export async function clearSession() {
   const jar = await cookies();
   const token = jar.get(sessionKey)?.value;
-  if (token) await (await db()).query("DELETE FROM sessions WHERE token_hash=$1", [sha(token)]);
+  if (token) await (await db()).query("DELETE FROM sessions WHERE token_hash=$1", [authHash(token)]);
   jar.delete(sessionKey);
 }

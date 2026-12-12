@@ -9,6 +9,7 @@ import { Empty, Status } from "@/components/Records";
 import { FilterDates, FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
 import { WindowError } from "@/components/partner/PartnerPrimitives";
 import { adminHref } from "./AdminShell";
+import { BusinessAccountRecovery } from "./BusinessAccountRecovery";
 import { AdminFilters, AdminHeading, AdminPages, AdminTable, AdminTabs, Back, param, type AdminArgs } from "./AdminPrimitives";
 
 const peoplePath = (params: Record<string,string | undefined> = {}) => adminHref("people",params);
@@ -19,7 +20,7 @@ function MemberRows({ rows }: { rows: PlatformPerson[] }) {
       dateTime(row.registered),<Link className="adm-link" href={peoplePath({item:row.id})}>查看</Link>]}))} />;
 }
 
-async function MemberDetail({ id, canReview }: { id: string; canReview: boolean }) {
+async function MemberDetail({ id, canReview, canRecover }: { id: string; canReview: boolean; canRecover: boolean }) {
   const [row, stats, orders] = await Promise.all([platformMember(id),workerLevel(id),workerOrders(id)]);
   if (!row) return <><Back href={peoplePath()} /><Empty>没有找到这名成员。</Empty></>;
   return <>
@@ -27,6 +28,7 @@ async function MemberDetail({ id, canReview }: { id: string; canReview: boolean 
     <AdminHeading title={row.username} summary={row.team}>
       {canReview && row.training_status !== "new" && row.training_status !== "learning" &&
         <Link className="button secondary" href={`/admin/review/${row.id}?source=training`}>查看培训审核</Link>}
+      {canRecover && <BusinessAccountRecovery id={row.id} role="worker" username={row.username} channel={row.team} channelId={row.team_id} />}
     </AdminHeading>
     <div className="surface adm-card"><dl className="wb-facts">
       <div><dt>等级 / 经验</dt><dd>{stats.level.title} / {stats.experience}</dd></div>
@@ -45,7 +47,7 @@ async function MemberDetail({ id, canReview }: { id: string; canReview: boolean 
 }
 
 export async function PeopleDesk({ account, args, page, canReview }: { account:Account; args:AdminArgs; page:number; canReview:boolean }) {
-  if (uuid(args.item)) return <MemberDetail id={args.item} canReview={canReview} />;
+  if (uuid(args.item)) return <MemberDetail id={args.item} canReview={canReview} canRecover={account.role === "admin"} />;
   const isTeam = args.tab === "teams";
   const selected = uuid(args.team) ? args.team : undefined;
   const teams = await platformTeams();

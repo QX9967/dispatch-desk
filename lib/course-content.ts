@@ -6,11 +6,25 @@ export const defaultSlides = [
   ["从练习到交稿", "按任务要求制作白模，提交原片、白模视频、对比视频和可编辑工程。收到反馈后按指出的位置重做或修改后重新提交。", "领取任务、制作、交付到审核的流程图"],
 ].map(([title, text, alt], position) => ({ title, text, alt, image: `/workbench/concept-${position + 1}.jpg` }));
 
-export const defaultTools = [
-  { name: "Blender", description: "编辑白模工程、校正角色动作", url: "https://www.blender.org/download/" },
-  { name: "PotPlayer", description: "逐帧查看原视频和白模预览", url: "https://potplayer.tv/" },
-  { name: "剪映专业版", description: "对齐时间线并导出对比视频", url: "https://www.capcut.cn/" },
+export const operatingSystems = { windows: "Windows", mac: "macOS", linux: "Linux" } as const;
+export type ToolSystem = keyof typeof operatingSystems;
+export type CourseTool = { name: string; description: string; downloads?: Partial<Record<ToolSystem,string | null>> };
+export const defaultTools: CourseTool[] = [
+  { name: "Blender", description: "编辑白模工程、校正角色动作", downloads: {
+    windows: "https://apps.microsoft.com/detail/9pp3c07gtvrh",
+    mac: "https://www.blender.org/download/",
+    linux: "https://snapcraft.io/blender",
+  } },
+  { name: "PotPlayer", description: "逐帧查看原视频和白模预览", downloads: { windows: "https://potplayer.tv/?lang=en" } },
+  { name: "剪映专业版", description: "对齐时间线并导出对比视频", downloads: {
+    windows: "https://www.jianying.com/web/professional",
+    mac: "https://apps.apple.com/cn/app/%E5%89%AA%E6%98%A0%E4%B8%93%E4%B8%9A%E7%89%88/id1529999940?platform=mac",
+  } },
 ];
+
+export function toolDownloads(tool: CourseTool) {
+  return tool.downloads ?? defaultTools.find(item => item.name.toLowerCase() === tool.name.trim().toLowerCase())?.downloads ?? {};
+}
 
 export type CourseContent = {
   title: string; intro: string; tutorial: string; tutorial_url: string | null;
@@ -20,9 +34,8 @@ export type CourseContent = {
 
 export function missingCourseRequirements(content: CourseContent) {
   return [
-    ["教程视频", content.tutorial_url],
-    ["练习素材", content.practice_url],
+    ["全流程教程视频", content.tutorial_url],
+    ["练习 ZIP", content.practice_url],
     ["试做要求", content.tutorial],
-    ["验收文档", content.rubric_url],
   ].filter(([, value]) => !value?.trim()).map(([label]) => label);
 }

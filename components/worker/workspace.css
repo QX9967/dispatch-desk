@@ -149,8 +149,9 @@
 .wb-resources .wb-panel > svg { padding: 6px; box-sizing: content-box; color: var(--brand); background: var(--brand-weak); border-radius: var(--radius); }
 .wb-resources .wb-panel > :nth-child(3) { grid-column: 2; justify-self: start; }
 .wb-resources p { color: var(--text-secondary); font-size: 13px; }
-.workbench .wb-tools { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.wb-tools a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-primary); }
+.wb-tools-system { margin-bottom: 12px; }
+.wb-tools { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.wb-tool-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-primary); }
 .wb-tool-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius); background: var(--brand-weak); color: var(--brand); }
 .wb-tool-copy { display: grid; min-width: 0; gap: 2px; }
 .wb-tool-copy > :not(strong) { color: var(--text-secondary); font-size: 12px; }
@@ -158,7 +159,7 @@
 @media (hover: hover) and (pointer: fine) {
   .wb-nav a:not([aria-current]):hover, .wb-rail-end a:hover { background: var(--brand); }
   .wb-task-card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
-  .wb-tools a:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+  .wb-tool-action:hover { text-decoration: underline; }
   .wb-frame:hover .wb-frame-handle { box-shadow: 0 0 0 6px rgb(16 46 44 / 32%); }
   .wb-filters a:not([aria-current]):hover, .wb-row-link:hover, .wb-icon:not(:disabled):hover { background: var(--surface-hover); }
   .wb-back:hover, .wb-text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -187,7 +188,6 @@
   .wb-feature > div { padding: 16px; }
 }
 @media (max-width: 560px) {
-  .wb-tool-action > span { display: none; }
   .wb-task-grid { grid-template-columns: minmax(0, 1fr); }
   .wb-identity { gap: 6px; }
   .wb-person > svg:first-child { display: none; }

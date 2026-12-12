@@ -56,7 +56,7 @@ export default async function Partner({ searchParams }: { searchParams: Promise<
       }
       case "recruiting":
         active = "recruiting";
-        content = <PartnerDesk owner={actor.id} name={channel.name} active={channel.active}
+        content = <PartnerDesk owner={actor.id} name={channel.name} active={channel.active} cash={channel.cash_enabled}
           linkId={queryValue(args.link)} edit={queryValue(args.edit)} page={page} done={queryValue(args.done)} />;
         break;
       default:

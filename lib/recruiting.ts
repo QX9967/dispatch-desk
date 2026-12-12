@@ -1,7 +1,7 @@
 import { db, first } from "./db";
 import { uuid } from "./input";
 
-export type Channel = { owner_id: string; username: string; name: string; rate_cents: number; wechat: string; active: boolean; main_link: string };
+export type Channel = { owner_id: string; username: string; name: string; rate_cents: number; wechat: string; active: boolean; main_link: string; cash_enabled: boolean };
 type Totals = { registered: number; approved: number; due_cents: string; paid_cents: string; overdue: number };
 export type RecruitingLink = Totals & { id: string; name: string; cost_cap_cents: number | null };
 export type Referral = {
@@ -44,7 +44,7 @@ export async function channelLinks(owner: string) {
     count(r.approved_at)::int AS approved,
     coalesce(sum(r.rate_cents) FILTER (WHERE r.approved_at IS NOT NULL AND b.paid_at IS NULL),0)::text AS due_cents,
     coalesce(sum(r.rate_cents) FILTER (WHERE b.paid_at IS NOT NULL),0)::text AS paid_cents,
-    count(*) FILTER (WHERE r.approved_at+interval '72 hours'<=now() AND b.paid_at IS NULL)::int AS overdue
+    count(*) FILTER (WHERE r.rate_cents>0 AND r.approved_at+interval '72 hours'<=now() AND b.paid_at IS NULL)::int AS overdue
     FROM recruiting_links l LEFT JOIN recruiting_referrals r ON r.link_id=l.id
     LEFT JOIN recruiting_batches b ON b.id=r.batch_id WHERE l.owner_id=$1
     GROUP BY l.id ORDER BY l.cost_cap_cents IS NOT NULL,l.created_at,l.id`, [owner])).rows;
@@ -55,13 +55,13 @@ export const referralsPageSize = 40;
 export async function channelReferrals(owner: string, link: string | null, page: number, batch?: string) {
   const { rows } = await (await db()).query<Omit<Referral, "label"> & { account_id: string }>(`SELECT r.account_id,
     l.name AS link_name,a.created_at AS joined_at,t.status AS training_status,r.rate_cents,r.approved_at,
-    r.approved_at+interval '72 hours' AS due_at,
-    coalesce(r.approved_at+interval '72 hours'<=now() AND b.paid_at IS NULL,false) AS overdue,r.batch_id,b.paid_at
+    CASE WHEN r.rate_cents>0 THEN r.approved_at+interval '72 hours' END AS due_at,
+    coalesce(r.rate_cents>0 AND r.approved_at+interval '72 hours'<=now() AND b.paid_at IS NULL,false) AS overdue,r.batch_id,b.paid_at
     FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id
     JOIN accounts a ON a.id=r.account_id LEFT JOIN training t ON t.account_id=r.account_id
     LEFT JOIN recruiting_batches b ON b.id=r.batch_id
     WHERE l.owner_id=$1 AND ($2::uuid IS NULL OR l.id=$2) AND ($3::uuid IS NULL OR r.batch_id=$3)
-      AND (NOT $6 OR (r.approved_at IS NOT NULL AND r.batch_id IS NULL))
+      AND (NOT $6 OR (r.rate_cents>0 AND r.approved_at IS NOT NULL AND r.batch_id IS NULL))
     ORDER BY a.created_at DESC,r.account_id LIMIT $4 OFFSET $5`,
     [owner, link, batch && batch !== "unbatched" ? batch : null, referralsPageSize + 1, (page - 1) * referralsPageSize, batch === "unbatched"]);
   return {
@@ -78,7 +78,7 @@ export async function channelLedger() {
       count(*) FILTER (WHERE r.approved_at+interval '72 hours'<=now())::int AS overdue,
       (SELECT id FROM recruiting_batches b WHERE b.owner_id=c.owner_id AND b.paid_at IS NULL) AS open_batch
       FROM recruiting_channels c JOIN recruiting_links l USING(owner_id) JOIN recruiting_referrals r ON r.link_id=l.id
-      WHERE r.approved_at IS NOT NULL AND r.batch_id IS NULL GROUP BY c.owner_id ORDER BY earliest_due,c.owner_id`),
+      WHERE r.rate_cents>0 AND r.approved_at IS NOT NULL AND r.batch_id IS NULL GROUP BY c.owner_id ORDER BY earliest_due,c.owner_id`),
     sql.query<Batch>(`SELECT b.*,c.name,a.username AS handler,count(*)::int AS count,sum(r.rate_cents)::text AS total_cents,
       min(r.approved_at)+interval '72 hours' AS earliest_due,
       count(*) FILTER (WHERE b.paid_at IS NULL AND r.approved_at+interval '72 hours'<=now())::int AS overdue

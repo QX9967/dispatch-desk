@@ -1,8 +1,9 @@
 import { db, first } from "./db";
 import type { revisionKind } from "./revisions";
+import type { TaskTerms } from "./task-terms";
 
 export type Settings = { tutorial: string; tutorial_url: string | null; practice_url: string | null; rubric_url: string | null; support_wechat: string | null; bonus_cents: number; bonus_hours: number };
-export type Task = { id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; basic_cents: number | null; pro_cents: number | null; capacity: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null;
+export type Task = TaskTerms & { id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; capacity: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null;
   is_draft: boolean; display_number: string | null; in_progress: boolean };
 export type Order = { id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: ReturnType<typeof revisionKind>; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
 export type Submission = { id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
@@ -15,8 +16,8 @@ export async function settings() {
   return row;
 }
 
-const taskSelect = `SELECT t.*, t.capacity-(SELECT count(*)::int FROM orders o
-    WHERE o.task_id=t.id AND o.status NOT IN ('cancelled','expired')) AS remaining,
+const taskSelect = `SELECT t.*, greatest(0,t.capacity-(SELECT count(*)::int FROM orders o
+    WHERE o.task_id=t.id AND o.status NOT IN ('cancelled','expired'))) AS remaining,
     EXISTS (SELECT 1 FROM orders o WHERE o.task_id=t.id AND o.status IN ('inspection','claimed','material_review','pending','rework','disputed')) AS in_progress,
     (SELECT id FROM orders WHERE task_id=t.id AND account_id=$1 AND status<>'expired') AS my_order
     FROM tasks t`;
@@ -55,7 +56,8 @@ export async function payoutList(accountId: string | null) {
   return (await (await db()).query<Payout>(`SELECT p.*,o.title,o.point_tenths,a.username,h.username AS handler FROM payouts p
     JOIN accounts a ON a.id=p.account_id LEFT JOIN accounts h ON h.id=p.handled_by
     LEFT JOIN orders o ON o.id=p.order_id
-    WHERE ($1::uuid IS NULL OR p.account_id=$1) ORDER BY p.status='paid',p.created_at DESC`, [accountId])).rows;
+    WHERE ($1::uuid IS NULL OR p.account_id=$1) AND ($1::uuid IS NOT NULL OR p.amount_cents>0)
+    ORDER BY p.status='paid',p.created_at DESC`, [accountId])).rows;
 }
 
 export const money = (value: number) => new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" }).format(value / 100);

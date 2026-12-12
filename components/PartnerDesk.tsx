@@ -9,23 +9,23 @@ import { InviteActions } from "./partner/PartnerOverview";
 import { Status } from "./Records";
 import { ReferralList } from "./ReferralList";
 
-function SubLinkForm({ link, back }: { link?: RecruitingLink; back: string }) {
+function SubLinkForm({ link, back, cash }: { link?: RecruitingLink; back: string; cash: boolean }) {
   return <section className="surface body-section">
     <div className="row-head"><h2>{link ? "编辑分链接" : "创建分链接"}</h2><Link className="external" href={back}>返回</Link></div>
     <ActionForm action={saveSubLink}>
       {link && <input type="hidden" name="id" value={link.id} />}
       <div className="form-grid">
         <label>分链接名称<input name="name" defaultValue={link?.name} maxLength={60} required /></label>
-        <label>下游单人成本上限（元）<input name="cap" inputMode="decimal" defaultValue={amount(link?.cost_cap_cents ?? null)} required /></label>
+        {cash && <label>下游单人成本上限（元）<input name="cap" inputMode="decimal" defaultValue={amount(link?.cost_cap_cents ?? null)} required /></label>}
       </div>
-      <p className="form-note">下游费用由链主自行处理。平台仍按约定单价结算。</p>
+      {cash && <p className="form-note">下游费用由链主自行处理。平台仍按约定单价结算。</p>}
       <button className="button">{link ? "保存分链接" : "生成分链接"}</button>
     </ActionForm>
   </section>;
 }
 
-export async function PartnerDesk({ owner, name, active, linkId, edit, page, done }: {
-  owner: string; name: string; active: boolean; linkId?: string; edit?: string; page: number; done?: string;
+export async function PartnerDesk({ owner, name, active, cash, linkId, edit, page, done }: {
+  owner: string; name: string; active: boolean; cash: boolean; linkId?: string; edit?: string; page: number; done?: string;
 }) {
   const links = await channelLinks(owner);
   const link = links.find(item => item.id === linkId);
@@ -53,16 +53,18 @@ export async function PartnerDesk({ owner, name, active, linkId, edit, page, don
         </Link>)}
       </nav>
       <div className="channel-work">
-        {edit === "new" || editing ? <SubLinkForm link={editing ? link : undefined} back={href} /> : <section className="surface body-section">
+        {edit === "new" || editing ? <SubLinkForm link={editing ? link : undefined} back={href} cash={cash} /> : <section className="surface body-section">
           <div className="row-head"><div className="section-title"><Link2 size={18} aria-hidden="true" /><h2>{link?.name ?? "全部链接"}</h2></div>
             {link?.cost_cap_cents != null && <Link className="external" href={`${href}&edit=yes`}>编辑分链接</Link>}</div>
-          {link?.cost_cap_cents != null && <p className="meta">下游单人成本上限 {money(link.cost_cap_cents)}</p>}
+          {cash && link?.cost_cap_cents != null && <p className="meta">下游单人成本上限 {money(link.cost_cap_cents)}</p>}
           {link && <InviteActions link={link} />}
           <dl className="channel-stats">
             <div><dt>注册</dt><dd>{totals.registered} 人</dd></div>
             <div><dt>试做通过</dt><dd>{totals.approved} 人</dd></div>
-            <div><dt>待结算</dt><dd>{money(totals.due)}</dd></div>
-            <div><dt>已结清</dt><dd>{money(totals.paid)}</dd></div>
+            {(cash || totals.due > 0 || totals.paid > 0) && <>
+              <div><dt>现金待结算</dt><dd>{money(totals.due)}</dd></div>
+              <div><dt>现金已结清</dt><dd>{money(totals.paid)}</dd></div>
+            </>}
           </dl>
           {totals.overdue > 0 && <p className="notice danger">{totals.overdue} 笔招募费用逾期未付</p>}
         </section>}

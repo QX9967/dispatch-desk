@@ -16,9 +16,10 @@ export async function EarningsView({ accountId, filter }: { accountId: string; f
   const points = payouts.filter(payout => payout.point_tenths !== null);
   const pendingPoints = points.filter(row => row.status !== "paid").reduce((sum, row) => sum + (row.point_tenths ?? 0), 0);
   const convertedPoints = points.filter(row => row.status === "paid").reduce((sum, row) => sum + (row.point_tenths ?? 0), 0);
-  const hasPending = payouts.some(row => row.status !== "paid");
+  const cash = payouts.filter(row => row.amount_cents > 0);
+  const hasPending = cash.some(row => row.status !== "paid");
   const showMoney = filter === "money";
-  const visible = showMoney ? payouts : points;
+  const visible = showMoney ? cash : points;
   return <>
     <PageHeading title="我的积分" description="查看任务验收积分和兑换记录。" />
     <div className="wb-metrics">

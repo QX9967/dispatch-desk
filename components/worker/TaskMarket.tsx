@@ -5,6 +5,7 @@ import { claimTask } from "@/app/actions";
 import type { Account } from "@/lib/auth";
 import { uuid } from "@/lib/input";
 import { dateTime, money, taskList, type Task } from "@/lib/records";
+import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers } from "@/lib/task-terms";
 import { claimDurationIssue, orderNumber, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
@@ -18,7 +19,9 @@ const detailUrl = (id: string) => `${hall}&item=${id}`;
 const orderUrl = (id: string) => `/?view=orders&item=${id}`;
 const sizes = [12, 20, 40, 60];
 const taskCode = (task: Task) => "WM–" + (task.display_number ?? orderNumber(task.id));
-const taskPrice = (task: Task, account?: Account) => account?.role !== "worker" ? null : account.tier === "pro" ? task.pro_cents : account.tier === "basic" ? task.basic_cents : null;
+const eligible = (task: Task, account?: Account) =>
+  account?.role === "worker" && account.tier !== null && taskEligibleTiers(task).includes(account.tier);
+const memberPrice = (task: Task, account?: Account) => account?.tier && eligible(task,account) ? taskPrice(task,account.tier) : null;
 
 export async function TaskMarket({ account, progress, item, page, size, filter }: {
   account?: Account; progress?: Progress; item?: string; page?: string; size?: string; filter?: string;
@@ -31,11 +34,12 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
       <><BackLink href={hall}>任务大厅</BackLink><Empty>该任务已下架或超过领取时间。</Empty></>;
   }
   const [tasks, orders] = await Promise.all([taskList(workerId), workerId ? workerOrders(workerId) : []]);
-  const available = tasks.filter(task => task.remaining > 0 && (!workerId || !account?.tier || taskPrice(task, account)));
+  const listed = tasks.filter(task => !workerId || !account?.tier || eligible(task, account));
+  const available = listed.filter(task => task.remaining > 0);
   const quota = workerId && account?.tier ? progress : undefined;
   const scope = quota ? filter === "all" ? "all" : "claimable" : null;
   const claimable = quota ? available.filter(task => !task.my_order && !claimDurationIssue(task.duration_seconds, quota.remaining)) : available;
-  const visible = scope === "claimable" ? claimable : available;
+  const visible = scope === "claimable" ? claimable : scope === "all" || admin ? listed : available;
   const blockedByQuota = quota && available.some(task => !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining));
   const emptyMessage = scope === "claimable" && quota && blockedByQuota
     ? quota.held > 0
@@ -78,8 +82,8 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
       ]} />}
       {!visible.length ? <Empty>{emptyMessage}</Empty> : <div key={`${scope}:${perPage}:${index}`} className="wb-task-grid wb-enter">
         {visible.slice((index - 1) * perPage, index * perPage).map(task => {
-          const price = taskPrice(task, account);
-          const points = task.duration_seconds && progress && price !== null ? task.duration_seconds * progress.level.rate : null;
+          const price = memberPrice(task, account);
+          const points = task.duration_seconds && progress && eligible(task,account) && taskSettlement(task) !== "cash" ? task.duration_seconds * progress.level.rate : null;
           return <article className="wb-task-card" key={task.id}>
             <Link href={detailUrl(task.id)} className="wb-task-image" aria-label={`查看任务 · ${task.title}`}>
               <TaskPreview url={task.preview_url} compact />
@@ -91,6 +95,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
             <div className="wb-task-foot">
               <div className="wb-task-quote">
                 <strong>{admin ? `剩余 ${task.remaining} 个名额` : points ? pointLabel(points) : price !== null ? `可兑换 ${money(price)}` : "培训后可领"}</strong>
+                {!admin && task.duration_seconds && <small>剩余 {task.remaining} / {task.capacity} 个名额</small>}
                 {quota && !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining) && <small>超出当前额度</small>}
               </div>
               <Link className="wb-text-link" href={task.my_order ? orderUrl(task.my_order) : detailUrl(task.id)}>{task.my_order ? "查看订单" : "查看任务"} <ArrowRight size={14} /></Link>
@@ -109,16 +114,17 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
 
 function TaskDetail({ task, account, progress }: { task: Task; account?: Account; progress?: Progress }) {
   const admin = account?.role === "admin";
-  const price = taskPrice(task, account);
+  const price = memberPrice(task, account);
   const seconds = task.duration_seconds;
-  const points = seconds && progress ? seconds * progress.level.rate : null;
-  const problem = task.remaining < 1 ? "名额已领完。" : price === null ? "当前资格无法领取此任务。"
+  const mode = taskSettlement(task);
+  const points = seconds && progress && mode !== "cash" ? seconds * progress.level.rate : null;
+  const problem = task.remaining < 1 ? (seconds ? "任务已被领取。" : "名额已领完。") : !eligible(task,account) ? "当前资格无法领取此任务。"
     : progress ? claimDurationIssue(seconds, progress.remaining) : null;
   const deadline = seconds ? "领取后 24 小时" : dateTime(task.due_at);
-  const terms: [string, string][] = admin ? [
+  const terms: [string, string][] = mode === "points" ? [] : admin ? [
     ["基础兑换金额", task.basic_cents === null ? "未设置" : money(task.basic_cents)],
     ["进阶兑换金额", task.pro_cents === null ? "未设置" : money(task.pro_cents)],
-  ] : seconds ? [] : [["兑换金额", price === null ? "通过培训后可见" : money(price)]];
+  ] : mode === "legacy" ? [] : [["现金金额", price === null ? "通过培训后可见" : money(price)]];
   return <>
     <BackLink href={hall}>任务大厅</BackLink>
     <PageHeading title={task.title} description={`任务编号 ${taskCode(task)}`} />
@@ -136,8 +142,10 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
           ...(seconds ? [["视频时长", `${seconds} 秒`]] as [string, string][] : []),
           ...(seconds && !admin ? [["在手剩余额度", progress ? `${progress.remaining} 秒` : "登录后查看"]] as [string, string][] : []),
           ["可领名额", `${Math.max(0, task.remaining)} / ${task.capacity}`],
+          ["领取资格", taskEligibleTiers(task).map(tier => taskTiers[tier]).join("、")],
+          ["结算方式", {points:"纯积分",cash:"现金",legacy:"积分与现金"}[mode]],
           ...terms,
-          ...(points && price !== null && progress ? [["积分单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
+          ...(points && eligible(task,account) && progress ? [["积分单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
           ["领取截止", dateTime(task.claim_until)], ["首次交付", deadline],
         ]} />
         {admin ? <Link className="button" href={`/admin?view=tasks&item=${task.id}`}>编辑任务</Link>
@@ -150,7 +158,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
                   <p>{task.title}</p>
                   <Facts rows={[
                     ["首次交付", deadline],
-                    ...(!seconds ? [["兑换金额", money(price!)] as [string, string]] : []),
+                    ...(mode === "cash" && price !== null ? [["现金金额", money(price)] as [string, string]] : []),
                     ...(seconds && progress && points ? [["领取后在手", `${progress.held + seconds} / ${progress.level.cap} 秒`], ["锁定单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
                   ]} />
                   {seconds && <p>确认后开始计时。首次交付超时将回收任务并扣除 {seconds} 经验。</p>}

@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { Empty, Status } from "@/components/Records";
 import { TrainingView } from "@/components/worker/TrainingView";
 import type { Account } from "@/lib/auth";
-import { defaultSlides, defaultTools, missingCourseRequirements, type CourseContent } from "@/lib/course-content";
+import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystems, toolDownloads, type CourseContent, type ToolSystem } from "@/lib/course-content";
 import { canStaff } from "@/lib/platform-access";
 import { courseDraft, courseVersion, courseVersions, liveCourse, type CourseDraft } from "@/lib/platform-course";
 import { dateTime } from "@/lib/records";
@@ -39,11 +39,16 @@ function CourseEditor({ content, revision }: { content: CourseContent; revision:
           </div>;
         })}
         <h2>制作工具</h2>
-        {(content.tools ?? defaultTools).map((tool,i) => <div className="form-grid three" key={i}>
-          <label>工具名称<input name={`tool_name_${i}`} defaultValue={tool.name} maxLength={60} required /></label>
-          <label>用途<input name={`tool_description_${i}`} defaultValue={tool.description} maxLength={160} required /></label>
-          <label>下载链接<input name={`tool_url_${i}`} defaultValue={tool.url} maxLength={2000} type="url" required /></label>
-        </div>)}
+        <p className="form-note">填写各系统的官方获取页。厂商没有提供对应版本时，将该项留空。</p>
+        {(content.tools ?? defaultTools).map((tool,i) => <details className="surface adm-card" key={i}>
+          <summary>{tool.name}</summary>
+          <div className="form-grid">
+            <label>工具名称<input name={`tool_name_${i}`} defaultValue={tool.name} maxLength={60} required /></label>
+            <label>用途<input name={`tool_description_${i}`} defaultValue={tool.description} maxLength={160} required /></label>
+          </div>
+          <div className="form-grid three">{Object.entries(operatingSystems).map(([key,label]) =>
+            <label key={key}>{label} 官方获取页<input name={`tool_${key}_${i}`} defaultValue={toolDownloads(tool)[key as ToolSystem] ?? ""} maxLength={2000} type="url" /></label>)}</div>
+        </details>)}
         <h2>课程配图</h2>
         {(content.slides ?? defaultSlides).map((slide,i) => <details className="surface adm-card" key={i}>
           <summary>{slide.title}</summary>
@@ -89,7 +94,7 @@ export async function CourseDesk({ account, item, page }: { account: Account; it
       {!preview ? <Empty>没有找到这个课程版本。</Empty> : <>
         {item === "draft" && draft && <ReleaseForm draft={draft} canRelease={canRelease} />}
         {"note" in preview && <section className="surface adm-card"><h2>发布记录</h2><p>{preview.note}</p><p className="meta">{dateTime(preview.published_at)} {preview.publisher ?? ""}</p></section>}
-        <div className="adm-section"><TrainingView preview courseOverride={preview.content} /></div>
+        <div className="adm-section"><TrainingView preview courseOverride={preview.content} version={"version" in preview ? preview.version : undefined} /></div>
       </>}
     </>;
   }

@@ -99,3 +99,8 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-form .notice, .auth-form [role=status] { animation: none; }
 }
+.auth-recovery {
+  width: min(100% - 32px, 540px);
+  margin: clamp(24px, 8vh, 84px) auto;
+}
+.auth-invite-facts { margin-bottom: 12px; }
