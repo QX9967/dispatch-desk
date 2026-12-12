@@ -179,6 +179,7 @@
   .wb-wordmark, .wb-rail-end, .wb-crumb a span { display: none; }
   .wb-crumb img { display: block; object-fit: contain; }
   .wb-nav { position: fixed; z-index: 5; inset: auto 0 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 5px calc(4px + env(safe-area-inset-bottom)); background: var(--rail); }
+  .wb-nav-guest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wb-nav a { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 2px; min-height: 48px; font-size: 12px; }
   .wb-top { min-height: 49px; }
   .wb-content { padding-top: 20px; padding-bottom: calc(77px + env(safe-area-inset-bottom)); }

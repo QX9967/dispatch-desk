@@ -31,7 +31,7 @@ export default async function Home({ searchParams }: {
   const progress = account ? await workerLevel(account.id) : undefined;
   const title = args.item && view === "tasks" ? "任务详情" : args.item && view === "orders" ? "交付详情" : workspaceTitles[view];
   const pageKey = view === "tasks" || view === "orders" ? `${view}:${args.item ?? ""}` : view;
-  const message = !admin && args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
+  const message = account?.role === "worker" && args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
   const views = {
     training: () => <TrainingView account={account} justSubmitted={args.done === "submitted"} />,
     tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} filter={args.filter} />,

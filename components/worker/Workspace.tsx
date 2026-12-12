@@ -8,10 +8,10 @@ import "./theme.css";
 import "./workspace.css";
 
 const navigation = [
-  { id: "tasks", title: "任务大厅", icon: LayoutGrid },
-  { id: "training", title: "新人培训", icon: Clapperboard },
-  { id: "orders", title: "我的任务", icon: ListOrdered },
-  { id: "earnings", title: "我的积分", icon: Coins },
+  { id: "tasks", title: "任务大厅", icon: LayoutGrid, requiresAccount: false },
+  { id: "training", title: "新人培训", icon: Clapperboard, requiresAccount: false },
+  { id: "orders", title: "我的任务", icon: ListOrdered, requiresAccount: true },
+  { id: "earnings", title: "我的积分", icon: Coins, requiresAccount: true },
 ] as const;
 
 export const workspaceTitles = {
@@ -24,11 +24,12 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
 }) {
   const admin = account?.role === "admin";
   const name = account?.display_name ?? account?.username;
+  const items = account ? navigation : navigation.filter(item => !item.requiresAccount);
   return <div className="workbench">
     <a className="skip" href="#content">跳到正文</a>
     <aside className="wb-rail">
       <Link className="wb-wordmark" href="/"><Image src="/workbench/mark.png" width={44} height={42} alt="数渡" priority /><span>接单工作台</span></Link>
-      <nav className="wb-nav" aria-label="接单工作台">{navigation.map(({ id, title, icon: Icon }) =>
+      <nav className={account ? "wb-nav" : "wb-nav wb-nav-guest"} aria-label="接单工作台">{items.map(({ id, title, icon: Icon }) =>
         <Link key={id} href={`/?view=${id}`} aria-current={active === id ? "page" : undefined}>
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
         </Link>)}</nav>
