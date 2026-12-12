@@ -12,7 +12,7 @@ import "@/components/worker/theme.css";
 import "@/components/worker/workspace.css";
 import "./customer.css";
 
-export const metadata = { title: "客户订单" };
+export const metadata = { title: "委托方订单" };
 
 export default async function CustomerPage({ searchParams }: { searchParams: Promise<{ page?: string | string[]; view?: string }> }) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
@@ -26,7 +26,7 @@ export default async function CustomerPage({ searchParams }: { searchParams: Pro
   return <div className="workbench customer-workbench">
     <a className="skip" href="#content">跳到正文</a>
     <header className="wb-top">
-      <Link href="/customer"><strong>数渡 · 客户工作台</strong></Link>
+      <Link href="/customer"><strong>数渡 · 委托方工作台</strong></Link>
       <AvatarMenu name={name} />
     </header>
     <main id="content" className="wb-content">

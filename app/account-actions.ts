@@ -31,7 +31,7 @@ export async function openManagedAccount(_: Result, data: FormData) {
     const role = data.get("role");
     if (role !== "admin" && role !== "customer" && role !== "worker") throw new InputError("请选择可开通的账号角色");
     const username = usernameField(data);
-    const name = field(data, "display_name", role === "customer" ? "客户名称" : "显示名称", 60, role !== "customer") || null;
+    const name = field(data, "display_name", role === "customer" ? "委托方名称" : "显示名称", 60, role !== "customer") || null;
     const password = passwordField(data, role === "worker" ? "register" : "managed");
     const account = await (await db()).transaction(async tx => {
       const target = await createManagedAccount(tx, username, password, role, name);
@@ -63,7 +63,7 @@ export async function saveManagedProfile(_: Result, data: FormData) {
     const name = field(data, "display_name", "显示名称", 60, true) || null;
     await (await db()).transaction(async tx => {
       const account = await lockManagedAccount(tx, actor, target);
-      if (account.role === "customer" && !name) throw new InputError("请填写客户名称");
+      if (account.role === "customer" && !name) throw new InputError("请填写委托方名称");
       await tx.query("UPDATE accounts SET display_name=$2 WHERE id=$1", [target, name]);
       await auditPlatform(tx, actor.id, "修改账号显示名称", target, account.username);
     });

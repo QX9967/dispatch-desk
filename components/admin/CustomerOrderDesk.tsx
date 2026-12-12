@@ -21,10 +21,10 @@ async function CustomerOrderEditor({ args }: { args: AdminArgs }) {
   const customer = order?.customer_id ?? (options.some(option => option.id === args.customer) ? args.customer : "");
   return <>
     <Back href={adminHref(desk)} />
-    <AdminHeading title={order ? "编辑客户订单" : "发布客户订单"} />
+    <AdminHeading title={order ? "编辑委托方订单" : "发布委托方订单"} />
     {uuid(args.item) && !order ? <Empty>找不到该订单。</Empty> : !options.length ? <>
-      <Empty>还没有客户账号。请由平台管理员先开通账号。</Empty>
-      <Link className="button" href={openCustomer}>开通客户账号</Link>
+      <Empty>还没有委托方账号。请由平台管理员先开通账号。</Empty>
+      <Link className="button" href={openCustomer}>开通委托方账号</Link>
     </> : <section className="surface adm-card">
       <ActionForm action={saveCustomerOrder} className="work-form">
         {order && <>
@@ -32,12 +32,12 @@ async function CustomerOrderEditor({ args }: { args: AdminArgs }) {
           <input type="hidden" name="previous_status" value={order.status} />
         </>}
         <div className="form-grid">
-          <label>客户账号<select name="customer_id" defaultValue={customer} required>
-            <option value="" disabled>请选择客户</option>
+          <label>委托方账号<select name="customer_id" defaultValue={customer} required>
+            <option value="" disabled>请选择委托方</option>
             {options.map(option => <option key={option.id} value={option.id}>{option.name} · {option.username}</option>)}
           </select></label>
           <label>订单名称<input name="title" maxLength={120} defaultValue={order?.title} required /></label>
-          <label>客户订单编号（选填）<input name="reference" maxLength={60} defaultValue={order?.reference ?? ""} /></label>
+          <label>委托方订单编号（选填）<input name="reference" maxLength={60} defaultValue={order?.reference ?? ""} /></label>
           {order && <label>完成状态<select name="status" defaultValue={order.status}>
             {Object.entries(customerOrderStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>}
@@ -53,14 +53,14 @@ export async function CustomerOrderDesk({ args, page }: { args: AdminArgs; page:
   const status = args.status && Object.hasOwn(customerOrderStatuses, args.status) ? args.status : "";
   const { rows, more } = await platformCustomerOrders(status, page);
   return <>
-    <AdminHeading title="客户订单" summary="发布客户发来的订单，并更新完成状态。">
-      <Link className="button secondary" href={openCustomer}>开通客户账号</Link>
-      <Link className="button" href={adminHref(desk, { item: "new" })}>发布客户订单</Link>
+    <AdminHeading title="委托方订单" summary="发布委托方发来的订单，并更新完成状态。">
+      <Link className="button secondary" href={openCustomer}>开通委托方账号</Link>
+      <Link className="button" href={adminHref(desk, { item: "new" })}>发布委托方订单</Link>
     </AdminHeading>
     <FilterTheme><AdminFilters view={desk}>
       <FilterSelect name="status" label="完成状态" initial={status} options={{ "": "全部状态", ...customerOrderStatuses }} />
     </AdminFilters></FilterTheme>
-    <AdminTable label="客户订单" empty="没有找到匹配的客户订单。" columns={["订单", "客户", "完成状态", "最近更新", "操作"]}
+    <AdminTable label="委托方订单" empty="没有找到匹配的委托方订单。" columns={["订单", "委托方", "完成状态", "最近更新", "操作"]}
       rows={rows.map(order => ({ id: order.id, cells: [
         <div><strong>{order.title}</strong><p className="meta">{order.reference ?? orderNumber(order.id)}</p></div>,
         order.customer_name, <CustomerOrderStatus status={order.status} />, dateTime(order.updated_at),

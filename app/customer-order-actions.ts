@@ -12,14 +12,14 @@ export async function saveCustomerOrder(_: Result, data: FormData) {
     const actor = await requireAdmin();
     const order = data.has("id") ? id(data) : null;
     const customer = data.get("customer_id");
-    if (!uuid(customer)) throw new InputError("请选择客户账号");
+    if (!uuid(customer)) throw new InputError("请选择委托方账号");
     const title = field(data, "title", "订单名称", 120);
-    const reference = field(data, "reference", "客户订单编号", 60, true) || null;
+    const reference = field(data, "reference", "委托方订单编号", 60, true) || null;
     const status = order ? data.get("status") : "incomplete";
     if (typeof status !== "string" || !Object.hasOwn(customerOrderStatuses, status)) throw new InputError("请选择订单状态");
     await (await db()).transaction(async tx => {
       if (!await first(tx, "SELECT id FROM accounts WHERE id=$1 AND role='customer'", [customer])) {
-        throw new InputError("找不到该客户账号");
+        throw new InputError("找不到该委托方账号");
       }
       const existing = order ? await first<{ status: string }>(tx,
         "SELECT status FROM customer_orders WHERE id=$1 FOR UPDATE", [order]) : null;
@@ -30,7 +30,7 @@ export async function saveCustomerOrder(_: Result, data: FormData) {
         : `INSERT INTO customer_orders(id,customer_id,title,reference,status)
         VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5) RETURNING id`, [order, customer, title, reference, status]);
       if (!result) throw new InputError("未能保存该订单");
-      await auditPlatform(tx, actor.id, order ? "更新客户订单" : "发布客户订单", result.id, title);
+      await auditPlatform(tx, actor.id, order ? "更新委托方订单" : "发布委托方订单", result.id, title);
     });
     return "/admin?view=customer-orders&done=saved";
   });

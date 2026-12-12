@@ -16,7 +16,7 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
   if (args.item === "new") {
     const role = args.role === "admin" || args.role === "worker" || args.role === "partner" ? args.role : "customer";
     const customer = role === "customer";
-    const heading = customer ? "开通客户账号" : "开通" + accountRoles[role] + "账号";
+    const heading = customer ? "开通委托方账号" : "开通" + accountRoles[role] + "账号";
     return <section className="surface adm-card">
       <Back href={managedAccountPath()} />
       <h2>{heading}</h2>
@@ -27,7 +27,7 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
         <ActionForm action={openManagedAccount} className="work-form" key={role}>
           <input type="hidden" name="role" value={role} />
           <div className="form-grid">
-            <label>{customer ? "客户名称" : "显示名称（选填）"}<input name="display_name" maxLength={60} required={customer} /></label>
+            <label>{customer ? "委托方名称" : "显示名称（选填）"}<input name="display_name" maxLength={60} required={customer} /></label>
             <label>登录账号<input name="username" autoComplete="off" minLength={3} maxLength={40} required /></label>
             <label>初始密码<input name="password" type="password" autoComplete="new-password"
               minLength={role === "worker" ? registrationPasswordMinLength : 12} maxLength={128} required />
@@ -49,7 +49,7 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
           <p className="meta">{accountRoles[account.role]} · {dateTime(account.created_at)} 开通</p>
           <AccountManagement id={account.id} username={account.username} displayName={account.display_name}
             enabled={account.enabled} self={self} requiredName={account.role === "customer"} canIssueCode />
-          {account.role === "customer" && <Link className="adm-link" href={adminHref("customer-orders", { item: "new", customer: account.id })}>为该客户发布订单</Link>}
+          {account.role === "customer" && <Link className="adm-link" href={adminHref("customer-orders", { item: "new", customer: account.id })}>为该委托方发布订单</Link>}
           {self && <Link className="adm-link" href="/?view=account">进入个人中心修改密码</Link>}
         </section>
       </div>

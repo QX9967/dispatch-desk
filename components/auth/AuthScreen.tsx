@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
 import { activeReferral, learningPath } from "@/lib/recruiting";
 import { uuid } from "@/lib/input";
+import { accountRoles } from "@/lib/managed-accounts";
 import { signIn, switchForRegistration } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PasswordField } from "./PasswordField";
@@ -20,7 +21,7 @@ export async function AuthScreen({ register = false, referral, task, learn, pass
   const channel = referred ? await activeReferral(referral) : undefined;
   const validReferral = channel && uuid(referral);
   const validTask = !register && uuid(task) ? task : null;
-  const identity = account && {admin:"管理员",partner:"渠道商",worker:"用户",customer:"上游／客户"}[account.role];
+  const identity = account && accountRoles[account.role];
   const fields = <>
     {register && <input type="hidden" name="mode" value="register" />}
     {validTask && <input type="hidden" name="task" value={validTask} />}

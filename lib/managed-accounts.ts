@@ -3,7 +3,7 @@ import { db, first } from "./db";
 import { referralsPageSize } from "./recruiting";
 
 export const accountRoles: Record<Account["role"], string> = {
-  admin: "管理员", customer: "上游／客户", partner: "渠道商", worker: "用户",
+  admin: "管理员", customer: "委托方", partner: "渠道商", worker: "用户",
 };
 
 export type ManagedAccount = Pick<Account, "id" | "username" | "display_name" | "role"> & {
