@@ -5,7 +5,7 @@ import { attachment, discardAttachment, saveAttachment } from "./storage";
 import { attachmentLimitBytes, attachmentLimitMb } from "./attachment-limits";
 
 export const mediaTypes = {
-  mp4: "video/mp4", zip: "application/zip", pdf: "application/pdf",
+  mp4: "video/mp4", zip: "application/zip", pdf: "application/pdf", blend: "application/octet-stream",
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
 } as const;
 type Extension = keyof typeof mediaTypes;

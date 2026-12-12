@@ -8,7 +8,7 @@ import { loadAttachment } from "@/lib/storage";
 export async function GET(request: Request, { params }: { params: Promise<{ id: string; filename: string }> }) {
   const [actor, { id, filename }] = await Promise.all([currentAccount(), params]);
   const missing = () => new Response("附件不存在", { status: 404 });
-  if (!uuid(id) || !/^file\.(mp4|zip|pdf|png|jpg|jpeg|webp)$/.test(filename)) return missing();
+  if (!uuid(id) || !/^file\.(mp4|zip|blend|pdf|png|jpg|jpeg|webp)$/.test(filename)) return missing();
   const path = `/media/${id}/${filename}`;
   const asset = await first<{ attachment_key: string; name: string; content_type: string; size_bytes: number }>(await db(), `
     SELECT a.* FROM platform_assets a WHERE a.id=$1 AND (
@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       OR EXISTS (SELECT 1 FROM orders o WHERE o.account_id=$3 AND $2 IN (o.preview_url,o.material_url))
       OR (a.purpose='course' AND ($5 OR EXISTS (
         SELECT 1 FROM course_versions v
-        WHERE ($3 IS NOT NULL AND $2 IN (v.content->>'tutorial_url',v.content->>'practice_url',v.content->>'rubric_url'))
+        WHERE ($3 IS NOT NULL AND $2 IN (v.content->>'tutorial_url',v.content->>'practice_url',v.content->>'model_url',v.content->>'rubric_url'))
           OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v.content->'slides','[]'::jsonb)) slide WHERE slide->>'image'=$2))))
     )`, [id, path, actor?.id ?? null, Boolean(canStaff(actor,"tasks") || canStaff(actor,"review")), Boolean(canStaff(actor,"course"))]);
   if (!asset) return missing();
@@ -30,9 +30,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   });
   if (!stream) return missing();
   const encoded = encodeURIComponent(asset.name).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16));
+  const download = /\.(zip|blend)$/.test(filename) || new URL(request.url).searchParams.get("download") === "1";
   const headers = new Headers({
     "Content-Type": asset.content_type,
-    "Content-Disposition": (asset.content_type === "application/zip" ? "attachment" : "inline") + "; filename*=UTF-8''" + encoded,
+    "Content-Disposition": (download ? "attachment" : "inline") + "; filename*=UTF-8''" + encoded,
     "Content-Length": String(range ? range.end - range.start + 1 : asset.size_bytes),
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, no-store",

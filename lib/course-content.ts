@@ -28,7 +28,7 @@ export function toolDownloads(tool: CourseTool) {
 
 export type CourseContent = {
   title: string; intro: string; tutorial: string; tutorial_url: string | null;
-  practice_url: string | null; rubric_url: string | null;
+  practice_url: string | null; rubric_url: string | null; model_url?: string | null;
   slides?: typeof defaultSlides; tools?: typeof defaultTools; agreement?: string;
 };
 

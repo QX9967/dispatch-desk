@@ -14,7 +14,8 @@ import { AdminHeading, AdminPages, AdminTable, Back } from "./AdminPrimitives";
 
 const coursePath = (item?: string) => adminHref("training", { item });
 const resourceFields = [
-  { key: "tutorial", label: "全流程教程", file: ".mp4" }, { key: "practice", label: "练习素材", file: ".zip" }, { key: "rubric", label: "验收文档", file: ".pdf" },
+  { key: "tutorial", label: "全流程教程", file: ".mp4" }, { key: "practice", label: "练习素材", file: ".zip" },
+  { key: "model", label: "通用模型", file: ".blend" }, { key: "rubric", label: "验收文档", file: ".pdf" },
 ] as const;
 
 function CourseEditor({ content, revision }: { content: CourseContent; revision: string }) {

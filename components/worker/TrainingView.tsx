@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Boxes, PackageOpen, Play, Wrench } from "lucide-react";
+import { ArrowRight, Boxes, Download, PackageOpen, Play, Wrench } from "lucide-react";
 import { submitTraining } from "@/app/actions";
 import { External, Status } from "@/components/Records";
 import type { Account } from "@/lib/auth";
@@ -23,12 +23,24 @@ function Tutorial({ url }: { url: string }) {
 }
 
 function CourseResources({ config, course }: { config: Settings; course?: CourseContent }) {
+  const downloads = [
+    { url: config.practice_url, label: "下载练习素材（ZIP）" },
+    { url: course?.model_url, label: "下载通用模型（BLEND）" },
+    { url: config.rubric_url, label: "下载验收原则（PDF）" },
+  ];
   return <section className="wb-section" id="course-resources">
     <div className="wb-section-head"><h2>课程资源</h2><p>项目 1 · 白模动作校正</p></div>
     <div className="wb-resources">
       <article className="wb-panel"><PackageOpen size={21} aria-hidden="true" />
-        <div><h3>练习素材</h3><p>工程、原片、白模与对比视频</p></div>
-        {config.practice_url ? <External url={config.practice_url}>下载素材包</External> : <small>素材待发布</small>}
+        <div><h3>练习资料</h3><p>工程、原片、白模与对比视频</p></div>
+        <ul className="wb-course-downloads" aria-label="练习资料下载">
+          {downloads.map(({url,label}) => url && <li key={label}>
+            {url.startsWith("/media/") ?
+              <a className="external" href={url + "?download=1"} download>{label}<Download size={14} aria-hidden="true" /></a> :
+              <External url={url}>{label}</External>}
+          </li>)}
+          {!config.practice_url && <li><small>练习素材待发布</small></li>}
+        </ul>
       </article>
       <article className="wb-panel"><Wrench size={21} aria-hidden="true" />
         <div><h3>制作工具</h3></div>
@@ -72,7 +84,6 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
         <div className="actions">
           {fullCourse ? config.tutorial_url ? <a className="button wb-warm" href="#course-resources">查看课程资源 <ArrowRight size={15} /></a> : <a className="button wb-warm" href="#training-work">查看试做要求 <ArrowRight size={15} /></a>
             : <Link className="button wb-warm" href="/login">登录并进入培训 <ArrowRight size={15} /></Link>}
-          {fullCourse && config.rubric_url && <External url={config.rubric_url}>查看验收原则</External>}
         </div>
       </div>
       <FrameCompare />
@@ -95,7 +106,7 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
           {worker && <DeliveryHistory records={records} />}
         </div>
         <aside className="wb-stack">
-          <section className="wb-panel"><h2>交付格式</h2><DeliveryRules rubric={config.rubric_url} />
+          <section className="wb-panel"><h2>交付格式</h2><DeliveryRules />
             <details><summary>提交前自检</summary><ul>
               <li>确认原片和工程素材有权使用。</li>
               <li>核对起止帧、画面、角色动作和比例。</li>

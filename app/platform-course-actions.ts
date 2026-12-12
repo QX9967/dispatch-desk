@@ -39,6 +39,7 @@ export async function saveCourseDraft(_: Result, data: FormData) {
     const urls = {
       tutorial_url: optionalUrl(data,"tutorial_url","教程视频链接"),
       practice_url: optionalUrl(data,"practice_url","练习素材链接"),
+      model_url: optionalUrl(data,"model_url","通用模型链接"),
       rubric_url: optionalUrl(data,"rubric_url","验收文档链接"),
     };
     const tools = defaultTools.map((_, i) => ({
@@ -53,7 +54,7 @@ export async function saveCourseDraft(_: Result, data: FormData) {
       alt: field(data,`slide_alt_${i}`,"图片描述",120),
     }));
     const assets = assetFiles(data, [
-      ["tutorial_file",["mp4"]], ["practice_file",["zip"]], ["rubric_file",["pdf"]],
+      ["tutorial_file",["mp4"]], ["practice_file",["zip"]], ["model_file",["blend"]], ["rubric_file",["pdf"]],
       ...defaultSlides.map((_, i) => [`slide_file_${i}`,["png","jpg","jpeg","webp"]] as const),
     ]);
     await validateCourseUploads(assets);
@@ -70,6 +71,7 @@ export async function saveCourseDraft(_: Result, data: FormData) {
         title, intro, tutorial, agreement, tools,
         tutorial_url: files.get("tutorial_file") ?? urls.tutorial_url ?? (data.get("keep_tutorial_url") === "yes" ? former?.tutorial_url : null) ?? null,
         practice_url: files.get("practice_file") ?? urls.practice_url ?? (data.get("keep_practice_url") === "yes" ? former?.practice_url : null) ?? null,
+        model_url: files.get("model_file") ?? urls.model_url ?? (data.get("keep_model_url") === "yes" ? former?.model_url : null) ?? null,
         rubric_url: files.get("rubric_file") ?? urls.rubric_url ?? (data.get("keep_rubric_url") === "yes" ? former?.rubric_url : null) ?? null,
         slides: slideCopy.map((copy,i) => ({...copy,image:files.get(`slide_file_${i}`) ?? former?.slides?.[i]?.image ?? defaultSlides[i].image})),
       };
