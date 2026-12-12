@@ -1,0 +1,48 @@
+.avatar-menu { position: relative; flex: none; font-size: 13px; }
+.avatar-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 650;
+  cursor: pointer;
+}
+.avatar-trigger:hover, .avatar-trigger[aria-expanded="true"] { background: var(--surface-hover); }
+.avatar-name { max-inline-size: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar-popover { position: absolute; inset-block-start: 100%; inset-inline-end: 0; z-index: 20; padding-top: 5px; }
+.avatar-panel {
+  min-inline-size: 156px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.avatar-panel :is(a, button) {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.avatar-panel a:hover { background: var(--surface-hover); }
+.avatar-panel form { border-top: 1px solid var(--border-weak); margin-top: 4px; padding-top: 4px; }
+.avatar-panel form button { color: var(--danger); }
+.avatar-panel form button:hover { background: var(--danger-bg); }
+.avatar-panel > form:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+@media (max-width: 560px) {
+  .avatar-trigger { min-width: 44px; min-height: 44px; justify-content: center; }
+  .avatar-trigger .avatar-name, .avatar-trigger > svg { display: none; }
+}

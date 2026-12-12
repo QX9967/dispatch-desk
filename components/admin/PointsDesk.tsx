@@ -10,7 +10,7 @@ import { platformCalculation, platformPoints, pointsTypes, type PlatformPoint } 
 import { dateTime } from "@/lib/records";
 import { orderNumber, pointLabel, pointRate } from "@/lib/workbench";
 import { adminHref } from "./AdminShell";
-import { AdminFilters, AdminHeading, AdminPages, AdminTable, AdminTabs, Back, param, type AdminArgs } from "./AdminPrimitives";
+import { AdminFilters, AdminHeading, AdminPages, AdminTable, AdminTabs, Back, type AdminArgs } from "./AdminPrimitives";
 
 const pointPath = (params: Record<string,string | undefined> = {}) => adminHref("points",params);
 const stateLabel = (state: string) => state === "paid" ? "已兑换" : state === "processing" ? "处理中" : "待兑换";
@@ -38,7 +38,7 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
   const {order,channels,entries} = data;
   return <>
     <Back href={pointPath()} />
-    <AdminHeading title="积分计算详情" summary={`${order.title} · 订单 ${orderNumber(id)}`} />
+    <AdminHeading title="积分计算详情" summary={`${order.title} · 任务 ${orderNumber(id)}`} />
     <div className="adm-grid"><div className="adm-column">
       <section className="surface adm-card"><h2>验收与积分</h2><dl className="wb-facts">
         <div><dt>领取成员</dt><dd>{order.username}</dd></div>
@@ -69,19 +69,18 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
 
 export async function PointsDesk({ args, account, page }: { args:AdminArgs; account:Account; page:number }) {
   if (uuid(args.item)) return <Calculation id={args.item} account={account} />;
-  const q = param(args.q);
   const type = typeof args.type === "string" && Object.hasOwn(pointsTypes,args.type) ? args.type : "";
   const state = args.state === "pending" || args.state === "issued" ? args.state : "";
   const today = args.period === "today";
-  const {rows,more} = await platformPoints(q,type,state,today,page);
+  const {rows,more} = await platformPoints(type,state,today,page);
   return <>
     <AdminHeading title="积分台账" summary="查看成员任务积分、渠道提成、里程碑奖励和兑换流水。">
       <Link className="button secondary" href={adminHref("payouts")}>微信结算与新人奖励</Link>
     </AdminHeading>
     <AdminTabs label="积分时间范围" active={today ? "today" : "all"} tabs={[
-      {id:"all",label:"全部记录",href:pointPath({q,type,state})},{id:"today",label:"今日入账",href:pointPath({q,type,state,period:"today"})},
+      {id:"all",label:"全部记录",href:pointPath({type,state})},{id:"today",label:"今日入账",href:pointPath({type,state,period:"today"})},
     ]} />
-    <FilterTheme><AdminFilters view="points" q={q} placeholder="订单、成员、渠道或兑换流水" params={today ? {period:"today"} : {}}>
+    <FilterTheme><AdminFilters view="points" params={today ? {period:"today"} : {}}>
       <FilterSelect name="type" label="积分类型" initial={type} options={{"":"全部积分",...pointsTypes}} />
       <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",pending:"待兑换",issued:"已兑换"}} />
     </AdminFilters></FilterTheme>
@@ -89,6 +88,6 @@ export async function PointsDesk({ args, account, page }: { args:AdminArgs; acco
       rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[row.code,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
         <Status value={row.status} label={stateLabel(row.status)} />,dateTime(row.date),row.reference ?? "—",
         <Link className="adm-link" href={pointPath({item:row.order_id})}>查看明细</Link>]}))} />
-    <AdminPages view="points" params={{q,type,state,period:today ? "today" : undefined}} page={page} more={more} />
+    <AdminPages view="points" params={{type,state,period:today ? "today" : undefined}} page={page} more={more} />
   </>;
 }

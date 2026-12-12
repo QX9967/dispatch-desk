@@ -17,7 +17,7 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
     channelPointSummary(owner), channelPoints(owner, args, page),
   ]);
   return <>
-    <PageHeading title="积分明细" description="查看正式订单提成、达标奖励和兑换记录。" />
+    <PageHeading title="积分明细" description="查看正式任务提成、达标奖励和兑换记录。" />
     <nav className="partner-metrics" aria-label="按兑换状态查看积分">
       <Link aria-current={status === "all" ? "page" : undefined} href={pointsPath}><span>累计渠道积分</span><strong>{pointLabel(totals.total)}</strong></Link>
       <Link aria-current={status === "pending" ? "page" : undefined} href={pointsPath + "&state=pending"}><span>待兑换</span><strong>{pointLabel(totals.pending)}</strong></Link>
@@ -54,7 +54,7 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
   const before = Number(entry.seconds_before);
   return <>
     <BackLink href={pointsPath}>返回积分明细</BackLink>
-    <PageHeading title={milestone ? "达标奖励明细" : "订单提成计算"}
+    <PageHeading title={milestone ? "达标奖励明细" : "任务提成计算"}
       description={briefDate(entry.accepted_at) + " · " + orderNumber(id)} aside={<Status value={entry.issued_at ? "paid" : "unpaid"} />} />
     <div className="partner-split">
       <section className="wb-panel">
@@ -64,10 +64,10 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
           <div><dt>本单验收后</dt><dd>{(before + entry.seconds).toLocaleString("zh-CN")} 秒</dd></div>
         </dl>
         {milestone ? <>
-          <h3>首次达到 {milestone} 秒</h3><p>此订单验收通过后，团队累计秒数达到奖励节点。</p>
+          <h3>首次达到 {milestone} 秒</h3><p>此任务验收通过后，团队累计秒数达到奖励节点。</p>
         </> : <>
           <h3>按秒分段计提</h3>
-          <PartnerTable label="订单提成分段" columns={["档位", "计提秒数", "单价", "小计"]}
+          <PartnerTable label="任务提成分段" columns={["档位", "计提秒数", "单价", "小计"]}
             rows={segments.map(segment => ({ id: String(segment.level), cells: [
               segment.level + " 级", segment.seconds + " 秒", pointRate(segment.rate_tenths), pointLabel(segment.rate_tenths * segment.seconds),
             ] }))} empty="暂无分段记录。" />
@@ -76,9 +76,9 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
       </section>
       <div className="wb-stack">
         <section className="wb-panel">
-          <h2>来源订单</h2>
+          <h2>来源任务</h2>
           <Facts rows={[
-            ["正式订单", entry.title], ["订单编号", orderNumber(id)],
+            ["正式任务", entry.title], ["领取编号", orderNumber(id)],
             ["贡献学员", <Link href={"/partner?view=members&member=" + entry.account_id}>{entry.username}</Link>],
             ["本单有效时长", entry.seconds + " 秒"],
             ["兑换时间", briefDate(entry.issued_at)],
@@ -88,7 +88,7 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
         {related.length > 0 && <section className="wb-panel">
           <h2>同单积分流水</h2>
           {related.map(line => <Link className="partner-related" key={line.milestone} href={channelPointPath(line.order_id, line.milestone)}>
-            <span>{line.milestone ? line.milestone + " 秒达标奖励" : "订单提成计算"}</span><strong>+{pointLabel(line.point_tenths)}</strong>
+            <span>{line.milestone ? line.milestone + " 秒达标奖励" : "任务提成计算"}</span><strong>+{pointLabel(line.point_tenths)}</strong>
           </Link>)}
         </section>}
       </div>

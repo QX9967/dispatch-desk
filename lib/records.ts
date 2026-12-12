@@ -22,14 +22,14 @@ const taskSelect = `SELECT t.*, greatest(0,t.capacity-(SELECT count(*)::int FROM
     (SELECT id FROM orders WHERE task_id=t.id AND account_id=$1 AND status<>'expired') AS my_order
     FROM tasks t`;
 
-export async function taskList(accountId: string | null, staff = false, taskId: string | null = null) {
+export async function taskList(accountId: string | null, admin = false, taskId: string | null = null) {
   return (await (await db()).query<Task>(`${taskSelect} WHERE ($2 OR (active AND NOT is_draft AND claim_until>now())) AND ($3::uuid IS NULL OR t.id=$3)
-    ORDER BY t.created_at DESC, t.id`, [accountId, staff, taskId])).rows;
+    ORDER BY t.created_at DESC, t.id`, [accountId, admin, taskId])).rows;
 }
 
 export type AdminTaskState = "draft" | "claimed" | "paused" | "closed" | "live";
 
-export async function platformTaskPage(q: string, state: string, page: number, size = 40) {
+export async function platformTaskPage(state: string, page: number, size = 40) {
   const { rows } = await (await db()).query<Task & { state: AdminTaskState }>(`
     SELECT * FROM (
       SELECT t.*, CASE
@@ -39,9 +39,8 @@ export async function platformTaskPage(q: string, state: string, page: number, s
         WHEN remaining<=0 OR claim_until<=now() THEN 'closed'
         ELSE 'live' END AS state
       FROM (${taskSelect}) t
-      WHERE ($2='' OR position(lower($2::text) IN lower(concat_ws(' ',t.title,t.id::text,t.display_number)))>0)
-    ) items WHERE $3='' OR state=$3
-    ORDER BY created_at DESC,id LIMIT $4 OFFSET $5`,[null,q,state,size+1,(page-1)*size]);
+    ) items WHERE $2='' OR state=$2
+    ORDER BY created_at DESC,id LIMIT $3 OFFSET $4`,[null,state,size+1,(page-1)*size]);
   return {rows:rows.slice(0,size),more:rows.length>size};
 }
 

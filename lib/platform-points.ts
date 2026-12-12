@@ -21,13 +21,12 @@ const ledger = `
   LEFT JOIN channel_point_issues i ON i.order_id=e.order_id AND i.milestone=e.milestone
 `;
 
-export async function platformPoints(q:string, kind:string, state:string, today:boolean, page:number) {
+export async function platformPoints(kind:string, state:string, today:boolean, page:number) {
   const { rows } = await (await db()).query<PlatformPoint>(`SELECT * FROM (${ledger}) lines
-    WHERE ($1='' OR position(lower($1::text) IN lower(concat_ws(' ',id::text,order_id::text,code,recipient,reference)))>0)
-      AND ($2='' OR kind=$2)
-      AND CASE $3 WHEN 'pending' THEN status<>'paid' WHEN 'issued' THEN status='paid' ELSE true END
-      AND (NOT $4::boolean OR date>=date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')
-    ORDER BY date DESC,id,kind,milestone LIMIT 41 OFFSET $5`,[q,kind,state,today,(page-1)*40]);
+    WHERE ($1='' OR kind=$1)
+      AND CASE $2 WHEN 'pending' THEN status<>'paid' WHEN 'issued' THEN status='paid' ELSE true END
+      AND (NOT $3::boolean OR date>=date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')
+    ORDER BY date DESC,id,kind,milestone LIMIT 41 OFFSET $4`,[kind,state,today,(page-1)*40]);
   return {rows:rows.slice(0,40),more:rows.length>40};
 }
 

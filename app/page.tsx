@@ -13,7 +13,7 @@ import { HelpView } from "@/components/worker/HelpView";
 export const dynamic = "force-dynamic";
 
 const messages = {
-  claimed: "领取成功，订单已建立。",
+  claimed: "领取成功，可在「我的任务」查看。",
   submitted: "已提交，可在此查看处理结果。",
   "material-ok": "素材已确认，可以开始制作。",
   "material-reported": "素材打回申请已提交，交付计时已暂停。",
@@ -23,13 +23,13 @@ export default async function Home({ searchParams }: {
   searchParams: Promise<{ view?: string; item?: string; done?: string; page?: string; size?: string; filter?: string }>;
 }) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
-  const view = args.view && Object.hasOwn(workspaceTitles, args.view) ? args.view as keyof typeof workspaceTitles : "training";
+  const view = args.view && Object.hasOwn(workspaceTitles, args.view) ? args.view as keyof typeof workspaceTitles : "tasks";
   const admin = account?.role === "admin";
   if (account && account.role !== "worker" && !admin) redirect(accountHome(account.role));
-  if (!account && ["orders", "earnings", "levels"].includes(view)) redirect("/login");
+  if (!account && ["orders", "earnings", "levels", "account"].includes(view)) redirect("/login");
   if (account || view === "tasks") await recoverExpiredOrders();
   const progress = account ? await workerLevel(account.id) : undefined;
-  const title = args.item && view === "tasks" ? "任务详情" : args.item && view === "orders" ? "订单详情" : workspaceTitles[view];
+  const title = args.item && view === "tasks" ? "任务详情" : args.item && view === "orders" ? "交付详情" : workspaceTitles[view];
   const pageKey = view === "tasks" || view === "orders" ? `${view}:${args.item ?? ""}` : view;
   const message = !admin && args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
   const views = {
@@ -37,7 +37,7 @@ export default async function Home({ searchParams }: {
     tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} filter={args.filter} />,
     orders: () => <OrdersView accountId={account!.id} item={args.item} filter={args.filter} justSubmitted={args.done === "submitted"} />,
     earnings: () => <EarningsView accountId={account!.id} filter={args.filter} />,
-    account: () => <AccountView account={account} progress={progress} />,
+    account: () => <AccountView account={account!} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,
     help: () => <HelpView />,
   };

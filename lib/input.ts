@@ -8,7 +8,7 @@ export function usernameField(data: FormData) {
   return username;
 }
 
-export function passwordField(data: FormData, mode: "login" | "register" | "partner") {
+export function passwordField(data: FormData, mode: "login" | "register" | "partner" | "managed") {
   const password = data.get("password");
   if (mode === "register") {
     const candidate = typeof password === "string" ? password : "";
@@ -16,8 +16,9 @@ export function passwordField(data: FormData, mode: "login" | "register" | "part
     if (issue) throw new InputError(issue);
     return candidate;
   }
-  if (typeof password !== "string" || password.length > 128 || password.length < (mode === "partner" ? 12 : 1)) {
-    throw new InputError(mode === "partner" ? "密码需要 12–128 个字符" : "请输入密码");
+  const minimum = mode === "login" ? 1 : mode === "partner" ? 8 : 12;
+  if (typeof password !== "string" || password.length > 128 || password.length < minimum) {
+    throw new InputError(mode === "login" ? "请输入密码" : `密码需要 ${minimum}–128 个字符`);
   }
   return password;
 }

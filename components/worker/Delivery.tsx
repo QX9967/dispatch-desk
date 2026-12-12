@@ -9,7 +9,7 @@ import "./delivery.css";
 
 export function DeliveryRules({ rubric }: { rubric?: string | null }) {
   return <>
-    <p>交付包包含白模视频、原视频、对比视频和可编辑的动画工程。正式订单请用本单编号开头命名文件。</p>
+    <p>交付包包含白模视频、原视频、对比视频和可编辑的动画工程。正式任务请用领取编号开头命名文件。</p>
     <p>对比视频上方放原片、下方放白模。两段等长，并从第 0 帧逐帧对齐。</p>
     {rubric && <External url={rubric}>查看完整验收原则</External>}
   </>;

@@ -4,9 +4,7 @@ import { publishCourseDraft, saveCourseDraft } from "@/app/platform-course-actio
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, Status } from "@/components/Records";
 import { TrainingView } from "@/components/worker/TrainingView";
-import type { Account } from "@/lib/auth";
 import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystems, toolDownloads, type CourseContent, type ToolSystem } from "@/lib/course-content";
-import { canStaff } from "@/lib/platform-access";
 import { courseDraft, courseVersion, courseVersions, liveCourse, type CourseDraft } from "@/lib/platform-course";
 import { dateTime } from "@/lib/records";
 import { adminHref } from "./AdminShell";
@@ -68,10 +66,9 @@ function CourseEditor({ content, revision }: { content: CourseContent; revision:
   </>;
 }
 
-function ReleaseForm({ draft, canRelease }: { draft: CourseDraft; canRelease: boolean }) {
+function ReleaseForm({ draft }: { draft: CourseDraft }) {
   const missing = missingCourseRequirements(draft.content);
   if (missing.length) return <p className="notice warning">补齐{missing.join("、")}后才能发布。</p>;
-  if (!canRelease) return null;
   return <ActionForm action={publishCourseDraft} className="work-form">
     <input type="hidden" name="revision" value={draft.revision} />
     <label>发布说明<textarea name="note" rows={2} maxLength={1000} required placeholder="简述本次课程调整" /></label>
@@ -79,21 +76,19 @@ function ReleaseForm({ draft, canRelease }: { draft: CourseDraft; canRelease: bo
   </ActionForm>;
 }
 
-export async function CourseDesk({ account, item, page }: { account: Account; item?: string; page: number }) {
+export async function CourseDesk({ item, page }: { item?: string; page: number }) {
   const [live,draft] = await Promise.all([liveCourse(),courseDraft()]);
-  const canEdit = canStaff(account,"edit");
-  const canRelease = canStaff(account,"release");
   if (!live) return <Empty>课程版本尚未初始化。</Empty>;
-  if (item === "edit" && canEdit) return <CourseEditor content={draft?.content ?? live.content} revision={draft?.revision ?? String(live.version)} />;
+  if (item === "edit") return <CourseEditor content={draft?.content ?? live.content} revision={draft?.revision ?? String(live.version)} />;
   if (item === "draft" || (item && /^\d{1,8}$/.test(item))) {
     const preview = item === "draft" ? draft : await courseVersion(Number(item));
     return <>
       <Back href={coursePath()}>返回培训资源</Back>
       <AdminHeading title={item === "draft" ? "课程草稿预览" : "培训课程 V" + item} summary={"成员端预览 · " + (preview?.content.title ?? "")}>
-        {item === "draft" && canEdit && <Link href={coursePath("edit")} className="button secondary">继续编辑</Link>}
+        {item === "draft" && <Link href={coursePath("edit")} className="button secondary">继续编辑</Link>}
       </AdminHeading>
       {!preview ? <Empty>没有找到这个课程版本。</Empty> : <>
-        {item === "draft" && draft && <ReleaseForm draft={draft} canRelease={canRelease} />}
+        {item === "draft" && draft && <ReleaseForm draft={draft} />}
         {"note" in preview && <section className="surface adm-card"><h2>发布记录</h2><p>{preview.note}</p><p className="meta">{dateTime(preview.published_at)} {preview.publisher ?? ""}</p></section>}
         <div className="adm-section"><TrainingView preview courseOverride={preview.content} version={"version" in preview ? preview.version : undefined} /></div>
       </>}
@@ -103,7 +98,7 @@ export async function CourseDesk({ account, item, page }: { account: Account; it
   const missingLive = missingCourseRequirements(live.content);
   return <>
     <AdminHeading title="培训资源" summary="管理新人课程、练习素材和验收文档。">
-      {canEdit && <Link className="button" href={coursePath("edit")}><FilePenLine size={16} aria-hidden="true" />{draft ? "编辑草稿" : "新建草稿"}</Link>}
+      <Link className="button" href={coursePath("edit")}><FilePenLine size={16} aria-hidden="true" />{draft ? "编辑草稿" : "新建草稿"}</Link>
     </AdminHeading>
     <div className="adm-grid">
       <article className="surface adm-card"><div className="adm-section-title"><h2>{live.content.title}</h2><Status value="approved" label={"已发布 V"+live.version} /></div>
@@ -114,7 +109,7 @@ export async function CourseDesk({ account, item, page }: { account: Account; it
       <article className="surface adm-card"><h2>课程草稿</h2>{draft ? <>
         <p>{draft.content.title}</p><p className="meta">{draft.editor} · {dateTime(draft.edited_at)}</p>
         <div><Link className="button secondary" href={coursePath("draft")}>预览草稿</Link></div>
-        <ReleaseForm draft={draft} canRelease={canRelease} />
+        <ReleaseForm draft={draft} />
       </> : <p className="meta">当前暂无草稿。</p>}</article>
     </div>
     <section className="adm-section"><div className="adm-section-title"><h2>版本记录</h2></div>

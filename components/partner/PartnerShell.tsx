@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Clapperboard, Coins, LayoutGrid, Link2, LogOut, UsersRound } from "lucide-react";
+import { ChevronRight, Clapperboard, Coins, LayoutGrid, Link2, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
-import { signOut } from "@/app/actions";
+import { AvatarMenu } from "@/components/AvatarMenu";
 import type { Account } from "@/lib/auth";
 import { WorkspaceDialog } from "@/components/worker/WorkspaceDialog";
 import { pointLabel, pointRate } from "@/lib/workbench";
@@ -19,11 +19,11 @@ const navigation = [
   { id: "recruiting", title: "招募链接", icon: Link2 },
 ] as const;
 
-export type PartnerSection = typeof navigation[number]["id"];
+export type PartnerSection = typeof navigation[number]["id"] | "account";
 
 function ChannelRules({ bands }: { bands: ChannelBand[] }) {
   return <WorkspaceDialog title="渠道等级与奖励" label="查看渠道等级规则" triggerClassName="partner-rules">
-    <p>按团队正式订单的有效验收秒数分段计提，达标奖励在首次达到节点时入账。</p>
+    <p>按团队正式任务的有效验收秒数分段计提，达标奖励在首次达到节点时入账。</p>
     <div className="wb-table-wrap" tabIndex={0} role="region" aria-label="渠道等级表">
       <table className="wb-table partner-rules-table">
         <thead><tr><th scope="col">等级</th><th scope="col">累计秒段</th><th scope="col">积分单价</th><th scope="col">奖励</th></tr></thead>
@@ -57,11 +57,8 @@ export function PartnerShell({ account, channel, active, bands, children }: {
       <header className="wb-top">
         <div className="wb-crumb"><Link href="/partner" aria-label="数渡渠道商工作台">
           <span>渠道商工作台</span><Image src="/workbench/mark.png" alt="" width={28} height={27} />
-        </Link><ChevronRight size={14} aria-hidden="true" /><strong>{navigation.find(tab => tab.id === active)?.title}</strong></div>
-        <div className="wb-identity">
-          <span className="partner-channel">{channel ?? account.username}</span>
-          <form action={signOut}><button className="plain icon-button" title="退出登录" aria-label="退出登录"><LogOut size={17} /></button></form>
-        </div>
+        </Link><ChevronRight size={14} aria-hidden="true" /><strong>{active === "account" ? "个人中心" : navigation.find(tab => tab.id === active)?.title}</strong></div>
+        <AvatarMenu name={account.display_name ?? channel ?? account.username} profile="/partner?view=account" />
       </header>
       <main id="content" className="wb-content">{children}</main>
     </div>

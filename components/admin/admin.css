@@ -4,22 +4,15 @@
 .adm-nav-group { display: grid; gap: 4px; padding-block: 0 17px; }
 .adm-nav-group > span { padding: 0 9px 4px; color: #a9c1b1; font-size: 11px; font-weight: 650; letter-spacing: .05em; }
 .adm-nav-group a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 7px 9px; border-radius: var(--radius); color: inherit; font-weight: 650; }
-.adm-nav-group a:hover, .adm-logout button:hover { background: #244741; }
+.adm-nav-group a:hover { background: #244741; }
 .adm-nav-group a[aria-current] { background: var(--lime); color: var(--text-strong); }
-.adm-logout { margin-top: auto; padding-top: 8px; border-top: 1px solid #405e54; }
-.adm-logout button { padding: 8px 10px; color: inherit; border: 0; border-radius: var(--radius); background: transparent; font-weight: 600; cursor: pointer; }
 .adm-rail :focus-visible, .adm-mobile-menu nav :focus-visible { outline-color: var(--lime); }
 .adm-stage { min-width: 0; }
 .adm-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 16px; min-height: 62px; border-bottom: 1px solid var(--border); background: var(--surface); padding: 9px var(--wb-gutter); }
-.adm-crumb, .adm-identity, .adm-global-search label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.adm-crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .adm-crumb { margin-inline-end: auto; color: var(--text-secondary); }
 .adm-crumb strong { color: var(--text-strong); }
-.adm-global-search label { padding: 1px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.adm-global-search input { width: min(21vw, 240px); padding: 6px 2px; min-height: 32px; border: 0; background: transparent; font-size: 13px; }
-.adm-identity { min-width: 0; }
-.adm-identity span { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--brand-weak); font-weight: 750; }
-.adm-identity strong { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.adm-mobile-menu, .adm-mobile-search { display: none; }
+.adm-mobile-menu { display: none; }
 .adm-main { width: min(100%, 1530px); margin-inline: auto; padding: 24px var(--wb-gutter) 56px; }
 .adm-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 18px; }
 .adm-heading h1 { margin: 0; font-size: clamp(22px, 2.2vw, 30px); }
@@ -33,9 +26,7 @@
 .adm-tabs a { display: inline-flex; align-items: center; min-height: 37px; padding: 5px 12px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-weight: 650; }
 .adm-tabs a[aria-current] { color: var(--text-strong); border-color: var(--border-strong); background: var(--brand-weak); }
 .adm-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 12px; margin-bottom: 14px; }
-.adm-query { flex: 1 1 215px; }
 .adm-filters .partner-filter-field { min-width: 115px; flex: 1 1 125px; }
-.adm-app .adm-filters input[type=search] { min-height: 38px; }
 .adm-section { margin-top: 20px; }
 .adm-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
 .adm-section-title h2 { margin: 0; }
@@ -73,13 +64,12 @@
 }
 @media (max-width: 760px) {
   .adm-app { display: block; --wb-gutter: 14px; }
-  .adm-rail, .adm-crumb, .adm-global-search { display: none; }
+  .adm-rail, .adm-crumb { display: none; }
   .adm-top { min-height: 55px; gap: 10px; }
   .adm-main { padding-top: 16px; }
   .adm-mobile-menu { display: block; margin-right: auto; }
   .adm-mobile-menu summary { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text-strong); font-weight: 750; }
   .adm-mobile-menu > div { position: absolute; z-index: 3; inset: 100% 0 auto; max-height: 80dvh; overflow: auto; padding: 15px; color: var(--rail-text); background: var(--rail); border-radius: 0 0 12px 12px; }
-  .adm-mobile-search { display: grid; place-items: center; width: 36px; height: 36px; }
   .adm-key { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .adm-kpi { padding: 10px; }
   .adm-filters .partner-filter-field { flex: 1 1 42%; }

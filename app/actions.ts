@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authenticate, clearSession, currentAccount, loginDestination, requireAccount, requireStaff } from "@/lib/auth";
+import { authenticate, clearSession, currentAccount, loginDestination, requireAccount, requireAdmin } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
@@ -17,7 +17,6 @@ import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers, type TaskTerms
 
 export type { Result } from "@/lib/action-result";
 const worker = () => requireAccount(["worker"]);
-const payer = () => requireStaff("points");
 
 export async function signIn(_: Result, data: FormData) {
   return run(async () => {
@@ -87,7 +86,7 @@ export async function submitTraining(_: Result, data: FormData) {
 
 export async function reviewTraining(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("review");
+    const actor = await requireAdmin();
     const accountId = id(data);
     const decision = data.get("decision");
     const revision = revisionKind(decision);
@@ -143,7 +142,7 @@ export async function updateSettings(_: Result, data: FormData) {
 
 export async function saveTask(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("tasks");
+    const actor = await requireAdmin();
     const taskId = data.has("id") ? id(data) : null;
     const intent = data.get("intent");
     const mode = data.get("settlement_mode");
@@ -220,7 +219,7 @@ export async function saveTask(_: Result, data: FormData) {
 
 export async function setTaskAvailability(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("tasks");
+    const actor = await requireAdmin();
     const task = id(data);
     const enable = data.get("enable") === "yes";
     await (await db()).transaction(async tx => {
@@ -235,7 +234,7 @@ export async function setTaskAvailability(_: Result, data: FormData) {
 
 export async function deleteTaskDraft(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("tasks");
+    const actor = await requireAdmin();
     const task = id(data);
     await (await db()).transaction(async tx => {
       const row = await first<{ title: string }>(tx, `DELETE FROM tasks t WHERE t.id=$1 AND t.is_draft
@@ -324,7 +323,7 @@ export async function disputeOrder(_: Result, data: FormData) {
 
 export async function reviewOrder(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("review");
+    const actor = await requireAdmin();
     const order = id(data);
     const decision = String(data.get("decision"));
     const revision = revisionKind(decision);
@@ -371,7 +370,7 @@ export async function reviewOrder(_: Result, data: FormData) {
 
 export async function handlePayout(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await payer();
+    const actor = await requireAdmin();
     const payout = id(data);
     if (data.get("phase") === "paid") {
       const reference = field(data, "reference", "成功转账流水", 120);

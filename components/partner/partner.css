@@ -1,5 +1,4 @@
 .partner-workbench .wb-wordmark { padding-inline: 4px; }
-.partner-channel { max-inline-size: min(32vw, 32ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .partner-rules { width: 100%; min-height: 38px; padding: 6px 8px; border: 0; border-radius: var(--radius); background: transparent; color: inherit; text-align: start; cursor: pointer; }
 .partner-rules-table { min-width: 17rem; }
 .partner-mobile-rules { display: none; }

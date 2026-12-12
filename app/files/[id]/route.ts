@@ -1,6 +1,5 @@
 import { currentAccount } from "@/lib/auth";
 import { db, first } from "@/lib/db";
-import { canStaff } from "@/lib/platform-access";
 import { uuid } from "@/lib/input";
 import { requestedRange } from "@/lib/media-range";
 import { attachmentBytes, loadAttachment } from "@/lib/storage";
@@ -12,7 +11,7 @@ const screenshotTypes: Record<string, string> = {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const [account, { id }] = await Promise.all([currentAccount(), params]);
   const missing = () => new Response("附件不存在", { status: 404 });
-  if (!account || !uuid(id)) return missing();
+  if (!account || account.role === "customer" || !uuid(id)) return missing();
   const args = new URL(request.url).searchParams;
   const isTicket = args.get("support") === "1";
   const row = await first<{ attachment_key: string; attachment_name: string; screenshot: boolean; image_type: string | null }>(await db(),
@@ -23,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     UNION ALL
     SELECT r.attachment_key,r.attachment_name,true AS screenshot,NULL::text AS image_type FROM material_reports r JOIN orders o ON o.id=r.order_id
     WHERE r.id=$1 AND (o.account_id=$2 OR $3) AND r.attachment_key IS NOT NULL`,
-    [id, account.id, canStaff(account, isTicket ? "support" : "review")]);
+    [id, account.id, account.role === "admin"]);
   if (!row || !uuid(row.attachment_key)) return missing();
   const format = row.attachment_name.split(".").at(-1)?.toLowerCase() ?? "";
   const preview = args.get("preview") === "1";

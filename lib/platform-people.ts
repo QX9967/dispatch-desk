@@ -16,18 +16,17 @@ const personQuery = `SELECT a.id,a.username,a.tier,a.created_at AS registered,c.
     FROM orders WHERE account_id=a.id
   ) s WHERE a.role='worker'`;
 
-export async function platformMembers(args: { q:string; team:string; level:string; rate:string; from:string|null; to:string|null }, page: number) {
+export async function platformMembers(args: { team:string; level:string; rate:string; from:string|null; to:string|null }, page: number) {
   const index = /^\d$/.test(args.level) ? Number(args.level) : -1;
   const lower = index > 0 ? levels[index]?.min ?? null : null;
   const upper = index >= 0 ? levels[index+1]?.min ?? null : null;
   const result = await (await db()).query<PlatformPerson>(`SELECT * FROM (${personQuery}) p
-    WHERE ($1='' OR position(lower($1::text) IN lower(username||' '||id::text))>0)
-      AND ($2='' OR ($2='direct' AND team_id IS NULL) OR $2=team_id::text)
-      AND ($3::int IS NULL OR experience >= $3) AND ($4::int IS NULL OR experience < $4)
-      AND CASE $5 WHEN 'full' THEN passed=final_seconds AND final_seconds>0 WHEN 'low' THEN passed<final_seconds
+    WHERE ($1='' OR ($1='direct' AND team_id IS NULL) OR $1=team_id::text)
+      AND ($2::int IS NULL OR experience >= $2) AND ($3::int IS NULL OR experience < $3)
+      AND CASE $4 WHEN 'full' THEN passed=final_seconds AND final_seconds>0 WHEN 'low' THEN passed<final_seconds
         WHEN 'none' THEN final_seconds=0 ELSE true END
-      AND ($6::timestamptz IS NULL OR registered >= $6) AND ($7::timestamptz IS NULL OR registered < $7 + interval '1 minute')
-    ORDER BY registered DESC,id LIMIT 41 OFFSET $8`,[args.q,args.team,lower,upper,args.rate,args.from,args.to,(page-1)*40]);
+      AND ($5::timestamptz IS NULL OR registered >= $5) AND ($6::timestamptz IS NULL OR registered < $6 + interval '1 minute')
+    ORDER BY registered DESC,id LIMIT 41 OFFSET $7`,[args.team,lower,upper,args.rate,args.from,args.to,(page-1)*40]);
   return { rows:result.rows.slice(0,40), more:result.rows.length>40 };
 }
 

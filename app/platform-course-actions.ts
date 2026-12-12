@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { run, type Result } from "@/lib/action-result";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { field, InputError, optionalUrl } from "@/lib/input";
 import { courseDraft, liveCourse } from "@/lib/platform-course";
@@ -29,7 +29,7 @@ async function validateCourseUploads(assets: ReturnType<typeof assetFiles>) {
 
 export async function saveCourseDraft(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("edit");
+    const actor = await requireAdmin();
     const sql = await db();
     const token = field(data, "revision", "草稿版本", 36);
     const title = field(data, "title", "课程名称", 100);
@@ -86,7 +86,7 @@ export async function saveCourseDraft(_: Result, data: FormData) {
 
 export async function publishCourseDraft(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("release");
+    const actor = await requireAdmin();
     const note = field(data,"note","发布说明",1000);
     const token = field(data,"revision","草稿版本",36);
     const version = await (await db()).transaction(async tx => {

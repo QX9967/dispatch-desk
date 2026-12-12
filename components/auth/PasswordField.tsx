@@ -4,17 +4,18 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { registrationPasswordHint, registrationPasswordIssue, registrationPasswordMinLength, registrationPasswordPattern } from "@/lib/registration-password";
 
-export function PasswordField({ register, label = "密码" }: { register: boolean; label?: string }) {
+export function PasswordField({ mode, label = "密码" }: { mode: "login" | "register" | "recovery"; label?: string }) {
   const [visible, setVisible] = useState(false);
   const [issue, setIssue] = useState("");
   const Icon = visible ? EyeOff : Eye;
+  const register = mode === "register";
 
   return <div className="auth-field">
     <label htmlFor="auth-password">{label}</label>
     <div className="auth-password">
       <input id="auth-password" type={visible ? "text" : "password"} name="password"
-        autoComplete={register ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false}
-        minLength={register ? registrationPasswordMinLength : 1} maxLength={128}
+        autoComplete={mode === "login" ? "current-password" : "new-password"} autoCapitalize="none" spellCheck={false}
+        minLength={mode === "login" ? 1 : registrationPasswordMinLength} maxLength={128}
         pattern={register ? registrationPasswordPattern : undefined}
         aria-describedby={register ? "password-help" : undefined}
         aria-invalid={issue ? true : undefined}

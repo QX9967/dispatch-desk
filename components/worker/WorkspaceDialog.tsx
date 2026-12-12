@@ -3,9 +3,9 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-export function WorkspaceDialog({ title, label, children, secondary = false, triggerClassName, autoOpenKey, onOpen }: {
+export function WorkspaceDialog({ title, label, children, secondary = false, triggerClassName, autoOpenKey, onOpen, onClose }: {
   title: string; label: string; children: ReactNode; secondary?: boolean; triggerClassName?: string;
-  autoOpenKey?: string; onOpen?: () => void;
+  autoOpenKey?: string; onOpen?: () => void; onClose?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -20,6 +20,7 @@ export function WorkspaceDialog({ title, label, children, secondary = false, tri
     }}>{label}</button>
     <dialog ref={dialog} className="wb-dialog" aria-labelledby={heading} onClose={event => {
       event.currentTarget.querySelector("video")?.pause();
+      onClose?.();
       if (autoOpenKey) trigger.current?.focus({ preventScroll: true });
     }} onClick={event => {
       if (event.target === event.currentTarget) dialog.current?.close();

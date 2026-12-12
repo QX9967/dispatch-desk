@@ -24,7 +24,7 @@ npm run dev
 
 使用 Nginx 时，将站点的 `client_max_body_size` 设为至少 `101m`，给 100 MB 文件及表单开销留出空间。其他反向代理与 CDN 的请求体限制也会影响实际上传上限。
 
-设置 `ADMIN_USERNAME` 和长度至少 12 的 `ADMIN_PASSWORD`，用于首次登录时创建运营账号。已有账号不会因修改环境变量而重置密码。可配置 `PAYER_USERNAME` / `PAYER_PASSWORD` 创建仅能访问发放台账的账号，也可用 `REVIEWER_USERNAME` / `REVIEWER_PASSWORD` 配置另一位可办理复核的管理员。账号使用小写字母、数字、短横线或下划线。
+设置 `ADMIN_USERNAME` 和长度至少 12 的 `ADMIN_PASSWORD`，用于首次登录时创建运营账号。已有账号不会因修改环境变量而重置密码。其他账号可从「平台管理 → 账号管理」开通。账号使用小写字母、数字、短横线或下划线。
 
 ```sh
 npm ci

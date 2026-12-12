@@ -57,12 +57,11 @@ export async function pendingReviewNeighbors(kind: QueueType, id: string) {
     FROM queue anchor WHERE anchor.id=$2`, [kind,id]);
 }
 
-export async function operationsQueue(kind: QueueType | null, status: string, q: string, page = 1, size = 40) {
+export async function operationsQueue(kind: QueueType | null, status: string, page = 1, size = 40) {
   const { rows } = await (await db()).query<QueueEntry>(`
     SELECT * FROM (${entries}) items WHERE ($1::text IS NULL OR kind=$1)
     AND ($2='all' OR pending=($2='pending'))
-    AND ($3='' OR position(lower($3::text) IN lower(concat_ws(' ',id::text,code,title,username,team)))>0)
-    ORDER BY CASE WHEN pending THEN date END ASC, date DESC,id,kind LIMIT $4 OFFSET $5`,[kind,status,q,size+1,(page-1)*size]);
+    ORDER BY CASE WHEN pending THEN date END ASC, date DESC,id,kind LIMIT $3 OFFSET $4`,[kind,status,size+1,(page-1)*size]);
   return { rows:rows.slice(0,size), more:rows.length>size };
 }
 

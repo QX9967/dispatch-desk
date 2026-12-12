@@ -2,7 +2,7 @@
 
 import type { File } from "node:buffer";
 import { run, type Result } from "@/lib/action-result";
-import { currentAccount, requireStaff } from "@/lib/auth";
+import { currentAccount, requireAdmin } from "@/lib/auth";
 import { auditPlatform } from "@/lib/platform-audit";
 import { db, first } from "@/lib/db";
 import { field, id, InputError } from "@/lib/input";
@@ -30,6 +30,7 @@ function contactField(data: FormData) {
 export async function submitSupportTicket(_: Result, data: FormData) {
   return run(async () => {
     const [account, sql] = await Promise.all([currentAccount(), db()]);
+    if (account?.role === "customer") throw new InputError("当前账号没有此操作权限");
     const ticket = id(data);
     const accountId = account?.id ?? null;
     const contact = contactField(data);
@@ -59,7 +60,7 @@ export async function submitSupportTicket(_: Result, data: FormData) {
 
 export async function resolveSupportTicket(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("support");
+    const actor = await requireAdmin();
     const ticket = id(data);
     const resolution = field(data, "resolution", "处理说明", 4000);
     await (await db()).transaction(async tx => {

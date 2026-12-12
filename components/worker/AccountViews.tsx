@@ -1,7 +1,6 @@
-import Link from "next/link";
-import { LogOut } from "lucide-react";
-import { signOut } from "@/app/actions";
+import type { ReactNode } from "react";
 import { Empty, Status } from "@/components/Records";
+import { ChangePassword } from "@/components/ChangePassword";
 import type { Account } from "@/lib/auth";
 import { dateTime, money, payoutList, settings } from "@/lib/records";
 import { orderNumber, pointLabel } from "@/lib/workbench";
@@ -45,19 +44,20 @@ export async function EarningsView({ accountId, filter }: { accountId: string; f
   </>;
 }
 
-export function AccountView({ account, progress }: { account?: Account; progress?: Progress }) {
+export function AccountView({ account, progress }: { account: Account; progress?: Progress }) {
+  const admin = account.role === "admin";
+  const facts: [string, ReactNode][] = [
+    ["登录账号", account.username], ["显示名称", account.display_name ?? account.username], ["角色", admin ? "管理员" : "用户"],
+  ];
+  if (!admin) facts.push(["接单资格", account.tier ? <Status value={account.tier} /> : "待通过培训"]);
   return <>
-    <PageHeading title="账号设置" description="查看接单资格、等级和账号状态。" />
-    {account ? <div className="wb-dashboard">
-      <section className="wb-panel"><h2>{account.username}</h2>
-        <Facts rows={account.role === "admin" ? [["账号角色", "管理员"]] :
-          [["接单资格", account.tier ? "已开通" : "待通过培训"], ["资格类型", account.tier ? <Status value={account.tier} /> : "待审核"]]} />
-        <div className="actions"><Link className="button secondary" href="/?view=help">使用帮助</Link>
-          <form action={signOut}><button className="button secondary"><LogOut size={15} />退出登录</button></form></div>
+    <PageHeading title="个人中心" />
+    <div className="wb-dashboard">
+      <section className="wb-panel"><h2>账号信息</h2>
+        <Facts rows={facts} />
       </section>
-      <LevelCard progress={progress} />
-    </div> : <section className="wb-panel"><h2>登录接单工作台</h2>
-      <div className="actions"><Link className="button" href="/login">登录</Link><Link className="wb-text-link" href="/?view=help">使用帮助</Link></div>
-    </section>}
+      {!admin && <LevelCard progress={progress} />}
+      <section className="wb-panel"><ChangePassword role={admin ? "admin" : "worker"} /></section>
+    </div>
   </>;
 }

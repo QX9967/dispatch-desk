@@ -1,7 +1,7 @@
 "use server";
 
 import { run, type Result } from "@/lib/action-result";
-import { createPartnerAccount, requireAccount, requireStaff } from "@/lib/auth";
+import { createManagedAccount, requireAccount, requireAdmin } from "@/lib/auth";
 import { auditPlatform } from "@/lib/platform-audit";
 import { db, first } from "@/lib/db";
 import { channelMilestone, issueChannelPoints } from "@/lib/channel-points";
@@ -12,7 +12,7 @@ const channelLedger = "/admin?view=payouts&ledger=channels";
 
 export async function saveChannel(_: Result, data: FormData) {
   return run(async () => {
-    await requireAccount(["admin"]);
+    const actor = await requireAdmin();
     const cash = data.get("cash_enabled") === "yes";
     const rate = cash ? cents(data, "rate", "平台结算单价") : 0;
     if (cash && !rate) throw new InputError("平台结算单价须大于 0");
@@ -28,9 +28,11 @@ export async function saveChannel(_: Result, data: FormData) {
       return channelDesk + "&done=saved";
     }
     await sql.transaction(async tx => {
-      const owner = await createPartnerAccount(tx, usernameField(data), passwordField(data, "partner"));
+      const username = usernameField(data);
+      const owner = await createManagedAccount(tx, username, passwordField(data, "partner"), "partner");
       await tx.query("INSERT INTO recruiting_channels(owner_id,name,rate_cents,wechat,cash_enabled) VALUES ($1,$2,$3,$4,$5)", [owner, name, rate, wechat, cash]);
-      await tx.query("INSERT INTO recruiting_links(owner_id,name) VALUES ($1,'主链接')", [owner]);
+      await tx.query("INSERT INTO recruiting_links(owner_id,name) VALUES ($1,'招募链接')", [owner]);
+      await auditPlatform(tx, actor.id, "开通渠道商账号", owner, username);
     });
     return channelDesk + "&done=created";
   });
@@ -69,7 +71,7 @@ export async function saveSubLink(_: Result, data: FormData) {
 
 export async function confirmChannelPointIssue(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("points");
+    const actor = await requireAdmin();
     const milestone = channelMilestone(field(data, "milestone", "流水类型", 4));
     if (milestone === null) throw new InputError("流水类型无效");
     const order = id(data);
@@ -84,7 +86,7 @@ export async function confirmChannelPointIssue(_: Result, data: FormData) {
 
 export async function startChannelBatch(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("points");
+    const actor = await requireAdmin();
     const owner = id(data);
     const batchId = await (await db()).transaction(async tx => {
       const channel = await first<{ wechat: string }>(tx, "SELECT wechat FROM recruiting_channels WHERE owner_id=$1 FOR UPDATE", [owner]);
@@ -106,7 +108,7 @@ export async function startChannelBatch(_: Result, data: FormData) {
 
 export async function confirmChannelBatch(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("points");
+    const actor = await requireAdmin();
     const batch = id(data);
     const reference = field(data, "reference", "微信转账流水", 120);
     const paidAt = data.get("paid_at") ? shanghaiDate(data, "paid_at", "实际付款时间") : null;

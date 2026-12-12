@@ -26,24 +26,24 @@ export async function OrdersView({ accountId, item, filter, justSubmitted }: { a
   const selected = orders.find(order => order.id === item);
   if (item !== undefined) {
     return selected ? <OrderDetail order={selected} accountId={accountId} justSubmitted={justSubmitted} /> :
-      <><BackLink href={home}>我的订单</BackLink><Empty>找不到该订单。</Empty></>;
+      <><BackLink href={home}>我的任务</BackLink><Empty>找不到该任务。</Empty></>;
   }
   const active = filters.find(group => group.id === filter) ?? filters[0];
   const visible = active.statuses ? orders.filter(order => active.statuses.includes(order.status)) : orders;
   return <>
-    <PageHeading title="我的订单" description="查看素材状态、交付截止和审核结果。"
+    <PageHeading title="我的任务" description="查看素材状态、交付截止和审核结果。"
       aside={<Link className="button secondary" href="/?view=tasks">去任务大厅</Link>} />
-    <FilterLinks label="筛选订单" items={filters.map(group => ({
+    <FilterLinks label="筛选任务" items={filters.map(group => ({
       title: group.title, href: group.id ? `${home}&filter=${group.id}` : home, active: active.id === group.id,
     }))} />
-    {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="订单列表">{visible.map(order =>
+    {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map(order =>
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
         <div><small className="mono">本单 {orderNumber(order.id)}</small><h2>{order.title}</h2>
           <p className="meta">{order.status === "material_review" ? "交付计时已暂停" :
             `${order.status === "rework" ? revisionAction(order.revision_kind) : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
         <Status value={order.status} label={working(order)} />
-      </OrderLink>)}</section> : <Empty>{orders.length ? "当前没有符合条件的订单。" : "还没有领取任务。"}</Empty>}
+      </OrderLink>)}</section> : <Empty>{orders.length ? "当前没有符合条件的任务。" : "还没有领取任务。"}</Empty>}
   </>;
 }
 
@@ -58,8 +58,8 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
   const revision = revisionAction(order.revision_kind);
   const deadlineLabel = order.status === "rework" ? revision + "截止" : "交付截止";
   return <>
-    <BackLink href={home}>我的订单</BackLink>
-    <PageHeading title={order.title} description={`本单编号 ${orderNumber(order.id)} · 订单详情`}
+    <BackLink href={home}>我的任务</BackLink>
+    <PageHeading title={order.title} description={`领取编号 ${orderNumber(order.id)} · 交付详情`}
       aside={<Status value={order.status} label={working(order)} />} />
     <div className="wb-columns">
       <div className="wb-stack">
@@ -70,7 +70,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
         </div>}
         {order.appeal_note && <div className="notice info"><strong>申诉说明</strong><p className="verbatim">{order.appeal_note}</p></div>}
         <MaterialPanel order={order} reports={reports} now={now} />
-        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? revision + "后重新提交" : "提交订单成果"} />
+        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? revision + "后重新提交" : "提交任务成果"} />
           : <p className="notice warning">{deadlineLabel}时间已过。</p>)}
         {order.status === "pending" && <p className="notice info">成果已提交。审核要求重做或修改时，这里会显示具体意见和重新提交入口。</p>}
         {order.status === "rejected" && <section className="wb-panel"><h2>申请交付复核</h2>
@@ -87,7 +87,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
         <section className="wb-panel">
           <h2>本单约定</h2>
           <Facts rows={[
-            ["本单编号", <CopyNumber value={order.id} display={orderNumber(order.id)} label="订单编号" />],
+            ["领取编号", <CopyNumber value={order.id} display={orderNumber(order.id)} label="领取编号" />],
             ["任务编号", <span className="mono">WM–{orderNumber(order.task_id)}</span>],
             ["领取时间", dateTime(order.created_at)],
             ...(order.duration_seconds && order.point_tenths !== null ? [

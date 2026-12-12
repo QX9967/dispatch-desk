@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
 import { orderReview } from "@/lib/admin-review";
-import { canStaff, isStaff } from "@/lib/platform-access";
 import { uuid } from "@/lib/input";
 import { trainingApplications } from "@/lib/review";
 import { recoverExpiredOrders } from "@/lib/workbench";
@@ -16,9 +15,8 @@ export default async function ReviewPage({ params, searchParams }: {
 }) {
   const [account, { id }, { source, done }] = await Promise.all([currentAccount(), params, searchParams]);
   if (!account) redirect("/login");
-  if (!isStaff(account)) redirect(accountHome(account.role));
+  if (account.role !== "admin") redirect(accountHome(account.role));
   if (!uuid(id)) notFound();
-  if (!canStaff(account,"review")) return <AdminShell account={account} view="review"><Empty>审核中心未向当前账号开放。</Empty></AdminShell>;
   const training = source === "training";
   if (!training) await recoverExpiredOrders();
   const order = training ? undefined : await orderReview(id,source);

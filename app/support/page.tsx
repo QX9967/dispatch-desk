@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Send } from "lucide-react";
 import { submitSupportTicket } from "@/app/support-actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -18,6 +18,7 @@ export const metadata = { title: "帮助工单" };
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<{ ticket?: string }> }) {
   const [account, { ticket }] = await Promise.all([currentAccount(), searchParams]);
+  if (account?.role === "customer") redirect("/customer");
   if (ticket !== undefined && !uuid(ticket)) notFound();
   const receipt = ticket && await supportReceipt(ticket, account?.id ?? null);
   if (ticket && !receipt) notFound();

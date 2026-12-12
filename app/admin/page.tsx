@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { accountHome, currentAccount } from "@/lib/auth";
-import { adminAllowed, adminTitles, type AdminView } from "@/lib/admin-navigation";
-import { isStaff } from "@/lib/platform-access";
+import { adminTitles, type AdminView } from "@/lib/admin-navigation";
 import { uuid } from "@/lib/input";
 import { reviewRoute } from "@/lib/review";
 import { recoverExpiredOrders } from "@/lib/workbench";
@@ -14,48 +13,55 @@ import { MaterialReviewDesk } from "@/components/MaterialReviewDesk";
 import { TrainingReviewDesk } from "@/components/TrainingReviewDesk";
 import { ChannelPointIssueDesk } from "@/components/ChannelPointIssueDesk";
 import { SupportTicketDesk } from "@/components/SupportTicketDesk";
-import { Empty } from "@/components/Records";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { adminHref, AdminShell } from "@/components/admin/AdminShell";
 import { type AdminArgs } from "@/components/admin/AdminPrimitives";
-import { AdminSearch, OperationsDesk, ReviewQueueDesk } from "@/components/admin/OperationsDesk";
+import { OperationsDesk, ReviewQueueDesk } from "@/components/admin/OperationsDesk";
 import { TaskDesk } from "@/components/admin/TaskDesk";
+import { CustomerOrderDesk } from "@/components/admin/CustomerOrderDesk";
 import { CourseDesk } from "@/components/admin/CourseDesk";
 import { PeopleDesk } from "@/components/admin/PeopleDesk";
 import { PointsDesk } from "@/components/admin/PointsDesk";
 import { PlatformSettings } from "@/components/admin/PlatformSettings";
+import { AllAccounts } from "@/components/admin/AllAccounts";
 
-export const metadata = { title: "平台总管理台" };
+export const metadata = { title: "管理后台" };
 
 const messages: Record<string,string> = {
   "draft-deleted":"任务草稿已删除。",
   reviewed:"处理结果已记录。", saved:"已保存。", published:"课程版本已发布。", "settings-saved":"客服与新人奖励已保存。",
-  created:"渠道已开通，主链接已生成。", started:"已认领付款批次。", paid:"已登记微信付款，批次明细已结清。", "points-issued":"渠道积分已登记兑换。",
+  created:"渠道已开通，招募链接已生成。", started:"已认领付款批次。", paid:"已登记微信付款，批次明细已结清。", "points-issued":"渠道积分已登记兑换。",
 };
 
 export default async function Admin({ searchParams }: { searchParams: Promise<Record<string,string|string[]|undefined>> }) {
   const [account, raw] = await Promise.all([currentAccount(), searchParams]);
   if (!account) redirect("/login");
-  if (!isStaff(account)) redirect(accountHome(account.role));
+  if (account.role !== "admin") redirect(accountHome(account.role));
   const args: AdminArgs = Object.fromEntries(Object.entries(raw).map(([key,value]) => [key,typeof value === "string" ? value : undefined]));
-  const view = args.view && Object.hasOwn(adminTitles,args.view) ? args.view as AdminView : account.role === "payer" ? "points" : "home";
-  if (!adminAllowed(account,view)) return <AdminShell account={account} view={view}><Empty>此模块未向当前账号开放。</Empty></AdminShell>;
+  const view = args.view && Object.hasOwn(adminTitles,args.view) ? args.view as AdminView : "home";
+  if (view === "people" && args.tab === "teams") {
+    if (!uuid(args.team)) redirect(adminHref("channels"));
+    redirect(adminHref("people", { team: args.team, level: args.level, rate: args.rate, from: args.from, to: args.to, page: args.page }));
+  }
+  if (view === "settings" && args.tab === "users") {
+    redirect(adminHref("accounts", { item: args.item, role: args.role, status: args.status, page: args.page, done: args.done }));
+  }
   if (view === "review" && uuid(args.item)) redirect(reviewRoute(args.item));
   if (view === "tasks" && args.item === "settings") redirect("/admin?view=training");
   if (view === "home" || view === "review" || view === "tasks" || view === "people") await recoverExpiredOrders();
   const page = referralPage(args.page);
-  const canReview = adminAllowed(account,"review");
   const message = args.done && Object.hasOwn(messages,args.done) ? messages[args.done] : null;
   const recruiting = args.ledger === "channels";
   const channelPoints = args.ledger === "points";
   return <AdminShell account={account} view={view} message={message}>
-    {view === "home" ? <OperationsDesk account={account} />
-      : view === "search" ? <AdminSearch account={account} query={args.q} />
-      : view === "tasks" ? <TaskDesk args={args} page={page} canReview={canReview} canBrowseWorker={account.role === "admin"} />
+    {view === "home" ? <OperationsDesk />
+      : view === "tasks" ? <TaskDesk args={args} page={page} />
+      : view === "customer-orders" ? <CustomerOrderDesk args={args} page={page} />
       : view === "review" ? <ReviewQueueDesk args={args} page={page} />
-      : view === "people" ? <PeopleDesk account={account} args={args} page={page} canReview={canReview} />
+      : view === "people" ? <PeopleDesk args={args} page={page} />
       : view === "channels" ? <ChannelAdmin item={args.item} />
+      : view === "accounts" ? <AllAccounts actor={account} args={args} page={page} />
       : view === "points" ? <PointsDesk account={account} args={args} page={page} />
-      : view === "training" ? <CourseDesk account={account} item={args.item} page={page} />
+      : view === "training" ? <CourseDesk item={args.item} page={page} />
       : view === "settings" ? <PlatformSettings args={args} page={page} />
       : view === "training-review" ? <TrainingReviewDesk args={args} page={page} />
       : view === "support" ? <SupportTicketDesk item={args.item} status={args.status} page={page} />
@@ -66,6 +72,6 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
           <Link className={channelPoints ? "button" : "button secondary"} aria-current={channelPoints ? "page" : undefined} href="/admin?view=payouts&ledger=points">渠道积分兑换</Link>
         </nav>
         {recruiting ? <ChannelPayoutDesk actor={account} batchId={args.batch} owner={args.owner} page={page} />
-          : channelPoints ? <ChannelPointIssueDesk args={args} page={page} /> : <PayoutDesk actor={account} query={args.q} />}</>}
+          : channelPoints ? <ChannelPointIssueDesk args={args} page={page} /> : <PayoutDesk actor={account} />}</>}
   </AdminShell>;
 }

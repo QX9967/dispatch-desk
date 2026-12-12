@@ -14,7 +14,7 @@ import { taskEligibleTiers, taskSettlement, taskTiers } from "@/lib/task-terms";
 import { TaskEditorPreview } from "./TaskEditorPreview";
 import { TaskSettlementFields } from "./TaskSettlementFields";
 import { adminHref } from "./AdminShell";
-import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, param, type AdminArgs } from "./AdminPrimitives";
+import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
 
 const states = { draft:"草稿", live:"开放领取", claimed:"交付中", paused:"已下架", closed:"已结束" } as const;
 function taskState(task: Task) {
@@ -88,7 +88,7 @@ async function TaskEditor({ task }: { task?: Task }) {
   </>;
 }
 
-async function TaskDetail({ task, canReview, canBrowseWorker }: { task: Task; canReview: boolean; canBrowseWorker: boolean }) {
+async function TaskDetail({ task }: { task: Task }) {
   const state = taskState(task);
   const orders = (await (await db()).query<{ id:string; username:string; status:string; created_at:Date }>(
     "SELECT o.id,a.username,o.status,o.created_at FROM orders o JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC LIMIT 100",
@@ -99,7 +99,7 @@ async function TaskDetail({ task, canReview, canBrowseWorker }: { task: Task; ca
       <Status value={state === "live" ? "approved" : "pending"} label={states[state]} />
       <Link className="button" href={taskPath(task.id,"yes")}>{task.is_draft ? "编辑与发布" : "编辑任务"}</Link>
       {task.is_draft && <DeleteDraft task={task} />}
-      {state === "live" && canBrowseWorker && <Link className="button secondary" href={"/?view=tasks&item="+task.id}>在接单端查看</Link>}
+      {state === "live" && <Link className="button secondary" href={"/?view=tasks&item="+task.id}>在接单端查看</Link>}
       {!task.is_draft && (task.active || new Date(task.claim_until) > new Date()) && <ActionForm action={setTaskAvailability}>
         <input type="hidden" name="id" value={task.id} /><input type="hidden" name="enable" value={task.active ? "no" : "yes"} />
         <button className="button secondary">{task.active ? "下架任务" : "恢复领取"}</button>
@@ -108,8 +108,8 @@ async function TaskDetail({ task, canReview, canBrowseWorker }: { task: Task; ca
     <div className="adm-grid"><div className="adm-column">
       <article className="surface adm-card"><h2>任务要求</h2><p className="verbatim">{task.requirements}</p></article>
       <section className="adm-section"><div className="adm-section-title"><h2>领取记录</h2></div>
-        <AdminTable label="领取记录" empty="当前无人领取。" columns={["订单编号","成员","状态","领取时间"]}
-          rows={orders.map(order => ({id:order.id,cells:[canReview ? <Link className="adm-link" href={"/admin/review/"+order.id}>{orderNumber(order.id)}</Link> : orderNumber(order.id),order.username,<Status value={order.status} />,dateTime(order.created_at)]}))} />
+        <AdminTable label="领取记录" empty="当前无人领取。" columns={["领取编号","成员","状态","领取时间"]}
+          rows={orders.map(order => ({id:order.id,cells:[<Link className="adm-link" href={"/admin/review/"+order.id}>{orderNumber(order.id)}</Link>,order.username,<Status value={order.status} />,dateTime(order.created_at)]}))} />
       </section>
     </div><div className="adm-column">
       <section className="surface adm-card"><h2>任务素材</h2><TaskMedia url={task.preview_url} title={task.title} />{task.material_url && <External url={task.material_url}>获取任务素材</External>}</section>
@@ -126,19 +126,18 @@ async function TaskDetail({ task, canReview, canBrowseWorker }: { task: Task; ca
   </>;
 }
 
-export async function TaskDesk({ args, page, canReview, canBrowseWorker }: { args: AdminArgs; page: number; canReview: boolean; canBrowseWorker: boolean }) {
+export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }) {
   if (args.item === "new") return <TaskEditor />;
   if (uuid(args.item)) {
     const [task] = await taskList(null,true,args.item);
     if (!task) return <><Back href={taskPath()} /><Empty>任务不存在。</Empty></>;
-    return args.edit === "yes" ? <TaskEditor task={task} /> : <TaskDetail task={task} canReview={canReview} canBrowseWorker={canBrowseWorker} />;
+    return args.edit === "yes" ? <TaskEditor task={task} /> : <TaskDetail task={task} />;
   }
-  const q = param(args.q);
   const status = typeof args.status === "string" && Object.hasOwn(states,args.status) ? args.status : "";
-  const { rows:tasks, more } = await platformTaskPage(q,status,page);
+  const { rows:tasks, more } = await platformTaskPage(status,page);
   return <>
     <AdminHeading title="任务管理" summary="创建草稿、发布任务并查看交付进度。"><Link className="button" href={taskPath("new")}><Plus size={17} aria-hidden="true" />新建任务</Link></AdminHeading>
-    <FilterTheme><AdminFilters view="tasks" q={q} placeholder="任务编号或名称">
+    <FilterTheme><AdminFilters view="tasks">
       <FilterSelect name="status" label="任务状态" initial={status} options={{"":"全部状态",...states}} />
     </AdminFilters></FilterTheme>
     <AdminTable label="任务列表" empty="没有符合条件的任务。" columns={["任务编号", "任务名称", "状态", "时长", "剩余名额", "领取截止", "操作"]}
@@ -149,6 +148,6 @@ export async function TaskDesk({ args, page, canReview, canBrowseWorker }: { arg
           <Link className="adm-link" href={taskPath(task.id)}>{task.is_draft ? "查看草稿" : "查看"}</Link>
           {task.is_draft && <DeleteDraft task={task} />}
         </div>]}))} />
-    <AdminPages view="tasks" params={{q,status}} page={page} more={more} />
+    <AdminPages view="tasks" params={{status}} page={page} more={more} />
   </>;
 }

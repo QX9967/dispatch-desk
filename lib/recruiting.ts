@@ -39,22 +39,24 @@ export async function partnerChannel(owner: string) {
   return first<Omit<Channel,"username" | "main_link">>(await db(), "SELECT * FROM recruiting_channels WHERE owner_id=$1", [owner]);
 }
 
+const linkDisplayName = "CASE WHEN l.cost_cap_cents IS NULL AND l.name='主链接' THEN '招募链接' ELSE l.name END";
+
 export async function channelLinks(owner: string) {
-  return (await (await db()).query<RecruitingLink>(`SELECT l.id,l.name,l.cost_cap_cents,count(r.account_id)::int AS registered,
+  return (await (await db()).query<RecruitingLink>(`SELECT l.id,${linkDisplayName} AS name,l.cost_cap_cents,count(r.account_id)::int AS registered,
     count(r.approved_at)::int AS approved,
     coalesce(sum(r.rate_cents) FILTER (WHERE r.approved_at IS NOT NULL AND b.paid_at IS NULL),0)::text AS due_cents,
     coalesce(sum(r.rate_cents) FILTER (WHERE b.paid_at IS NOT NULL),0)::text AS paid_cents,
     count(*) FILTER (WHERE r.rate_cents>0 AND r.approved_at+interval '72 hours'<=now() AND b.paid_at IS NULL)::int AS overdue
     FROM recruiting_links l LEFT JOIN recruiting_referrals r ON r.link_id=l.id
     LEFT JOIN recruiting_batches b ON b.id=r.batch_id WHERE l.owner_id=$1
-    GROUP BY l.id ORDER BY l.cost_cap_cents IS NOT NULL,l.created_at,l.id`, [owner])).rows;
+    GROUP BY l.id ORDER BY l.created_at,l.id`, [owner])).rows;
 }
 
 export const referralsPageSize = 40;
 
 export async function channelReferrals(owner: string, link: string | null, page: number, batch?: string) {
   const { rows } = await (await db()).query<Omit<Referral, "label"> & { account_id: string }>(`SELECT r.account_id,
-    l.name AS link_name,a.created_at AS joined_at,t.status AS training_status,r.rate_cents,r.approved_at,
+    ${linkDisplayName} AS link_name,a.created_at AS joined_at,t.status AS training_status,r.rate_cents,r.approved_at,
     CASE WHEN r.rate_cents>0 THEN r.approved_at+interval '72 hours' END AS due_at,
     coalesce(r.rate_cents>0 AND r.approved_at+interval '72 hours'<=now() AND b.paid_at IS NULL,false) AS overdue,r.batch_id,b.paid_at
     FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id

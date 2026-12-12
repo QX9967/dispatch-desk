@@ -11,6 +11,7 @@ import { PartnerMemberDetail, PartnerMembers, PartnerTraining, PartnerTrainingRe
 import { PartnerPointDetail, PartnerPoints } from "@/components/partner/PartnerPoints";
 import { BackLink } from "@/components/worker/Primitives";
 import { TrainingView } from "@/components/worker/TrainingView";
+import { PartnerAccount } from "@/components/partner/PartnerAccount";
 
 export const metadata = { title: "渠道商工作台" };
 
@@ -26,13 +27,17 @@ export default async function Partner({ searchParams }: { searchParams: Promise<
   const period = args.period === "month" || args.period === "all" ? args.period : "week";
   let active: PartnerSection = "overview";
   let content;
-  if (!channel) {
+  if (view === "account") {
+    active = "account";
+    content = <PartnerAccount account={actor} channel={channel?.name} saved={args.done === "saved"} />;
+  } else if (!channel) {
     content = <p className="notice warning">此账号尚未开通渠道，请联系运营。</p>;
   } else {
     switch (view) {
       case "members":
         active = "members";
-        content = member ? <PartnerMemberDetail owner={actor.id} id={member} page={page} /> : <PartnerMembers owner={actor.id} args={args} page={page} />;
+        content = member ? <PartnerMemberDetail owner={actor.id} id={member} page={page} saved={args.done === "saved"} />
+          : <PartnerMembers owner={actor.id} args={args} page={page} />;
         break;
       case "training":
         active = "training";

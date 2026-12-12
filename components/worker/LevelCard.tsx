@@ -25,7 +25,7 @@ export function LevelCard({ progress, full = false }: { progress?: Progress; ful
       </table></div>
       <ul>
         <li><strong>净经验</strong>等于验收通过的原视频总秒数，减去首次交付超时的原视频总秒数。每秒对应 1 经验，净经验减少后会重新定级。</li>
-        <li><strong>在手额度</strong>按未完结订单的原视频时长合计。1 级最多同时占用 20 秒，验收通过或任务回收后释放对应额度。</li>
+        <li><strong>在手额度</strong>按未完结任务的原视频时长合计。1 级最多同时占用 20 秒，验收通过或任务回收后释放对应额度。</li>
         <li><strong>任务积分</strong>按领取时的等级单价锁定，在验收通过后计入本单积分。之后升降级按新等级计算下一单。</li>
         <li><strong>首次交付超时</strong>会回收任务并按原视频时长扣除经验。任务回收、释放额度和扣除经验同时生效。</li>
       </ul>

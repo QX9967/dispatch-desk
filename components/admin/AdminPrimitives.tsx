@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, ListFilter } from "lucide-react";
 import type { ReactNode } from "react";
 import { PartnerPagination, PartnerTable } from "@/components/partner/PartnerPrimitives";
 import { adminHref } from "./AdminShell";
@@ -19,15 +19,14 @@ export function Back({ href, children = "返回列表" }: { href: string; childr
   return <Link className="adm-back" href={href}><ArrowLeft size={16} aria-hidden="true" />{children}</Link>;
 }
 
-export function AdminFilters({ view, q, placeholder, params = {}, children }: {
-  view: AdminView; q: string; placeholder: string; params?: Record<string,string>; children?: ReactNode;
+export function AdminFilters({ view, params = {}, children }: {
+  view: AdminView; params?: Record<string,string>; children?: ReactNode;
 }) {
   return <form action="/admin" className="surface adm-filters">
     <input type="hidden" name="view" value={view} />
     {Object.entries(params).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-    <label className="adm-query">搜索<input type="search" name="q" maxLength={120} defaultValue={q} placeholder={placeholder} /></label>
     {children}
-    <button className="button"><Search size={16} aria-hidden="true" /> 查询</button>
+    <button className="button"><ListFilter size={16} aria-hidden="true" /> 筛选</button>
     <Link className="button secondary" href={adminHref(view, params)}>重置</Link>
   </form>;
 }
@@ -39,4 +38,3 @@ export function AdminPages({ view, params, page, more }: {
 }
 
 export type AdminArgs = Record<string, string | undefined>;
-export const param = (value?: string) => typeof value === "string" ? value.trim().slice(0, 120) : "";

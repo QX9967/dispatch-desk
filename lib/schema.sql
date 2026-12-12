@@ -12,23 +12,12 @@ CREATE TABLE IF NOT EXISTS accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   username text UNIQUE NOT NULL,
   password_hash text NOT NULL,
-  role text NOT NULL DEFAULT 'worker' CHECK (role IN ('worker', 'admin', 'payer', 'partner')),
+  role text NOT NULL DEFAULT 'worker' CHECK (role IN ('worker','admin','partner','customer')),
   tier text CHECK (tier IN ('basic', 'pro')),
   bonus_cents integer NOT NULL DEFAULT 0,
   bonus_until timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-DO $migration$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conrelid='accounts'::regclass
-      AND conname='accounts_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%partner%'
-  ) THEN
-    ALTER TABLE accounts DROP CONSTRAINT accounts_role_check;
-    ALTER TABLE accounts ADD CONSTRAINT accounts_role_check CHECK (role IN ('worker', 'admin', 'payer', 'partner'));
-  END IF;
-END
-$migration$;
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text PRIMARY KEY,
   account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -349,36 +338,6 @@ BEGIN
 END
 $migration$;
 
-DO $migration$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='accounts'::regclass
-    AND conname='accounts_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%staff%') THEN
-    ALTER TABLE accounts DROP CONSTRAINT accounts_role_check;
-    ALTER TABLE accounts ADD CONSTRAINT accounts_role_check CHECK (role IN ('worker','admin','payer','partner','staff'));
-  END IF;
-END
-$migration$;
-
-CREATE TABLE IF NOT EXISTS platform_roles (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name text NOT NULL UNIQUE,
-  rights text[] NOT NULL CHECK (rights <@ ARRAY['tasks','review','people','points','course','edit','release','support']::text[])
-);
-INSERT INTO platform_roles(id,name,rights) VALUES
- ('20000000-0000-0000-0000-000000000001','任务运营',ARRAY['tasks','people']),
- ('20000000-0000-0000-0000-000000000002','平台审核员',ARRAY['review','course']),
- ('20000000-0000-0000-0000-000000000003','积分专员',ARRAY['points']),
- ('20000000-0000-0000-0000-000000000004','课程编辑',ARRAY['course','edit']),
- ('20000000-0000-0000-0000-000000000005','课程发布负责人',ARRAY['course','release'])
-ON CONFLICT (id) DO NOTHING;
-
-CREATE TABLE IF NOT EXISTS platform_staff (
-  account_id uuid PRIMARY KEY REFERENCES accounts(id),
-  role_id uuid NOT NULL REFERENCES platform_roles(id),
-  display_name text NOT NULL,
-  enabled boolean NOT NULL DEFAULT true
-);
-
 CREATE TABLE IF NOT EXISTS platform_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   actor_id uuid NOT NULL REFERENCES accounts(id),
@@ -457,5 +416,44 @@ CREATE TABLE IF NOT EXISTS course_draft (
 );
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS course_version integer REFERENCES course_versions(version);
 ALTER TABLE channel_point_issues ADD COLUMN IF NOT EXISTS reference text;
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name text;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true;
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='accounts'::regclass AND conname='accounts_role_check'
+    AND (pg_get_constraintdef(oid) LIKE '%payer%' OR pg_get_constraintdef(oid) LIKE '%staff%' OR pg_get_constraintdef(oid) NOT LIKE '%customer%')) THEN
+    WITH retired AS (
+      UPDATE accounts SET role='worker',enabled=false WHERE role IN ('payer','staff') RETURNING id
+    )
+    DELETE FROM sessions WHERE account_id IN (SELECT id FROM retired);
+    ALTER TABLE accounts DROP CONSTRAINT accounts_role_check;
+    ALTER TABLE accounts ADD CONSTRAINT accounts_role_check CHECK (role IN ('worker','admin','partner','customer'));
+  END IF;
+END
+$migration$;
+
+CREATE TABLE IF NOT EXISTS customer_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id uuid NOT NULL REFERENCES accounts(id),
+  title text NOT NULL,
+  reference text,
+  status text NOT NULL DEFAULT 'incomplete' CHECK (status IN ('incomplete','completed')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='customer_orders'::regclass
+    AND conname='customer_orders_status_check' AND pg_get_constraintdef(oid) NOT LIKE '%incomplete%') THEN
+    ALTER TABLE customer_orders DROP CONSTRAINT customer_orders_status_check;
+    UPDATE customer_orders SET status='incomplete' WHERE status<>'completed';
+    ALTER TABLE customer_orders ALTER COLUMN status SET DEFAULT 'incomplete';
+    ALTER TABLE customer_orders ADD CONSTRAINT customer_orders_status_check CHECK (status IN ('incomplete','completed'));
+  END IF;
+END
+$migration$;
+CREATE INDEX IF NOT EXISTS customer_orders_customer_created_idx ON customer_orders(customer_id,created_at DESC,id);
+CREATE INDEX IF NOT EXISTS customer_orders_created_idx ON customer_orders(created_at DESC,id);
 
 CREATE INDEX IF NOT EXISTS submissions_order_recent ON submissions(order_id,created_at DESC,id DESC) WHERE order_id IS NOT NULL;

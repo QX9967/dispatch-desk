@@ -43,11 +43,11 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
   const blockedByQuota = quota && available.some(task => !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining));
   const emptyMessage = scope === "claimable" && quota && blockedByQuota
     ? quota.held > 0
-      ? `当前剩余 ${quota.remaining} 秒，现有任务超出了剩余额度。手上的订单处理完后，可释放额度。`
+      ? `当前剩余 ${quota.remaining} 秒，现有任务超出了剩余额度。手上的任务处理完后，可释放额度。`
       : `当前开放的任务都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的任务。`
     : "当前暂无可领取的任务。";
   const current = orders.find(order => ["rework", "inspection", "claimed"].includes(order.status));
-  const activeTitle = current?.status === "rework" ? "有订单需要重做或修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
+  const activeTitle = current?.status === "rework" ? "有任务需要重做或修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
   const perPage = sizes.find(value => String(value) === size) ?? 20;
   const pageCount = Math.max(1, Math.ceil(visible.length / perPage));
   const index = /^\d{1,8}$/.test(page ?? "") ? Math.min(pageCount, Math.max(1, Number(page))) : 1;
@@ -62,7 +62,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
         <div><small>我的工作台</small><h2>{current ? activeTitle : "选择下一个白模任务"}</h2>
           <p>{current ? current.title : "按可用时长选择任务，领取时锁定本单积分单价。"}</p>
           <Link className="button wb-soft" href={current ? orderUrl(current.id) : account?.tier ? "/?view=orders" : "/?view=training"}>
-            {current ? "打开当前订单" : account?.tier ? "查看我的订单" : "进入新人培训"} <ArrowRight size={16} />
+            {current ? "打开当前任务" : account?.tier ? "查看我的任务" : "进入新人培训"} <ArrowRight size={16} />
           </Link>
         </div>
       </section>
@@ -98,7 +98,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
                 {!admin && task.duration_seconds && <small>剩余 {task.remaining} / {task.capacity} 个名额</small>}
                 {quota && !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining) && <small>超出当前额度</small>}
               </div>
-              <Link className="wb-text-link" href={task.my_order ? orderUrl(task.my_order) : detailUrl(task.id)}>{task.my_order ? "查看订单" : "查看任务"} <ArrowRight size={14} /></Link>
+              <Link className="wb-text-link" href={task.my_order ? orderUrl(task.my_order) : detailUrl(task.id)}>{task.my_order ? "查看任务" : "查看任务"} <ArrowRight size={14} /></Link>
             </div>
           </article>;
         })}
@@ -132,7 +132,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
       <div className="wb-stack">
         <section className="wb-panel"><TaskPreview url={task.preview_url} />
           <h2>任务要求</h2><p className="verbatim">{task.requirements}</p>
-          {!task.preview_url && <p className="meta">领取后可在订单内查看任务素材。</p>}
+          {!task.preview_url && <p className="meta">领取后可在任务内查看任务素材。</p>}
         </section>
         {seconds && <section className="wb-panel"><h2>交付内容</h2><DeliveryRules /></section>}
       </div>
@@ -149,7 +149,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
           ["领取截止", dateTime(task.claim_until)], ["首次交付", deadline],
         ]} />
         {admin ? <Link className="button" href={`/admin?view=tasks&item=${task.id}`}>编辑任务</Link>
-          : task.my_order ? <Link className="button" href={orderUrl(task.my_order)}>打开我的订单 <ArrowRight size={16} /></Link>
+          : task.my_order ? <Link className="button" href={orderUrl(task.my_order)}>打开我的任务 <ArrowRight size={16} /></Link>
           : !account ? <Link className="button" href={`/login?task=${task.id}`}>登录查看资格</Link>
             : !account.tier ? <Link className="button" href="/?view=training">前往新人培训</Link>
               : problem ? <div className="notice warning"><p>{problem}</p>

@@ -88,12 +88,12 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
     </section>
     <section className="wb-section">
       <div className="wb-section-head"><h2>最近贡献</h2><Link className="external" href="/partner?view=points&type=commission">查看全部</Link></div>
-      <PartnerTable label="最近贡献" columns={["验收时间", "贡献学员", "正式订单", "达标秒数", "任务提成"]}
+      <PartnerTable label="最近贡献" columns={["验收时间", "贡献学员", "正式任务", "达标秒数", "任务提成"]}
         rows={rows.map(row => ({ id: row.order_id, cells: [
           briefDate(row.accepted_at), <Link href={"/partner?view=members&member=" + row.account_id}>{row.username}</Link>,
           <Link className="external" href={channelPointPath(row.order_id, 0)}>{row.title} · {orderNumber(row.order_id)}</Link>,
           row.seconds + " 秒", <strong>+{pointLabel(row.point_tenths)}</strong>,
-        ] }))} empty="渠道还没有已验收的正式订单。" />
+        ] }))} empty="渠道还没有已验收的正式任务。" />
     </section>
   </>;
 }

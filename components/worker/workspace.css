@@ -26,11 +26,9 @@
 .wb-rail-end a svg:last-child { margin-left: auto; }
 .wb-stage { min-width: 0; }
 .wb-top { min-height: 63px; padding: 8px var(--wb-gutter); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; align-items: center; background: var(--surface); }
-.wb-crumb, .wb-identity, .wb-person { min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 13px; }
+.wb-crumb, .wb-identity { min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 13px; }
 .wb-crumb a { color: var(--text-secondary); }
 .wb-crumb img { display: none; }
-.wb-person { min-height: 40px; font-weight: 650; }
-.wb-person > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 13ch; }
 .wb-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 1px solid var(--border); border-radius: 50%; background: var(--brand-weak); }
 .wb-level-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 99px; background: var(--brand-weak); color: var(--brand); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .wb-content { width: min(100%, 1360px); margin-inline: auto; padding: 32px var(--wb-gutter) 64px; }
@@ -192,8 +190,6 @@
 @media (max-width: 560px) {
   .wb-task-grid { grid-template-columns: minmax(0, 1fr); }
   .wb-identity { gap: 6px; }
-  .wb-person > svg:first-child { display: none; }
-  .wb-person > span:nth-child(2), .wb-person > svg:last-child:not(:first-child) { display: none; }
   .wb-panel { padding: 16px; }
   .wb-task-card { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: auto auto; }
   .wb-task-image { grid-row: 1 / -1; }

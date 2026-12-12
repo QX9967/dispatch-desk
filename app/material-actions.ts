@@ -1,7 +1,7 @@
 "use server";
 
 import { auditPlatform } from "@/lib/platform-audit";
-import { requireAccount, requireStaff } from "@/lib/auth";
+import { requireAccount, requireAdmin } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first } from "@/lib/db";
 import { field, id, InputError } from "@/lib/input";
@@ -53,7 +53,7 @@ export async function reportMaterial(_: Result, data: FormData) {
 
 export async function reviewMaterial(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireStaff("review");
+    const actor = await requireAdmin();
     const reportId = id(data);
     const verdict = data.get("decision");
     if (verdict !== "void" && verdict !== "resume") throw new InputError("请选择复核结论");

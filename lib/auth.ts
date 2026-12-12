@@ -5,17 +5,12 @@ import { redirect } from "next/navigation";
 import { db, first, type Sql } from "./db";
 import { InputError, passwordField, usernameField, uuid } from "./input";
 import { learningPath } from "./recruiting";
-import { canStaff, type StaffRight } from "./platform-access";
-
-export type Account = { id: string; username: string; role: "worker" | "admin" | "payer" | "partner" | "staff"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null;
-  staff_rights?: StaffRight[] | null; staff_name?: string | null };
+export type Account = { id: string; username: string; display_name: string | null; role: "worker" | "admin" | "partner" | "customer"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null };
 const derive = promisify(scrypt);
 const sessionKey = "dispatch_session";
 export const authHash = (value: string) => createHash("sha256").update(value).digest("hex");
 const dev = process.env.NODE_ENV !== "production";
 const adminName = process.env.ADMIN_USERNAME || "operator";
-const payerName = process.env.PAYER_USERNAME || "payer";
-const reviewerName = process.env.REVIEWER_USERNAME;
 const dummy = "00000000000000000000000000000000:" + "00".repeat(64);
 
 export async function encodePassword(password: string) {
@@ -24,19 +19,21 @@ export async function encodePassword(password: string) {
 }
 
 export function checkReservedName(username: string) {
-  if ([adminName, payerName, reviewerName].includes(username)) throw new InputError("此账号名称不可用");
+  if (username === adminName) throw new InputError("此账号名称不可用");
 }
 
-export async function createPartnerAccount(sql: Sql, username: string, password: string) {
+export async function createManagedAccount(sql: Sql, username: string, password: string, role: Account["role"], name: string | null = null) {
   checkReservedName(username);
-  const account = await first<{ id: string }>(sql, `INSERT INTO accounts(username,password_hash,role)
-    VALUES($1,$2,'partner') ON CONFLICT DO NOTHING RETURNING id`, [username, await encodePassword(password)]);
+  const account = await first<{ id: string }>(sql, `INSERT INTO accounts(username,password_hash,role,display_name)
+    VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`, [username, await encodePassword(password), role, name]);
   if (!account) throw new InputError("此账号名称不可用");
   return account.id;
 }
 
 export function accountHome(role: Account["role"]) {
-  return role === "worker" ? "/" : role === "partner" ? "/partner" : "/admin";
+  if (role === "worker" || role === "admin") return "/";
+  if (role === "partner") return "/partner";
+  return "/customer";
 }
 
 export async function loginDestination(data: FormData) {
@@ -49,18 +46,24 @@ export async function loginDestination(data: FormData) {
   return accountHome(role);
 }
 
-async function compare(password: string, encoded: string) {
+export async function passwordMatches(password: string, encoded: string) {
   const [salt, expected] = encoded.split(":");
   return timingSafeEqual(await derive(password, salt, 64) as Buffer, Buffer.from(expected, "hex"));
+}
+
+export async function replaceAccountPassword(tx: Sql, account: Pick<Account, "id" | "username">, hash: string) {
+  await tx.query("UPDATE accounts SET password_hash=$2 WHERE id=$1", [account.id, hash]);
+  await tx.query("DELETE FROM sessions WHERE account_id=$1", [account.id]);
+  await tx.query("DELETE FROM password_resets WHERE account_id=$1", [account.id]);
+  await tx.query("DELETE FROM login_attempts WHERE bucket=$1", [authHash(account.username)]);
 }
 
 export async function currentAccount() {
   const token = (await cookies()).get(sessionKey)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
-  return first<Account>(await db(), `SELECT a.id,a.username,a.role,a.tier,a.bonus_cents,a.bonus_until,r.rights AS staff_rights,st.display_name AS staff_name
-    FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN platform_staff st ON st.account_id=a.id
-    LEFT JOIN platform_roles r ON r.id=st.role_id
-    WHERE s.token_hash=$1 AND s.expires_at>now() AND (a.role<>'staff' OR st.enabled)`, [authHash(token)]);
+  return first<Account>(await db(), `SELECT a.id,a.username,a.display_name,a.role,a.tier,a.bonus_cents,a.bonus_until
+    FROM sessions s JOIN accounts a ON a.id=s.account_id
+    WHERE s.token_hash=$1 AND s.expires_at>now() AND a.enabled`, [authHash(token)]);
 }
 
 export async function requireAccount(roles: Account["role"][]) {
@@ -70,19 +73,15 @@ export async function requireAccount(roles: Account["role"][]) {
   return account;
 }
 
-export async function requireStaff(right: StaffRight) {
-  const account = await currentAccount();
-  if (!account) redirect("/login");
-  if (!canStaff(account, right)) throw new InputError("当前账号没有此操作权限");
-  return account;
-}
+export const requireAdmin = () => requireAccount(["admin"]);
 
 async function session(sql: Awaited<ReturnType<typeof db>>, account: Pick<Account, "id">, expectedPassword?: string) {
   const token = randomBytes(32).toString("hex");
   const jar = await cookies();
   const old = jar.get(sessionKey)?.value;
   await sql.transaction(async tx => {
-    if (expectedPassword && !await first(tx,"SELECT id FROM accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE", [account.id,expectedPassword])) {
+    if (expectedPassword && !await first(tx,
+      "SELECT id FROM accounts WHERE id=$1 AND password_hash=$2 AND enabled FOR UPDATE", [account.id,expectedPassword])) {
       throw new InputError("账号或密码不正确");
     }
     if (old) await tx.query("DELETE FROM sessions WHERE token_hash=$1", [authHash(old)]);
@@ -120,18 +119,16 @@ export async function authenticate(username: string, password: string, register:
     expires_at=CASE WHEN login_attempts.expires_at<=now() THEN excluded.expires_at ELSE login_attempts.expires_at END RETURNING attempts`, [bucket]);
   if (limit && limit.attempts > 12) throw new InputError("尝试次数过多，10 分钟后再试");
 
-  let account = await first<Account & { password_hash: string }>(sql, "SELECT * FROM accounts WHERE username=$1", [username]);
-  const staffPassword = username === adminName ? process.env.ADMIN_PASSWORD || (dev ? "Local-operator-2026" : undefined)
-    : username === payerName ? process.env.PAYER_PASSWORD : username === reviewerName ? process.env.REVIEWER_PASSWORD : undefined;
-  if (!account && staffPassword && staffPassword.length >= 12 && password === staffPassword) {
-    const role = username === payerName ? "payer" : "admin";
-    await sql.query("INSERT INTO accounts(username,password_hash,role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [username, await encodePassword(password), role]);
-    account = await first<Account & { password_hash: string }>(sql, "SELECT * FROM accounts WHERE username=$1", [username]);
+  type LoginAccount = Pick<Account, "id" | "role"> & { password_hash: string; enabled: boolean };
+  const loginAccount = "SELECT id,role,password_hash,enabled FROM accounts WHERE username=$1";
+  let account = await first<LoginAccount>(sql, loginAccount, [username]);
+  const adminPassword = username === adminName ? process.env.ADMIN_PASSWORD || (dev ? "Local-operator-2026" : undefined) : undefined;
+  if (!account && adminPassword && adminPassword.length >= 12 && password === adminPassword) {
+    await sql.query("INSERT INTO accounts(username,password_hash,role) VALUES ($1,$2,'admin') ON CONFLICT DO NOTHING", [username, await encodePassword(password)]);
+    account = await first<LoginAccount>(sql, loginAccount, [username]);
   }
-  if (!(await compare(password, account?.password_hash ?? dummy)) || !account) throw new InputError("账号或密码不正确");
-  if (account.role === "staff" && !await first(sql, "SELECT 1 FROM platform_staff WHERE account_id=$1 AND enabled", [account.id])) {
-    throw new InputError("此后台账号已停用");
-  }
+  if (!(await passwordMatches(password, account?.password_hash ?? dummy)) || !account) throw new InputError("账号或密码不正确");
+  if (!account.enabled) throw new InputError("此账号已停用");
   await sql.query("DELETE FROM login_attempts WHERE bucket=$1", [bucket]);
   await session(sql, account, account.password_hash);
   return { id: account.id, role: account.role };
