@@ -18,7 +18,7 @@
 .partner-metrics a { display: grid; align-content: start; min-height: 70px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text-secondary); font-size: var(--meta-size); }
 .partner-metrics a[aria-current] { background: var(--brand-weak); border-color: var(--border-strong); }
 .partner-metrics strong { color: var(--text-strong); font-size: var(--section-size); font-variant-numeric: tabular-nums; }
-.partner-training-counts { margin-bottom: 16px; }
+.partner-training-counts, .partner-points-summary { margin-bottom: 16px; }
 .partner-workbench .wb-section-head .wb-filters { margin-bottom: 0; }
 .partner-workbench .channel-copy, .partner-invites { align-items: center; }
 .partner-workbench .channel-copy { display: flex; flex-wrap: wrap; }

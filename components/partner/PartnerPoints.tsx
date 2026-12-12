@@ -18,7 +18,7 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
   ]);
   return <>
     <PageHeading title="积分明细" description="查看正式任务提成、达标奖励和兑换记录。" />
-    <nav className="partner-metrics" aria-label="按兑换状态查看积分">
+    <nav className="partner-metrics partner-points-summary" aria-label="按兑换状态查看积分">
       <Link aria-current={status === "all" ? "page" : undefined} href={pointsPath}><span>累计渠道积分</span><strong>{pointLabel(totals.total)}</strong></Link>
       <Link aria-current={status === "pending" ? "page" : undefined} href={pointsPath + "&state=pending"}><span>待兑换</span><strong>{pointLabel(totals.pending)}</strong></Link>
       <Link aria-current={status === "issued" ? "page" : undefined} href={pointsPath + "&state=issued"}><span>已兑换</span><strong>{pointLabel(totals.issued)}</strong></Link>

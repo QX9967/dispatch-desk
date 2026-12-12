@@ -22,8 +22,10 @@ export async function signIn(_: Result, data: FormData) {
   return run(async () => {
     if (data.get("mode") !== "register") return loginDestination(data);
     if (await currentAccount()) throw new InputError("请先退出当前账号再注册");
+    const password = passwordField(data, "register");
+    if (data.get("confirmation") !== password) throw new InputError("两次输入的密码不一致");
     const referral = data.get("referral");
-    const { id } = await authenticate(usernameField(data), passwordField(data, "register"), true, referral);
+    const { id } = await authenticate(usernameField(data), password, true, referral);
     return referral ? learningPath(id) : "/?view=training";
   });
 }

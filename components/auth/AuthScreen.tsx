@@ -5,6 +5,7 @@ import { accountHome, currentAccount } from "@/lib/auth";
 import { activeReferral, learningPath } from "@/lib/recruiting";
 import { uuid } from "@/lib/input";
 import { accountRoles } from "@/lib/managed-accounts";
+import { registrationPasswordMinLength } from "@/lib/registration-password";
 import { signIn, switchForRegistration } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PasswordField } from "./PasswordField";
@@ -35,6 +36,8 @@ export async function AuthScreen({ register = false, referral, task, learn, pass
       {register && <small id="username-help">3–40 位字母、数字、下划线或短横线</small>}
     </div>
     <PasswordField mode={register ? "register" : "login"} />
+    {register && <label className="auth-field">确认密码<input name="confirmation" type="password" autoComplete="new-password"
+      minLength={registrationPasswordMinLength} maxLength={128} required /></label>}
     <button className="button auth-submit">{register ? "注册并进入培训" : "登录"} <ArrowRight size={17} aria-hidden="true" /></button>
   </>;
 
