@@ -33,14 +33,17 @@ function CourseResources({ config, course }: { config: Settings; course?: Course
     <div className="wb-resources">
       <article className="wb-panel"><PackageOpen size={21} aria-hidden="true" />
         <div><h3>练习资料</h3><p>工程、原片、白模与对比视频</p></div>
-        <ul className="wb-course-downloads" aria-label="练习资料下载">
-          {downloads.map(({url,label}) => url && <li key={label}>
-            {url.startsWith("/media/") ?
-              <a className="external" href={url + "?download=1"} download>{label}<Download size={14} aria-hidden="true" /></a> :
-              <External url={url}>{label}</External>}
-          </li>)}
-          {!config.practice_url && <li><small>练习素材待发布</small></li>}
-        </ul>
+        {downloads.some(({ url }) => url) ?
+          <WorkspaceDialog title="练习资料下载" label="查看练习资料" secondary>
+            <ul className="wb-course-downloads">
+              {downloads.map(({ url, label }) => url && <li key={label}>
+                {url.startsWith("/media/") ?
+                  <a className="external" href={url + "?download=1"} download>{label}<Download size={14} aria-hidden="true" /></a> :
+                  <External url={url}>{label}</External>}
+              </li>)}
+              {!config.practice_url && <li><small>练习素材待发布</small></li>}
+            </ul>
+          </WorkspaceDialog> : <small>练习素材待发布</small>}
       </article>
       <article className="wb-panel"><Wrench size={21} aria-hidden="true" />
         <div><h3>制作工具</h3></div>
