@@ -50,6 +50,10 @@
 .adm-app .partner-table :is(th, td) { padding-block: 10px; }
 .adm-link { font-weight: 700; text-underline-offset: .2em; }
 .adm-link:hover { text-decoration: underline; }
+.adm-order-status fieldset, .adm-order-status label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-order-status label { margin: 0; cursor: pointer; white-space: nowrap; min-height: 36px; }
+.adm-order-status input { accent-color: var(--brand); width: 16px; height: 16px; margin: 0; }
+.adm-order-status .button:disabled { cursor: default; opacity: .55; }
 .adm-app :is(.adm-filters, .adm-card, .adm-kpi, .partner-table-wrap, .body-section) { border: 1px solid var(--border-weak); }
 .adm-stack { display: grid; gap: 12px; min-width: 0; }
 .adm-asset { width: 100%; border-radius: var(--radius); background: var(--surface-2); display: block; max-height: 360px; object-fit: contain; }

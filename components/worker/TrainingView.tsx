@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Boxes, Download, PackageOpen, Play, Wrench } from "lucide-react";
+import { ArrowRight, Boxes, PackageOpen, Play, Wrench } from "lucide-react";
 import { submitTraining } from "@/app/actions";
 import { External, Status } from "@/components/Records";
-import type { Account } from "@/lib/auth";
-import type { CourseContent } from "@/lib/course-content";
-import { liveCourse } from "@/lib/platform-course";
+import { currentAccount, type Account } from "@/lib/auth";
+import { practiceFiles, type CourseContent } from "@/lib/course-content";
+import { acceptedAgreement, liveCourse } from "@/lib/platform-course";
 import { db, first } from "@/lib/db";
 import { dateTime, history, money, settings, type Settings } from "@/lib/records";
 import { referralLabel, workerReferral } from "@/lib/recruiting";
@@ -14,6 +14,7 @@ import { ConceptGallery, FrameCompare } from "./CourseMedia";
 import { CourseTools } from "./CourseTools";
 import { isVideoUrl, PageHeading } from "./Primitives";
 import { WorkspaceDialog } from "./WorkspaceDialog";
+import { PracticeDownloads } from "./PracticeDownloads";
 import { TrackLearning } from "./TrackLearning";
 
 function Tutorial({ url }: { url: string }) {
@@ -22,28 +23,23 @@ function Tutorial({ url }: { url: string }) {
   </WorkspaceDialog> : <External url={url}>观看教程</External>;
 }
 
-function CourseResources({ config, course }: { config: Settings; course?: CourseContent }) {
-  const downloads = [
-    { url: config.practice_url, label: "下载练习素材（ZIP）" },
-    { url: course?.model_url, label: "下载通用模型（BLEND）" },
-    { url: config.rubric_url, label: "下载验收原则（PDF）" },
-  ];
+async function CourseResources({ config, course, version, account }: {
+  config: Settings; course?: CourseContent; version?: number; account?: Account;
+}) {
+  const actor = account ?? await currentAccount();
+  if (!actor) return null;
+  const downloads = practiceFiles({ ...config, model_url: course?.model_url });
+  const agreement = course?.agreement?.trim() ?? "";
+  const needsAgreement = version && agreement && !await acceptedAgreement(actor.id, agreement);
   return <section className="wb-section" id="course-resources">
     <div className="wb-section-head"><h2>课程资源</h2><p>项目 1 · 白模动作校正</p></div>
     <div className="wb-resources">
       <article className="wb-panel"><PackageOpen size={21} aria-hidden="true" />
         <div><h3>练习资料</h3><p>工程、原片、白模与对比视频</p></div>
         {downloads.some(({ url }) => url) ?
-          <WorkspaceDialog title="练习资料下载" label="查看练习资料" secondary>
-            <ul className="wb-course-downloads">
-              {downloads.map(({ url, label }) => url && <li key={label}>
-                {url.startsWith("/media/") ?
-                  <a className="external" href={url + "?download=1"} download>{label}<Download size={14} aria-hidden="true" /></a> :
-                  <External url={url}>{label}</External>}
-              </li>)}
-              {!config.practice_url && <li><small>练习素材待发布</small></li>}
-            </ul>
-          </WorkspaceDialog> : <small>练习素材待发布</small>}
+          <PracticeDownloads key={actor.id + ":" + (version ?? agreement)} accountId={actor.id}
+            version={version} agreement={agreement} initialFiles={needsAgreement ? null : downloads} />
+          : <small>练习素材待发布</small>}
       </article>
       <article className="wb-panel"><Wrench size={21} aria-hidden="true" />
         <div><h3>制作工具</h3></div>
@@ -93,13 +89,12 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
     </section>
     <ConceptGallery slides={course?.slides} />
     {fullCourse && <>
-      <CourseResources config={config} course={course} />
+      <CourseResources config={config} course={course} version={courseVersion} account={account} />
       <div className="wb-columns wb-section" id="training-work">
         <div className="wb-stack">
           <section className="wb-panel"><h2>试做要求</h2>
             {referral && worker && <p className="meta">招募核对编号 <span className="mono">{referralLabel(worker.id)}</span></p>}
             <p className="verbatim">{config.tutorial}</p>
-            {course?.agreement && <details><summary>素材使用说明</summary><p className="verbatim">{course.agreement}</p></details>}
             {account?.bonus_until && <p className="notice info">新人奖励 {money(account.bonus_cents)}，首次有效提交截止 {dateTime(account.bonus_until)}（北京时间）。</p>}
             {training?.status === "rework" && training.rework_until && <p className="notice warning">试做已打回{revision}。新人奖励的版本提交截止为 {dateTime(training.rework_until)}，超过时限仍可重新提交试做。</p>}
             {training?.status === "approved" && <Link className="button" href="/?view=tasks">去任务大厅 <ArrowRight size={16} /></Link>}

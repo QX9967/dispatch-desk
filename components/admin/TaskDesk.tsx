@@ -6,12 +6,14 @@ import { Empty, External, Status } from "@/components/Records";
 import { TaskScheduleFields } from "@/components/TaskDeadlineFields";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
 import { db } from "@/lib/db";
+import { platformCustomerOrder, taskOrderOptions } from "@/lib/customer-orders";
 import { uuid } from "@/lib/input";
 import { liveCourse } from "@/lib/platform-course";
 import { amount, dateTime, money, platformTaskPage, taskList, type Task } from "@/lib/records";
 import { levels, orderNumber } from "@/lib/workbench";
 import { taskEligibleTiers, taskSettlement, taskTiers } from "@/lib/task-terms";
 import { TaskEditorPreview } from "./TaskEditorPreview";
+import { TaskOrderSelect } from "./TaskOrderSelect";
 import { TaskSettlementFields } from "./TaskSettlementFields";
 import { adminHref } from "./AdminShell";
 import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
@@ -44,7 +46,7 @@ function TaskMedia({ url, title }: { url: string | null; title: string }) {
 }
 
 async function TaskEditor({ task }: { task?: Task }) {
-  const published = await liveCourse();
+  const [published, orders] = await Promise.all([liveCourse(), taskOrderOptions()]);
   const course = published?.content.tutorial_url && published.content.practice_url;
   const fromNow = (hours: number) => dateTime(new Date(Date.now() + hours * 3600000));
   const storedVideo = task?.preview_url?.startsWith("/media/");
@@ -61,6 +63,7 @@ async function TaskEditor({ task }: { task?: Task }) {
             <label>任务标题<input name="title" required maxLength={100} defaultValue={task?.title} /></label>
             <label>任务编号<input name="display_number" inputMode="numeric" pattern="[0-9]{3,12}" maxLength={12} placeholder="3 至 12 位数字，可留空" defaultValue={task?.display_number ?? ""} /></label>
           </div>
+          <TaskOrderSelect orders={orders} initial={task?.customer_order_id ?? ""} />
           <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={5} defaultValue={task?.requirements} /></label>
           <TaskSettlementFields initial={task ? taskSettlement(task) : "points"} initialTiers={task ? taskEligibleTiers(task) : []}
             prices={{ basic: amount(task?.basic_cents ?? null), pro: amount(task?.pro_cents ?? null) }}>
@@ -90,6 +93,7 @@ async function TaskEditor({ task }: { task?: Task }) {
 
 async function TaskDetail({ task }: { task: Task }) {
   const state = taskState(task);
+  const order = task.customer_order_id ? await platformCustomerOrder(task.customer_order_id) : null;
   const orders = (await (await db()).query<{ id:string; username:string; status:string; created_at:Date }>(
     "SELECT o.id,a.username,o.status,o.created_at FROM orders o JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC LIMIT 100",
     [task.id])).rows;
@@ -106,6 +110,12 @@ async function TaskDetail({ task }: { task: Task }) {
       </ActionForm>}
     </AdminHeading>
     <div className="adm-grid"><div className="adm-column">
+      {order && <article className="surface adm-card">
+        <h2>关联委托方订单</h2>
+        <Link className="adm-link" href={adminHref("customer-orders", { item: order.id })}>
+          {order.customer_name} · {order.reference ?? orderNumber(order.id)} · {order.title}
+        </Link>
+      </article>}
       <article className="surface adm-card"><h2>任务要求</h2><p className="verbatim">{task.requirements}</p></article>
       <section className="adm-section"><div className="adm-section-title"><h2>领取记录</h2></div>
         <AdminTable label="领取记录" empty="当前无人领取。" columns={["领取编号","成员","状态","领取时间"]}

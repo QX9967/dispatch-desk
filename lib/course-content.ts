@@ -32,6 +32,14 @@ export type CourseContent = {
   slides?: typeof defaultSlides; tools?: typeof defaultTools; agreement?: string;
 };
 
+export function practiceFiles(content: Pick<CourseContent, "practice_url" | "model_url" | "rubric_url">) {
+  return [
+    { url: content.practice_url, label: "下载练习素材（ZIP）" },
+    { url: content.model_url, label: "下载通用模型（BLEND）" },
+    { url: content.rubric_url, label: "下载验收原则（PDF）" },
+  ];
+}
+
 export function missingCourseRequirements(content: CourseContent) {
   return [
     ["全流程教程视频", content.tutorial_url],

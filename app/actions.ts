@@ -146,6 +146,8 @@ export async function saveTask(_: Result, data: FormData) {
   return run(async () => {
     const actor = await requireAdmin();
     const taskId = data.has("id") ? id(data) : null;
+    const selectedOrder = data.get("customer_order_id");
+    if (selectedOrder && !uuid(selectedOrder)) throw new InputError("请选择有效的委托方订单");
     const intent = data.get("intent");
     const mode = data.get("settlement_mode");
     if (mode !== "points" && mode !== "cash" && mode !== "legacy") throw new InputError("请选择结算方式");
@@ -167,9 +169,21 @@ export async function saveTask(_: Result, data: FormData) {
     const sql = await db();
     const stored: string[] = [];
     const result = await sql.transaction(async tx => {
-      const current = taskId ? await first<TaskTerms & { is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; claim_until: Date; capacity: number }>(tx,
+      const current = taskId ? await first<TaskTerms & { customer_order_id: string | null; is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; claim_until: Date; capacity: number }>(tx,
         "SELECT * FROM tasks WHERE id=$1 FOR UPDATE",[taskId]) : undefined;
       if (taskId && !current) throw new InputError("任务不存在");
+      const previousOrder = current?.customer_order_id ?? null;
+      const customerOrder = selectedOrder === null ? previousOrder : selectedOrder || null;
+      if (taskId && selectedOrder !== null && (data.get("previous_order_id") || null) !== previousOrder) {
+        throw new InputError("任务关联的订单已变更，请刷新后重试");
+      }
+      if (previousOrder !== customerOrder) {
+        const affected = await tx.query<{ id: string; customer_id: string }>(
+          "SELECT id,customer_id FROM customer_orders WHERE id IN ($1,$2) ORDER BY id FOR UPDATE", [previousOrder, customerOrder]);
+        if (customerOrder && !affected.rows.some(row => row.id === customerOrder && row.customer_id === data.get("customer_id"))) {
+          throw new InputError("找不到订单或委托方已变更，请刷新后重试");
+        }
+      }
       if (mode === "legacy" && (!current || taskSettlement(current) !== "legacy")) throw new InputError("请选择纯积分或现金结算");
       if (intent === "draft" && current && !current.is_draft) throw new InputError("已发布的任务请通过下架处理");
       const draft = (!current || current.is_draft) && intent === "draft";
@@ -200,14 +214,19 @@ export async function saveTask(_: Result, data: FormData) {
         keepArchive ?? null;
       const previewUrl = files.get("task_video") ?? course?.content.tutorial_url ?? preview ??
         keepVideo ?? null;
-      const values = [taskId,title,requirements,materialUrl,basic,pro,capacity,claim,due,duration,previewUrl,active,draft,display,mode,tiers];
+      const values = [taskId,title,requirements,materialUrl,basic,pro,capacity,claim,due,duration,previewUrl,active,draft,display,mode,tiers,customerOrder];
       const saved = await first<{ id: string }>(tx, taskId ? `UPDATE tasks SET title=$2,requirements=$3,material_url=$4,basic_cents=$5,
         pro_cents=$6,capacity=$7,claim_until=$8,due_at=$9,duration_seconds=$10,preview_url=$11,active=$12,is_draft=$13,display_number=$14,
-        settlement_mode=$15,eligible_tiers=$16
+        settlement_mode=$15,eligible_tiers=$16,customer_order_id=$17
         WHERE id=$1 RETURNING id` : `INSERT INTO tasks(id,title,requirements,material_url,basic_cents,pro_cents,capacity,claim_until,
-        due_at,duration_seconds,preview_url,active,is_draft,display_number,settlement_mode,eligible_tiers)
-        VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`, values);
+        due_at,duration_seconds,preview_url,active,is_draft,display_number,settlement_mode,eligible_tiers,customer_order_id)
+        VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`, values);
       if (!saved) throw new InputError("任务不存在");
+      if (previousOrder !== customerOrder) {
+        await tx.query("UPDATE customer_orders SET updated_at=clock_timestamp() WHERE id IN ($1,$2)", [previousOrder, customerOrder]);
+        if (previousOrder) await auditPlatform(tx,actor.id,"解除任务关联",previousOrder,saved.id);
+        if (customerOrder) await auditPlatform(tx,actor.id,"关联制作任务",customerOrder,saved.id);
+      }
       await auditPlatform(tx,actor.id,draft ? "保存任务草稿" : !current || current.is_draft ? "发布任务" : "更新任务",saved.id,title);
       return saved.id;
     }).catch(async error => {

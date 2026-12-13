@@ -4,7 +4,7 @@ import type { TaskTerms } from "./task-terms";
 
 export type Settings = { tutorial: string; tutorial_url: string | null; practice_url: string | null; rubric_url: string | null; support_wechat: string | null; bonus_cents: number; bonus_hours: number };
 export type Task = TaskTerms & { id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; capacity: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null;
-  is_draft: boolean; display_number: string | null; in_progress: boolean };
+  is_draft: boolean; display_number: string | null; in_progress: boolean; customer_order_id: string | null };
 export type Order = { id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: ReturnType<typeof revisionKind>; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
 export type Submission = { id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
   reviewed_at: Date | null; revision_kind: ReturnType<typeof revisionKind>; training_scores: number[] | null; training_decision: string | null; course_version: number | null };

@@ -24,3 +24,10 @@ export async function courseVersion(version: number) {
   return first<CourseVersion>(await db(), `SELECT v.*,a.username AS publisher
     FROM course_versions v LEFT JOIN accounts a ON a.id=v.published_by WHERE version=$1`, [version]);
 }
+
+export async function acceptedAgreement(accountId: string, agreement: string) {
+  return Boolean(await first(await db(), `SELECT 1 FROM course_agreement_acceptances a
+    JOIN course_versions v ON v.version=a.course_version
+    WHERE a.account_id=$1 AND replace(v.content->>'agreement',chr(13),'')=$2 LIMIT 1`,
+  [accountId, agreement.replace(/\r/g, "")]));
+}

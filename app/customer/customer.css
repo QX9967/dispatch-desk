@@ -1,3 +1,5 @@
-.customer-workbench {
+.workbench.customer-workbench {
   display: block;
 }
+.customer-order-form { max-width: 780px; }
+.customer-workbench td { overflow-wrap: anywhere; }

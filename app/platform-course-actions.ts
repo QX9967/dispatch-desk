@@ -2,15 +2,27 @@
 
 import { randomUUID } from "node:crypto";
 import { run, type Result } from "@/lib/action-result";
-import { requireAdmin } from "@/lib/auth";
+import { currentAccount, requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { field, InputError, optionalUrl } from "@/lib/input";
-import { courseDraft, liveCourse } from "@/lib/platform-course";
-import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystems, type CourseContent } from "@/lib/course-content";
+import { courseDraft, courseVersion, liveCourse } from "@/lib/platform-course";
+import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystems, practiceFiles, type CourseContent } from "@/lib/course-content";
 import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
 import { auditPlatform } from "@/lib/platform-audit";
 
 const where = "/admin?view=training";
+
+export async function acceptCourseAgreement(accountId: string, version: number, agreed: boolean) {
+  const actor = await currentAccount();
+  if (!actor || actor.id !== accountId || actor.role === "customer") return { error: "登录状态已变更，请刷新后重试。" };
+  if (agreed !== true) return { error: "请先勾选同意协议。" };
+  if (!Number.isSafeInteger(version) || version < 1 || version > 2147483647) return { error: "课程版本无效。" };
+  const course = actor.role === "admin" ? await courseVersion(version) : await liveCourse();
+  if (!course?.content.agreement?.trim() || course.version !== version) return { error: "课程已更新，请刷新后重新查看协议。" };
+  await (await db()).query(`INSERT INTO course_agreement_acceptances(account_id,course_version)
+    VALUES ($1,$2) ON CONFLICT DO NOTHING`, [actor.id, course.version]);
+  return { files: practiceFiles(course.content) };
+}
 
 async function validateCourseUploads(assets: ReturnType<typeof assetFiles>) {
   const video = assets.get("tutorial_file")?.file;
@@ -35,7 +47,7 @@ export async function saveCourseDraft(_: Result, data: FormData) {
     const title = field(data, "title", "课程名称", 100);
     const intro = field(data, "intro", "课程简介", 1200);
     const tutorial = field(data, "tutorial", "试做要求", 2500);
-    const agreement = field(data, "agreement", "素材使用说明", 2500, true);
+    const agreement = field(data, "agreement", "素材使用与免责协议", 2500, true).replace(/\r\n/g, "\n");
     const urls = {
       tutorial_url: optionalUrl(data,"tutorial_url","教程视频链接"),
       practice_url: optionalUrl(data,"practice_url","练习素材链接"),

@@ -415,6 +415,12 @@ CREATE TABLE IF NOT EXISTS course_draft (
   edited_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS course_version integer REFERENCES course_versions(version);
+CREATE TABLE IF NOT EXISTS course_agreement_acceptances (
+  account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  course_version integer NOT NULL REFERENCES course_versions(version),
+  accepted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id,course_version)
+);
 ALTER TABLE channel_point_issues ADD COLUMN IF NOT EXISTS reference text;
 
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name text;
@@ -455,5 +461,10 @@ END
 $migration$;
 CREATE INDEX IF NOT EXISTS customer_orders_customer_created_idx ON customer_orders(customer_id,created_at DESC,id);
 CREATE INDEX IF NOT EXISTS customer_orders_created_idx ON customer_orders(created_at DESC,id);
+ALTER TABLE customer_orders ADD COLUMN IF NOT EXISTS instructions text;
+ALTER TABLE customer_orders ADD COLUMN IF NOT EXISTS material_url text;
+ALTER TABLE customer_orders ADD COLUMN IF NOT EXISTS self_submitted boolean NOT NULL DEFAULT false;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS customer_order_id uuid REFERENCES customer_orders(id);
+CREATE INDEX IF NOT EXISTS tasks_customer_order_idx ON tasks(customer_order_id) WHERE customer_order_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS submissions_order_recent ON submissions(order_id,created_at DESC,id DESC) WHERE order_id IS NOT NULL;

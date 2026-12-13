@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { BookOpen, FilePenLine } from "lucide-react";
 import { publishCourseDraft, saveCourseDraft } from "@/app/platform-course-actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -16,7 +18,8 @@ const resourceFields = [
   { key: "model", label: "通用模型", file: ".blend" }, { key: "rubric", label: "验收文档", file: ".pdf" },
 ] as const;
 
-function CourseEditor({ content, revision }: { content: CourseContent; revision: string }) {
+async function CourseEditor({ content, revision }: { content: CourseContent; revision: string }) {
+  const agreement = content.agreement?.trim() || (await readFile(join(process.cwd(), "lib/material-agreement.txt"), "utf8")).trim();
   return <>
     <Back href={coursePath()} />
     <AdminHeading title="编辑课程草稿" />
@@ -26,7 +29,9 @@ function CourseEditor({ content, revision }: { content: CourseContent; revision:
         <label>课程名称<input name="title" maxLength={100} required defaultValue={content.title} /></label>
         <label>课程简介<textarea name="intro" rows={3} maxLength={1200} required defaultValue={content.intro} /></label>
         <label>试做要求<textarea name="tutorial" rows={6} maxLength={2500} required defaultValue={content.tutorial} /></label>
-        <label>素材使用说明<textarea name="agreement" rows={3} maxLength={2500} defaultValue={content.agreement} /></label>
+        <label>素材使用与免责协议<textarea name="agreement" rows={12} maxLength={2500} defaultValue={agreement} />
+          <small>发布前请核对各项素材的授权来源和使用范围。每个账号首次查看练习资料时需同意协议，正文变更后需重新确认。</small>
+        </label>
         <h2>课程资源</h2>
         {resourceFields.map(({key,label,file}) => {
           const url = content[`${key}_url`];
