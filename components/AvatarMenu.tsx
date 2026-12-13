@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronDown, LayoutDashboard, LayoutGrid, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LayoutGrid, LogOut, MessageSquarePlus, UserRound } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 import "./avatar-menu.css";
@@ -69,6 +69,7 @@ export function AvatarMenu({ accountId, name, profile, adminLocation }: {
         {profile && <Link href={profile} onClick={close}><UserRound size={17} aria-hidden="true" />个人中心</Link>}
         {adminLocation && adminLocation !== "tasks" && <Link href="/" onClick={close}><LayoutGrid size={17} aria-hidden="true" />任务大厅</Link>}
         {adminLocation && adminLocation !== "admin" && <Link href="/admin" onClick={close}><LayoutDashboard size={17} aria-hidden="true" />管理后台</Link>}
+        {profile && <Link href="/support?type=feedback" onClick={close}><MessageSquarePlus size={17} aria-hidden="true" />功能反馈</Link>}
         <form action={signOut}><button><LogOut size={17} aria-hidden="true" />退出登录</button></form>
       </nav>
     </div>

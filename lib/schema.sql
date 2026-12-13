@@ -469,3 +469,23 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS customer_order_id uuid REFERENCES cus
 CREATE INDEX IF NOT EXISTS tasks_customer_order_idx ON tasks(customer_order_id) WHERE customer_order_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS submissions_order_recent ON submissions(order_id,created_at DESC,id DESC) WHERE order_id IS NOT NULL;
+
+ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'support'
+  CHECK (category IN ('support','feedback'));
+
+CREATE TABLE IF NOT EXISTS operations_mail (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind text NOT NULL CHECK (kind IN ('training','delivery','appeal','materials','support','feedback')),
+  event_id uuid NOT NULL,
+  target_id uuid NOT NULL,
+  recipient text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  attempts integer NOT NULL DEFAULT 0,
+  sent_at timestamptz,
+  failed_at timestamptz,
+  last_error text,
+  UNIQUE (kind,event_id,recipient)
+);
+CREATE INDEX IF NOT EXISTS operations_mail_due ON operations_mail(next_attempt_at,id)
+  WHERE sent_at IS NULL AND failed_at IS NULL;

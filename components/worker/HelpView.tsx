@@ -62,7 +62,8 @@ export function HelpView() {
   const resultCount = visible.reduce((count, topic) => count + topic.questions.length, 0);
 
   return <>
-    <PageHeading title="使用帮助" description="白模制作返修图文问答手册" />
+    <PageHeading title="使用帮助" description="白模制作返修图文问答手册"
+      aside={<Link className="button secondary" href="/support?type=feedback">功能反馈</Link>} />
     <section className="wb-panel help-controls" aria-label="查找问答">
       <label className="help-search"><span><Search size={17} aria-hidden="true" />搜索问答</span>
         <input type="search" value={query} onChange={event => setQuery(event.target.value)}

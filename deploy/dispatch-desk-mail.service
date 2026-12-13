@@ -1,0 +1,22 @@
+[Unit]
+Description=Dispatch Desk operations mail
+After=network-online.target dispatch-desk.service
+Wants=network-online.target
+PartOf=dispatch-desk.service
+
+[Service]
+User=dispatchdesk
+WorkingDirectory=/opt/dispatch-desk/current
+EnvironmentFile=/etc/dispatch-desk/dispatch.env
+EnvironmentFile=/etc/dispatch-desk/notify.env
+ExecStart=/opt/dispatch-node/bin/node scripts/operations-mail.mjs
+Restart=always
+RestartSec=10
+TimeoutStopSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

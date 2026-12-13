@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, CircleHelp, Clapperboard, Coins, LayoutGrid, ListOrdered, LogIn } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Account } from "@/lib/auth";
 import { AvatarMenu } from "@/components/AvatarMenu";
@@ -36,6 +36,7 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
         </Link>)}</nav>
       <nav className="wb-rail-end" aria-label="帮助">
+        <Link href="/support?type=feedback"><MessageSquarePlus size={16} />功能反馈 <ArrowUpRight size={14} /></Link>
         <Link href="/?view=help"><CircleHelp size={16} />使用帮助 <ArrowUpRight size={14} /></Link>
       </nav>
     </aside>

@@ -1,5 +1,6 @@
 "use server";
 
+import { enqueueNotice, finishNotices } from "@/lib/operations-mail";
 import type { File } from "node:buffer";
 import { run, type Result } from "@/lib/action-result";
 import { currentAccount, requireAdmin } from "@/lib/auth";
@@ -33,15 +34,21 @@ export async function submitSupportTicket(_: Result, data: FormData) {
     if (account?.role === "customer") throw new InputError("当前账号没有此操作权限");
     const ticket = id(data);
     const accountId = account?.id ?? null;
+    const category = data.get("category") ?? "support";
+    if (category !== "support" && category !== "feedback") throw new InputError("请选择有效的工单类型");
     const contact = contactField(data);
     const description = field(data, "description", "问题描述", 4000);
     const file = attachment(data);
     const type = file ? await imageType(file) : null;
     const save = file ? await saveAttachment(file) : null;
-    const inserted = await first(sql, `INSERT INTO support_tickets
-      (id,account_id,contact,description,attachment_key,attachment_name,image_type)
-      VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING RETURNING id`,
-    [ticket, accountId, contact, description, save, file?.name ?? null, type]).catch(async error => {
+    const inserted = await sql.transaction(async tx => {
+      const row = await first(tx, `INSERT INTO support_tickets
+        (id,account_id,contact,description,attachment_key,attachment_name,image_type,category)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [ticket, accountId, contact, description, save, file?.name ?? null, type, category]);
+      if (row) await enqueueNotice(tx, { kind: category, targetId: ticket });
+      return row;
+    }).catch(async error => {
       // The write may have reached the database even if the connection failed.
       if (save) await sql.query("SELECT 1 FROM support_tickets WHERE attachment_key=$1", [save])
         .then(result => result.rows.length ? undefined : discardAttachment(save))
@@ -51,7 +58,7 @@ export async function submitSupportTicket(_: Result, data: FormData) {
     if (!inserted) {
       if (save) await discardAttachment(save);
       const existing = await first(sql, `SELECT id FROM support_tickets WHERE id=$1 AND
-        account_id IS NOT DISTINCT FROM $2::uuid AND contact=$3 AND description=$4`, [ticket, accountId, contact, description]);
+        account_id IS NOT DISTINCT FROM $2::uuid AND contact=$3 AND description=$4 AND category=$5`, [ticket, accountId, contact, description, category]);
       if (!existing) throw new InputError("此工单表单已提交，请重新打开后再创建工单");
     }
     return ticketUrl(ticket);
@@ -67,6 +74,7 @@ export async function resolveSupportTicket(_: Result, data: FormData) {
       const updated = await first(tx, `UPDATE support_tickets SET resolution=$2,resolved_at=now(),resolved_by=$3
         WHERE id=$1 AND resolved_at IS NULL RETURNING id`, [ticket, resolution, actor.id]);
       if (!updated) throw new InputError("工单已处理或不存在");
+      await finishNotices(tx, ticket, "support", "feedback");
       await auditPlatform(tx,actor.id,"处理使用帮助工单",ticket);
     });
     return "/admin?view=support&item=" + ticket + "&done=reviewed";

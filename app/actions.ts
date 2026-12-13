@@ -1,5 +1,6 @@
 "use server";
 
+import { enqueueNotice, finishNotices } from "@/lib/operations-mail";
 import { redirect } from "next/navigation";
 import { authenticate, clearSession, currentAccount, loginDestination, requireAccount, requireAdmin } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
@@ -58,8 +59,10 @@ async function recordSubmission(tx: Sql, data: FormData, account: string, order:
     }
   }
   const key = file ? await saveAttachment(file) : null;
-  await tx.query("INSERT INTO submissions(account_id,order_id,url,attachment_key,attachment_name,worker_note,course_version) VALUES($1,$2,$3,$4,$5,$6,$7)",
+  const inserted = await first<{ id: string }>(tx, "INSERT INTO submissions(account_id,order_id,url,attachment_key,attachment_name,worker_note,course_version) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
     [account, order, url, key, file?.name ?? null, note || null, version]);
+  if (!inserted) throw new Error("Missing submission");
+  await enqueueNotice(tx, { kind: order ? "delivery" : "training", submissionId: inserted.id, targetId: order ?? account });
 }
 
 export async function startTraining() {
@@ -110,6 +113,7 @@ export async function reviewTraining(_: Result, data: FormData) {
       }
       await tx.query(`UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),training_scores=$4,training_decision=$5
         WHERE id=$3`, [note || null, actor.id, latest.id, scores, revision ?? decision]);
+      await finishNotices(tx, accountId, "training");
       await auditPlatform(tx,actor.id,approved ? "通过新人试做" : "打回新人试做",accountId,note);
       if (approved) {
         await tx.query("UPDATE accounts SET tier=$1 WHERE id=$2", [decision, accountId]);
@@ -335,9 +339,12 @@ export async function disputeOrder(_: Result, data: FormData) {
     const account = await worker();
     const order = id(data);
     const reason = field(data, "note", "复核说明", 1000);
-    const changed = await first(await db(), `UPDATE orders SET status='disputed',appeal_note=$3,appealed_at=clock_timestamp(),appeal_resolved_at=NULL
-      WHERE id=$1 AND account_id=$2 AND status='rejected' RETURNING id`, [order, account.id, reason]);
-    if (!changed) throw new InputError("当前订单不可申请复核");
+    await (await db()).transaction(async tx => {
+      const changed = await first(tx, `UPDATE orders SET status='disputed',appeal_note=$3,appealed_at=clock_timestamp(),appeal_resolved_at=NULL
+        WHERE id=$1 AND account_id=$2 AND status='rejected' RETURNING id`, [order, account.id, reason]);
+      if (!changed) throw new InputError("当前订单不可申请复核");
+      await enqueueNotice(tx, { kind: "appeal", targetId: order });
+    });
     return `/?view=orders&item=${order}&done=submitted`;
   });
 }
@@ -378,6 +385,7 @@ export async function reviewOrder(_: Result, data: FormData) {
         rework_until=now()+$4::int*interval '1 hour',revision_kind=$6,
         appeal_resolved_at=CASE WHEN status='disputed' THEN now() ELSE appeal_resolved_at END WHERE id=$5`,
       [revision ? "rework" : decision, note || null, actor.id, hours, order, revision]);
+      await finishNotices(tx, order, "delivery", "appeal");
       await auditPlatform(tx,actor.id,row.status === "disputed" ? "处理申诉" : "处理订单审核",order,note);
       if (decision === "approved") {
         await tx.query("INSERT INTO payouts(account_id,order_id,amount_cents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",

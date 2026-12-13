@@ -4,7 +4,7 @@ import { FileDown } from "lucide-react";
 import { resolveSupportTicket } from "@/app/support-actions";
 import { uuid } from "@/lib/input";
 import { dateTime } from "@/lib/records";
-import { supportQueue, supportReference, supportTicket } from "@/lib/support-tickets";
+import { supportQueue, supportReference, supportTicket, ticketCategories } from "@/lib/support-tickets";
 import { ActionForm } from "./ActionForm";
 import { Status } from "./Records";
 import { PartnerPagination, PartnerTable } from "./partner/PartnerPrimitives";
@@ -31,7 +31,7 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
       </div>
       <div className="review-layout">
         <section className="surface body-section">
-          <h2>问题详情</h2>
+          <h2>{ticketCategories[ticket.category]}</h2>
           <p className="meta">联系方式 <strong>{ticket.contact}</strong></p>
           <p className="verbatim">{ticket.description}</p>
           {ticket.attachment_name && <>
@@ -56,14 +56,14 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
 
   const { rows, more } = await supportQueue(active, page);
   return <>
-    <div className="page-heading"><div><h1>工单管理</h1><p>处理从使用帮助提交的问题。</p></div></div>
+    <div className="page-heading"><div><h1>工单管理</h1><p>处理用户求助和功能建议。</p></div></div>
     <nav className="actions ledger-nav" aria-label="工单状态">
       {filters.map(([key, title]) => <Link key={key} href={desk + "&status=" + key} className={key === active ? "button" : "button secondary"}
         aria-current={key === active ? "page" : undefined}>{title}</Link>)}
     </nav>
-    <PartnerTable label="帮助工单" columns={["工单编号", "问题", "提交人", "提交时间", "状态"]}
+    <PartnerTable label="帮助工单" columns={["工单编号", "类型", "问题", "提交人", "提交时间", "状态"]}
       rows={rows.map(row => ({ id: row.id, cells: [
-        <Link href={desk + "&status=" + active + "&item=" + row.id}>{supportReference(row.id)}</Link>,
+        <Link href={desk + "&status=" + active + "&item=" + row.id}>{supportReference(row.id)}</Link>, ticketCategories[row.category],
         row.description.length > 76 ? row.description.slice(0, 76) + "…" : row.description, row.username ?? "游客",
         dateTime(row.created_at), <TicketStatus resolved={Boolean(row.resolved_at)} />,
       ] }))} empty="当前没有符合条件的工单。" />

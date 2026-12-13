@@ -46,3 +46,14 @@ npm start
 4. 付款人进入「发放台账 → 渠道结算」，认领一个链主当前待结算的费用并核对明细。通过微信支付给链主后，在批次页登记流水。链主能看到每条费用所属的批次和结清时间。
 
 已有数据库会在应用进程重启后的首次访问中自动补齐新增表。对外分发招募链接时，请从可公开访问的 HTTPS 地址登录链主页面并复制。
+
+## 运营邮件提醒
+
+在 Web 服务的 `/etc/dispatch-desk/dispatch.env` 中设置 `OPS_MAIL_TO`。可填写多个邮箱，以逗号分隔。修改后重启 `dispatch-desk`，新提交按新名单发送。留空可暂停生成通知。既有待发记录保留提交时的收件人。
+
+邮件进程使用 PostgreSQL，独立运行 `scripts/operations-mail.mjs`。先让 Web 服务完成数据库初始化，再安装 `deploy/dispatch-desk-mail.service`。将 `.env.example` 中的 SMTP 和站点配置单独写进 `/etc/dispatch-desk/notify.env`，仅 root 可读。使用隐式 TLS，发件账号与 SMTP 登录账号一致。开启 `SMTP_DEBUG` 只记录处理状态，不输出认证过程或信件内容。
+
+- 服务每 5 秒检查一次队列，按收件人分别发送。只提醒新待办，重交按新版本提醒。任务交付、培训试做、素材异常、交付申诉、问题求助和功能反馈均带后台链接。
+- 发送失败后分别在 30 秒、2 分钟、10 分钟、30 分钟、1 小时、3 小时和 6 小时后重试。已处理事项会取消未发送的提醒。SMTP 已接收但本地状态未保存时，恢复后可能重复投递。
+- 用 `journalctl -u dispatch-desk-mail` 检查运行状态。持续失败的记录保留在 `operations_mail` 的 `failed_at` 和 `last_error` 中。已发送记录保留 30 天。
+- 加载邮件进程的配置后执行 `node scripts/operations-mail.mjs --verify` 可验证 SMTP 登录，不发邮件。

@@ -1,5 +1,6 @@
 "use server";
 
+import { enqueueNotice, finishNotices } from "@/lib/operations-mail";
 import { auditPlatform } from "@/lib/platform-audit";
 import { requireAccount, requireAdmin } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
@@ -41,8 +42,10 @@ export async function reportMaterial(_: Result, data: FormData) {
         return false;
       }
       const key = file ? await saveAttachment(file) : null;
-      await tx.query(`INSERT INTO material_reports(order_id,previous_status,remaining_ms,location,note,attachment_key,attachment_name)
-        VALUES($1,$2,$3,$4,$5,$6,$7)`, [order, current.status, remaining.ms, location || null, note, key, file?.name ?? null]);
+      const report = await first<{ id: string }>(tx, `INSERT INTO material_reports(order_id,previous_status,remaining_ms,location,note,attachment_key,attachment_name)
+        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [order, current.status, remaining.ms, location || null, note, key, file?.name ?? null]);
+      if (!report) throw new Error("Missing material report");
+      await enqueueNotice(tx, { kind: "materials", targetId: report.id });
       await tx.query("UPDATE orders SET status='material_review' WHERE id=$1", [order]);
       return true;
     });
@@ -69,6 +72,7 @@ export async function reviewMaterial(_: Result, data: FormData) {
       await tx.query(`UPDATE orders SET status=$2,
         due_at=CASE WHEN $2='material_void' THEN due_at ELSE clock_timestamp()+$3::int*interval '1 millisecond' END
         WHERE id=$1`, [current.id, verdict === "void" ? "material_void" : report.previous_status, report.remaining_ms]);
+      await finishNotices(tx, reportId, "materials");
       await auditPlatform(tx,actor.id,"处理素材异常",reportId,reply);
     });
     return "/admin?view=materials&item="+reportId+"&done=reviewed";
