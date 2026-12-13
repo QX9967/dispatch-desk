@@ -58,7 +58,7 @@ export function PartnerShell({ account, channel, active, bands, children }: {
         <div className="wb-crumb"><Link href="/partner" aria-label="数渡渠道商工作台">
           <span>渠道商工作台</span><Image src="/workbench/mark.png" alt="" width={28} height={27} />
         </Link><ChevronRight size={14} aria-hidden="true" /><strong>{active === "account" ? "个人中心" : navigation.find(tab => tab.id === active)?.title}</strong></div>
-        <AvatarMenu name={account.display_name ?? channel ?? account.username} profile="/partner?view=account" />
+        <AvatarMenu accountId={account.id} name={account.display_name ?? channel ?? account.username} profile="/partner?view=account" />
       </header>
       <main id="content" className="wb-content">{children}</main>
     </div>

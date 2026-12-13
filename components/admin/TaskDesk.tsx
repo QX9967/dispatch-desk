@@ -1,3 +1,4 @@
+import { NumberField } from "@/components/NumberSearch";
 import Link from "next/link";
 import { Film, Plus } from "lucide-react";
 import { deleteTaskDraft, saveTask, setTaskAvailability } from "@/app/actions";
@@ -28,7 +29,6 @@ function taskState(task: Task) {
 }
 
 const taskPath = (item?: string, edit?: string) => adminHref("tasks",{item,edit});
-const reference = (task: Task) => task.display_number ?? orderNumber(task.id);
 const video = (url: string) => /\.mp4(?:[?#]|$)/i.test(url);
 
 function DeleteDraft({ task }: { task: Task }) {
@@ -99,7 +99,7 @@ async function TaskDetail({ task }: { task: Task }) {
     [task.id])).rows;
   return <>
     <Back href={taskPath()} />
-    <AdminHeading title={task.title} summary={"任务编号 " + reference(task)}>
+    <AdminHeading title={task.title} summary={"任务编号 " + task.code}>
       <Status value={state === "live" ? "approved" : "pending"} label={states[state]} />
       <Link className="button" href={taskPath(task.id,"yes")}>{task.is_draft ? "编辑与发布" : "编辑任务"}</Link>
       {task.is_draft && <DeleteDraft task={task} />}
@@ -144,20 +144,21 @@ export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }
     return args.edit === "yes" ? <TaskEditor task={task} /> : <TaskDetail task={task} />;
   }
   const status = typeof args.status === "string" && Object.hasOwn(states,args.status) ? args.status : "";
-  const { rows:tasks, more } = await platformTaskPage(status,page);
+  const { rows:tasks, more } = await platformTaskPage(status,page, args.q);
   return <>
     <AdminHeading title="任务管理" summary="创建草稿、发布任务并查看交付进度。"><Link className="button" href={taskPath("new")}><Plus size={17} aria-hidden="true" />新建任务</Link></AdminHeading>
     <FilterTheme><AdminFilters view="tasks">
+      <NumberField value={args.q} />
       <FilterSelect name="status" label="任务状态" initial={status} options={{"":"全部状态",...states}} />
     </AdminFilters></FilterTheme>
     <AdminTable label="任务列表" empty="没有符合条件的任务。" columns={["任务编号", "任务名称", "状态", "时长", "剩余名额", "领取截止", "操作"]}
-      rows={tasks.map(task => ({id:task.id,cells:[reference(task),<strong>{task.title}</strong>,
+      rows={tasks.map(task => ({id:task.id,cells:[task.code,<strong>{task.title}</strong>,
         <Status value={task.state === "live" ? "approved" : "pending"} label={states[task.state]} />,
         task.duration_seconds ? task.duration_seconds + " 秒" : "—", task.is_draft ? "—" : task.remaining + " / " + task.capacity,
         dateTime(task.claim_until),<div className="actions">
           <Link className="adm-link" href={taskPath(task.id)}>{task.is_draft ? "查看草稿" : "查看"}</Link>
           {task.is_draft && <DeleteDraft task={task} />}
         </div>]}))} />
-    <AdminPages view="tasks" params={{status}} page={page} more={more} />
+    <AdminPages view="tasks" params={{q:args.q,status}} page={page} more={more} />
   </>;
 }

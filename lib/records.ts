@@ -1,14 +1,18 @@
+import { numberKey } from "./number-search";
 import { db, first } from "./db";
 import type { revisionKind } from "./revisions";
 import type { TaskTerms } from "./task-terms";
 
+// All task queries use alias t. For older tasks use the original hall number.
+export const taskCodeSql = "'WM–' || coalesce(t.display_number,upper(left(t.id::text,8)))";
+
 export type Settings = { tutorial: string; tutorial_url: string | null; practice_url: string | null; rubric_url: string | null; support_wechat: string | null; bonus_cents: number; bonus_hours: number };
 export type Task = TaskTerms & { id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; capacity: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null;
-  is_draft: boolean; display_number: string | null; in_progress: boolean; customer_order_id: string | null };
-export type Order = { id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: ReturnType<typeof revisionKind>; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
+  is_draft: boolean; code: string; display_number: string | null; in_progress: boolean; customer_order_id: string | null };
+export type Order = { code: string; id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: ReturnType<typeof revisionKind>; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
 export type Submission = { id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
   reviewed_at: Date | null; revision_kind: ReturnType<typeof revisionKind>; training_scores: number[] | null; training_decision: string | null; course_version: number | null };
-export type Payout = { id: string; order_id: string | null; title: string | null; amount_cents: number; point_tenths: number | null; status: string; username?: string; handled_by: string | null; handler: string | null; paid_at: Date | null; reference: string | null; created_at: Date };
+export type Payout = { code: string | null; id: string; order_id: string | null; title: string | null; amount_cents: number; point_tenths: number | null; status: string; username?: string; handled_by: string | null; handler: string | null; paid_at: Date | null; reference: string | null; created_at: Date };
 
 export async function settings() {
   const row = await first<Settings>(await db(), "SELECT * FROM settings WHERE id=1");
@@ -16,7 +20,7 @@ export async function settings() {
   return row;
 }
 
-const taskSelect = `SELECT t.*, greatest(0,t.capacity-(SELECT count(*)::int FROM orders o
+const taskSelect = `SELECT t.*, ${taskCodeSql} AS code, greatest(0,t.capacity-(SELECT count(*)::int FROM orders o
     WHERE o.task_id=t.id AND o.status NOT IN ('cancelled','expired'))) AS remaining,
     EXISTS (SELECT 1 FROM orders o WHERE o.task_id=t.id AND o.status IN ('inspection','claimed','material_review','pending','rework','disputed')) AS in_progress,
     (SELECT id FROM orders WHERE task_id=t.id AND account_id=$1 AND status<>'expired') AS my_order
@@ -29,7 +33,7 @@ export async function taskList(accountId: string | null, admin = false, taskId: 
 
 export type AdminTaskState = "draft" | "claimed" | "paused" | "closed" | "live";
 
-export async function platformTaskPage(state: string, page: number, size = 40) {
+export async function platformTaskPage(state: string, page: number, query = "", size = 40) {
   const { rows } = await (await db()).query<Task & { state: AdminTaskState }>(`
     SELECT * FROM (
       SELECT t.*, CASE
@@ -39,8 +43,9 @@ export async function platformTaskPage(state: string, page: number, size = 40) {
         WHEN remaining<=0 OR claim_until<=now() THEN 'closed'
         ELSE 'live' END AS state
       FROM (${taskSelect}) t
-    ) items WHERE $2='' OR state=$2
-    ORDER BY created_at DESC,id LIMIT $3 OFFSET $4`,[null,state,size+1,(page-1)*size]);
+    ) items WHERE ($2='' OR state=$2) AND ($5='' OR position($5 IN items.code)>0
+      OR EXISTS (SELECT 1 FROM orders claim WHERE claim.task_id=items.id AND position($5 IN upper(left(claim.id::text,8)))>0))
+    ORDER BY created_at DESC,id LIMIT $3 OFFSET $4`,[null,state,size+1,(page-1)*size,numberKey(query)]);
   return {rows:rows.slice(0,size),more:rows.length>size};
 }
 
@@ -52,9 +57,9 @@ export async function history(accountId: string, orderId: string | null) {
 }
 
 export async function payoutList(accountId: string | null) {
-  return (await (await db()).query<Payout>(`SELECT p.*,o.title,o.point_tenths,a.username,h.username AS handler FROM payouts p
+  return (await (await db()).query<Payout>(`SELECT p.*,${taskCodeSql} AS code,o.title,o.point_tenths,a.username,h.username AS handler FROM payouts p
     JOIN accounts a ON a.id=p.account_id LEFT JOIN accounts h ON h.id=p.handled_by
-    LEFT JOIN orders o ON o.id=p.order_id
+    LEFT JOIN orders o ON o.id=p.order_id LEFT JOIN tasks t ON t.id=o.task_id
     WHERE ($1::uuid IS NULL OR p.account_id=$1) AND ($1::uuid IS NOT NULL OR p.amount_cents>0)
     ORDER BY p.status='paid',p.created_at DESC`, [accountId])).rows;
 }

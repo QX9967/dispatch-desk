@@ -1,3 +1,6 @@
+import { NumberSearch } from "@/components/NumberSearch";
+import { matchesNumber, numberKey } from "@/lib/number-search";
+import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { disputeOrder, submitOrder } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -21,7 +24,7 @@ const filters = [
 const working = (order: Order) => order.status === "rework" ? "待" + revisionAction(order.revision_kind)
   : order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
 
-export async function OrdersView({ accountId, item, filter, justSubmitted }: { accountId: string; item?: string; filter?: string; justSubmitted?: boolean }) {
+export async function OrdersView({ accountId, item, filter, query, justSubmitted }: { query: string; accountId: string; item?: string; filter?: string; justSubmitted?: boolean }) {
   const orders = await workerOrders(accountId);
   const selected = orders.find(order => order.id === item);
   if (item !== undefined) {
@@ -29,16 +32,19 @@ export async function OrdersView({ accountId, item, filter, justSubmitted }: { a
       <><BackLink href={home}>我的任务</BackLink><Empty>找不到该任务。</Empty></>;
   }
   const active = filters.find(group => group.id === filter) ?? filters[0];
-  const visible = active.statuses ? orders.filter(order => active.statuses.includes(order.status)) : orders;
+  const key = numberKey(query);
+  const visible = orders.filter(order => (!active.statuses || active.statuses.includes(order.status)) &&
+    matchesNumber(key, order.code, order.id));
   return <>
     <PageHeading title="我的任务" description="查看素材状态、交付截止和审核结果。"
       aside={<Link className="button secondary" href="/?view=tasks">去任务大厅</Link>} />
+    <NumberSearch view="orders" query={query} filter={active.id} />
     <FilterLinks label="筛选任务" items={filters.map(group => ({
-      title: group.title, href: group.id ? `${home}&filter=${group.id}` : home, active: active.id === group.id,
+      title: group.title, href: `${home}&filter=${group.id}&q=${encodeURIComponent(query)}`, active: active.id === group.id,
     }))} />
     {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map(order =>
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
-        <div><small className="mono">本单 {orderNumber(order.id)}</small><h2>{order.title}</h2>
+        <div><small className="mono"><TaskNumbers code={order.code} orderId={order.id} /></small><h2>{order.title}</h2>
           <p className="meta">{order.status === "material_review" ? "交付计时已暂停" :
             `${order.status === "rework" ? revisionAction(order.revision_kind) : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
@@ -87,8 +93,8 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
         <section className="wb-panel">
           <h2>本单约定</h2>
           <Facts rows={[
-            ["领取编号", <CopyNumber value={order.id} display={orderNumber(order.id)} label="领取编号" />],
-            ["任务编号", <span className="mono">WM–{orderNumber(order.task_id)}</span>],
+            ["任务编号", <CopyNumber value={order.code} label="任务编号" />],
+            ["领取编号", <CopyNumber value={orderNumber(order.id)} label="领取编号" />],
             ["领取时间", dateTime(order.created_at)],
             ...(order.duration_seconds && order.point_tenths !== null ? [
               ["视频时长", `${order.duration_seconds} 秒`],

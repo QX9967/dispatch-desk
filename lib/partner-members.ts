@@ -1,3 +1,4 @@
+import { taskCodeSql } from "./records";
 import { db, first } from "./db";
 import { uuid } from "./input";
 import { referralsPageSize } from "./recruiting";
@@ -11,7 +12,8 @@ export const trainingStates = {
   approved: "已通过",
 } as const;
 export type TrainingState = keyof typeof trainingStates;
-export const memberStages = { training: "待完成培训", first: "已通过待首单", active: "近 7 天有交付" } as const;
+export const memberStages = { training: "待学员提交", review: "待平台审核", first: "已通过待首单", active: "近 7 天有交付" } as const;
+const needsSubmission = "training_status IN ('new','learning','rework')";
 export const rateFilters = { full: "100%", high: "80% 至不足 100%", low: "低于 80%", none: "暂无样本" } as const;
 export const memberDateFields = { registered: "注册时间", approved: "培训通过时间", accepted: "最近正式验收" } as const;
 
@@ -111,7 +113,7 @@ export async function partnerMembers(owner: string, args: QueryArgs, page: numbe
   const level = f.level ? Number(f.level) : null;
   const result = f.window.reversed ? { rows: [] } : await (await db()).query<ChannelMember>(`${members}
     SELECT * FROM members WHERE (${memberSearch}) AND ($4='' OR training_status=$4)
-    AND CASE $5 WHEN 'training' THEN training_status<>'approved'
+    AND CASE $5 WHEN 'training' THEN ${needsSubmission} WHEN 'review' THEN training_status='pending'
       WHEN 'first' THEN training_status='approved' AND first_accepted_at IS NULL WHEN 'active' THEN has_recent_delivery ELSE true END
     AND CASE $6 WHEN 'yes' THEN first_accepted_at IS NOT NULL WHEN 'no' THEN first_accepted_at IS NULL ELSE true END
     AND CASE $7 WHEN 'full' THEN final_seconds>0 AND passed_seconds=final_seconds
@@ -150,13 +152,13 @@ export async function partnerMember(owner: string, member: string) {
   return first<ChannelMember>(await db(), `${members} SELECT * FROM members`, [owner, member]);
 }
 
-type MemberOrder = { id: string; title: string; status: string; seconds: number; date: Date; has_commission: boolean };
+type MemberOrder = { code: string; id: string; title: string; status: string; seconds: number; date: Date; has_commission: boolean };
 type MemberVersion = { id: string; created_at: Date; reviewed_at: Date | null; review_note: string | null; training_scores: number[] | null; training_decision: string | null };
 
 export async function memberOrders(member: ChannelMember, page: number) {
-  const result = await (await db()).query<MemberOrder>(`SELECT o.id,o.title,o.status,o.duration_seconds AS seconds,
+  const result = await (await db()).query<MemberOrder>(`SELECT o.id,${taskCodeSql} AS code,o.title,o.status,o.duration_seconds AS seconds,
     coalesce(o.resolved_at,o.created_at) AS date,a.order_id IS NOT NULL AS has_commission
-    FROM orders o LEFT JOIN channel_acceptances a ON a.order_id=o.id
+    FROM orders o JOIN tasks t ON t.id=o.task_id LEFT JOIN channel_acceptances a ON a.order_id=o.id
     WHERE o.account_id=$1 AND o.duration_seconds>0 AND o.status IN ('approved','rejected')
     ORDER BY date DESC,o.id LIMIT $2 OFFSET $3`, [member.id, referralsPageSize + 1, (page - 1) * referralsPageSize]);
   return { rows: result.rows.slice(0, referralsPageSize), more: result.rows.length > referralsPageSize };
@@ -168,12 +170,13 @@ export async function memberVersions(member: ChannelMember) {
 }
 
 export async function partnerActivity(owner: string, days: "week" | "month" | "all") {
-  return (await first<{ registered: number; joined: number; training: number; first: number; recent: number }>(await db(), `
+  return (await first<{ registered: number; joined: number; training: number; review: number; first: number; recent: number }>(await db(), `
     ${members}
     SELECT count(*)::int AS registered,count(*) FILTER (WHERE $3='all' OR joined_at >= CASE $3
       WHEN 'month' THEN date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'
       ELSE (date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai')-interval '6 days') AT TIME ZONE 'Asia/Shanghai' END)::int AS joined,
-      count(*) FILTER (WHERE training_status<>'approved')::int AS training,
+      count(*) FILTER (WHERE ${needsSubmission})::int AS training,
+      count(*) FILTER (WHERE training_status='pending')::int AS review,
       count(*) FILTER (WHERE training_status='approved' AND first_accepted_at IS NULL)::int AS first,
       count(*) FILTER (WHERE has_recent_delivery)::int AS recent FROM members`, [owner, null, days]))!;
 }

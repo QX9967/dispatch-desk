@@ -1,3 +1,6 @@
+import { NumberField } from "@/components/NumberSearch";
+import { TaskNumbers } from "@/components/TaskNumbers";
+import { CopyNumber } from "@/components/worker/CopyNumber";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Status } from "@/components/Records";
@@ -24,8 +27,9 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
       <Link aria-current={status === "issued" ? "page" : undefined} href={pointsPath + "&state=issued"}><span>已兑换</span><strong>{pointLabel(totals.issued)}</strong></Link>
     </nav>
     <FilterTheme>
-      <form action="/partner" method="get" className="partner-filters wb-panel" key={JSON.stringify([kind, status, window.from, window.to])}>
+      <form action="/partner" method="get" className="partner-filters wb-panel" key={JSON.stringify([args.q, kind, status, window.from, window.to])}>
         <input type="hidden" name="view" value="points" />
+        <NumberField value={args.q} />
         <FilterSelect name="type" label="流水类型" initial={kind} options={{ "": "全部类型", commission: "任务提成", reward: "达标奖励" }} />
         <FilterSelect name="state" label="兑换状态" initial={status} options={{ all: "全部状态", pending: "待兑换", issued: "已兑换" }} />
         <FilterDates from={window.from} to={window.to} />
@@ -36,8 +40,9 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
     <PartnerTable label="渠道积分流水" columns={["验收时间", "类型", "来源", "有效秒数", "积分", "兑换状态", "明细"]}
       rows={rows.map(line => ({ id: line.order_id + ":" + line.milestone, cells: [
         briefDate(line.accepted_at), channelPointType(line.milestone),
-        line.milestone ? "团队满 " + line.milestone + " 秒" :
-          <Link href={"/partner?view=members&member=" + line.account_id}>{line.username} · {orderNumber(line.order_id)}</Link>,
+        <div>{line.milestone ? "团队满 " + line.milestone + " 秒" :
+          <Link href={"/partner?view=members&member=" + line.account_id}>{line.username}</Link>}
+          <p className="meta"><TaskNumbers code={line.code} orderId={line.order_id} /></p></div>,
         line.milestone ? "—" : line.seconds + " 秒", <strong className="partner-number">+{pointLabel(line.point_tenths)}</strong>,
         <Status value={line.issued_at ? "paid" : "unpaid"} />, <Link className="external" href={channelPointPath(line.order_id, line.milestone)}>查看明细</Link>,
       ] }))} empty="没有符合当前条件的积分流水。" />
@@ -55,7 +60,7 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
   return <>
     <BackLink href={pointsPath}>返回积分明细</BackLink>
     <PageHeading title={milestone ? "达标奖励明细" : "任务提成计算"}
-      description={briefDate(entry.accepted_at) + " · " + orderNumber(id)} aside={<Status value={entry.issued_at ? "paid" : "unpaid"} />} />
+      description={briefDate(entry.accepted_at)} aside={<Status value={entry.issued_at ? "paid" : "unpaid"} />} />
     <div className="partner-split">
       <section className="wb-panel">
         <h2>团队累计达标秒数</h2>
@@ -78,7 +83,9 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
         <section className="wb-panel">
           <h2>来源任务</h2>
           <Facts rows={[
-            ["正式任务", entry.title], ["领取编号", orderNumber(id)],
+            ["正式任务", entry.title],
+            ["任务编号", <CopyNumber label="任务编号" value={entry.code} />],
+            ["领取编号", <CopyNumber label="领取编号" value={orderNumber(id)} />],
             ["贡献学员", <Link href={"/partner?view=members&member=" + entry.account_id}>{entry.username}</Link>],
             ["本单有效时长", entry.seconds + " 秒"],
             ["兑换时间", briefDate(entry.issued_at)],

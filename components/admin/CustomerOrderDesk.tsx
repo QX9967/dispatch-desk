@@ -24,7 +24,7 @@ async function OrderTasks({ order }: { order: string }) {
     <div className="adm-section-title"><h2>制作任务</h2></div>
     <AdminTable label="关联的制作任务" columns={["任务编号", "任务名称", "制作进度"]} empty="尚未关联制作任务。可在新建或编辑任务时选择此订单。"
       rows={tasks.map(task => ({ id: task.id, cells: [
-        task.display_number ?? orderNumber(task.id),
+        task.code,
         <Link className="adm-link" href={adminHref("tasks", { item: task.id })}>{task.title}</Link>, task.progress,
       ] }))} />
   </section>;

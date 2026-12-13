@@ -51,7 +51,7 @@ export function AdminShell({ account, view, children, message }: { account: Acco
         <MobileAdminMenu>
           <Nav active={active} />
         </MobileAdminMenu>
-        <AvatarMenu name={name} profile="/?view=account" adminLocation="admin" />
+        <AvatarMenu accountId={account.id} name={name} profile="/?view=account" adminLocation="admin" />
       </header>
       <main className="adm-main" id="admin-content">
         {message && <p className="notice success" role="status">{message}</p>}

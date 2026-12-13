@@ -421,6 +421,7 @@ CREATE TABLE IF NOT EXISTS course_agreement_acceptances (
   accepted_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (account_id,course_version)
 );
+ALTER TABLE course_agreement_acceptances ADD COLUMN IF NOT EXISTS agreement_text text;
 ALTER TABLE channel_point_issues ADD COLUMN IF NOT EXISTS reference text;
 
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name text;

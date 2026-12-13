@@ -4,7 +4,7 @@ import { submitTraining } from "@/app/actions";
 import { External, Status } from "@/components/Records";
 import { currentAccount, type Account } from "@/lib/auth";
 import { practiceFiles, type CourseContent } from "@/lib/course-content";
-import { acceptedAgreement, liveCourse } from "@/lib/platform-course";
+import { acceptedAgreement, courseAgreement, liveCourse } from "@/lib/platform-course";
 import { db, first } from "@/lib/db";
 import { dateTime, history, money, settings, type Settings } from "@/lib/records";
 import { referralLabel, workerReferral } from "@/lib/recruiting";
@@ -29,7 +29,7 @@ async function CourseResources({ config, course, version, account }: {
   const actor = account ?? await currentAccount();
   if (!actor) return null;
   const downloads = practiceFiles({ ...config, model_url: course?.model_url });
-  const agreement = course?.agreement?.trim() ?? "";
+  const agreement = await courseAgreement(course);
   const needsAgreement = version && agreement && !await acceptedAgreement(actor.id, agreement);
   return <section className="wb-section" id="course-resources">
     <div className="wb-section-head"><h2>课程资源</h2><p>项目 1 · 白模动作校正</p></div>
@@ -37,7 +37,7 @@ async function CourseResources({ config, course, version, account }: {
       <article className="wb-panel"><PackageOpen size={21} aria-hidden="true" />
         <div><h3>练习资料</h3><p>工程、原片、白模与对比视频</p></div>
         {downloads.some(({ url }) => url) ?
-          <PracticeDownloads key={actor.id + ":" + (version ?? agreement)} accountId={actor.id}
+          <PracticeDownloads key={actor.id + ":" + version + ":" + agreement} accountId={actor.id}
             version={version} agreement={agreement} initialFiles={needsAgreement ? null : downloads} />
           : <small>练习素材待发布</small>}
       </article>

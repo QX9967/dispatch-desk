@@ -1,3 +1,4 @@
+import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { reviewOrder, reviewTraining } from "@/app/actions";
@@ -84,7 +85,7 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
       <PendingReviewNav kind={queueKind} id={item.id} />
     </div>
     <div className="page-heading">
-      <div><h1>{item.title}</h1><p className="meta">{kind} · {item.username} · {order?.team ?? channel ?? "直属成员"} · <span className="mono">{order?.code ?? item.id.slice(0,8).toUpperCase()}</span></p></div>
+      <div><h1>{item.title}</h1><p className="meta">{kind} · {item.username} · {order?.team ?? channel ?? "直属成员"} · {order ? <TaskNumbers code={order.code} orderId={order.id} copy /> : <span className="mono">{item.id.slice(0,8).toUpperCase()}</span>}</p></div>
       <div className="actions">
         {item.point_tenths !== null ? <strong className="money">{pointLabel(item.point_tenths)}</strong> :
           item.amount_cents !== null && <span className="meta">兑换金额 {money(item.amount_cents)}</span>}
@@ -94,7 +95,8 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     <div className="review-detail">
       <section className="surface body-section" aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">{training ? "试做材料" : "本次审核材料"}</h2>
-        <ReviewVideos original={original} comparison={comparison} />
+        <ReviewVideos key={latest?.id} original={original} comparison={comparison}
+          archive={latest?.attachment_name && /\.zip$/i.test(latest.attachment_name) ? "/files/" + latest.id : undefined} />
         {item.requirements && <><h2>交付要求</h2><p className="verbatim">{item.requirements}</p></>}
         {pinned && <p className="meta">提交使用课程 V{pinned}</p>}
         {rubric && <External url={rubric}>查看培训交付要求</External>}
@@ -119,6 +121,11 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     </div>
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>
+      {records.slice(1).map((record, index) => record.attachment_name && /\.zip$/i.test(record.attachment_name) &&
+        <details key={record.id}>
+          <summary>查看第 {records.length - index - 1} 次提交的视频 · {dateTime(record.created_at)}</summary>
+          <ReviewVideos original={original} archive={"/files/" + record.id} />
+        </details>)}
       {records.length ? <SubmissionHistory records={records} /> : <Empty>当前没有提交记录。</Empty>}
     </section>
   </>;

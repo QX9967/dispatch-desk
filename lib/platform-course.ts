@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { db, first, type Sql } from "./db";
 import type { CourseContent } from "./course-content";
 
@@ -25,9 +27,14 @@ export async function courseVersion(version: number) {
     FROM course_versions v LEFT JOIN accounts a ON a.id=v.published_by WHERE version=$1`, [version]);
 }
 
+// Published courses predating the agreement field retain their original version.
+export async function courseAgreement(content?: CourseContent) {
+  return content?.agreement?.trim() || (await readFile(join(process.cwd(), "lib/material-agreement.txt"), "utf8")).trim();
+}
+
 export async function acceptedAgreement(accountId: string, agreement: string) {
   return Boolean(await first(await db(), `SELECT 1 FROM course_agreement_acceptances a
     JOIN course_versions v ON v.version=a.course_version
-    WHERE a.account_id=$1 AND replace(v.content->>'agreement',chr(13),'')=$2 LIMIT 1`,
+    WHERE a.account_id=$1 AND replace(coalesce(a.agreement_text,v.content->>'agreement'),chr(13),'')=$2 LIMIT 1`,
   [accountId, agreement.replace(/\r/g, "")]));
 }

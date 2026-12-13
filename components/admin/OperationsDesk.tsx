@@ -1,3 +1,5 @@
+import { NumberField } from "@/components/NumberSearch";
+import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { BookOpenCheck, CircleAlert, ClipboardCheck, Gavel, Plus } from "lucide-react";
 import { operationsQueue, operationsStats, queueCounts, queueLink, queueTypes, type QueueEntry, type QueueType } from "@/lib/admin-review";
@@ -20,7 +22,7 @@ function waitSince(value: Date) {
 
 function QueueTable({ rows }: { rows: QueueEntry[] }) {
   return <AdminTable label="审核记录" empty="没有符合条件的审核记录。" columns={["任务 / 申请","类型","成员 / 渠道","提交时间","等待时长","状态","操作"]}
-    rows={rows.map(row => ({ id: row.kind + row.id, cells: [<div><strong>{row.title}</strong><div className="meta">{row.code}</div></div>, queueTypes[row.kind],
+    rows={rows.map(row => ({ id: row.kind + row.id, cells: [<div><strong>{row.title}</strong><div className="meta">{row.order_id ? <TaskNumbers code={row.code} orderId={row.order_id} /> : row.code}</div></div>, queueTypes[row.kind],
       <div>{row.username}<div className="meta">{row.team}</div></div>, dateTime(row.date),row.pending ? waitSince(row.date) : "—", <Status value={row.pending ? "pending" : "approved"} label={row.pending ? "待处理" : "已处理"} />,
       <Link className="adm-link" href={queueLink(row)}>{row.pending ? "处理" : "查看"}</Link>] }))} />;
 }
@@ -60,15 +62,16 @@ export async function OperationsDesk() {
 export async function ReviewQueueDesk({ args, page }: { args: AdminArgs; page: number }) {
   const type = typeof args.type === "string" && Object.hasOwn(queueTypes, args.type) ? args.type as QueueType : null;
   const state = args.status === "handled" || args.status === "all" ? args.status : "pending";
-  const { rows, more } = await operationsQueue(type, state, page);
+  const { rows, more } = await operationsQueue(type, state, page, 40, args.q);
   return <>
     <AdminHeading title="审核中心" summary="查看待处理申请、验收反馈和历史记录。" />
-    <AdminTabs label="审核分类" active={type ?? ""} tabs={[{ id:"", label:"全部", href:adminHref("review",{status:state}) },
-      ...Object.entries(queueTypes).map(([id,label]) => ({id,label,href:adminHref("review",{type:id,status:state})}))]} />
+    <AdminTabs label="审核分类" active={type ?? ""} tabs={[{ id:"", label:"全部", href:adminHref("review",{status:state,q:args.q}) },
+      ...Object.entries(queueTypes).map(([id,label]) => ({id,label,href:adminHref("review",{type:id,status:state,q:args.q})}))]} />
     <FilterTheme><AdminFilters view="review" params={type ? { type } : {}}>
+      <NumberField value={args.q} />
       <FilterSelect name="status" label="处理状态" initial={state} options={{pending:"待处理",handled:"已处理",all:"全部状态"}} />
     </AdminFilters></FilterTheme>
     <QueueTable rows={rows} />
-    <AdminPages view="review" params={{ type:type ?? undefined,status:state }} page={page} more={more} />
+    <AdminPages view="review" params={{q:args.q, type:type ?? undefined,status:state }} page={page} more={more} />
   </>;
 }

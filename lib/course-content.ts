@@ -44,6 +44,8 @@ export function missingCourseRequirements(content: CourseContent) {
   return [
     ["全流程教程视频", content.tutorial_url],
     ["练习 ZIP", content.practice_url],
+    ["通用模型（BLEND）", content.model_url],
+    ["验收原则（PDF）", content.rubric_url],
     ["试做要求", content.tutorial],
   ].filter(([, value]) => !value?.trim()).map(([label]) => label);
 }

@@ -1,3 +1,4 @@
+import { taskCodeSql } from "./records";
 import { db, first, type Sql } from "./db";
 import { InputError, uuid } from "./input";
 import { referralsPageSize } from "./recruiting";
@@ -31,11 +32,11 @@ export async function customerOrder(customer: string, order: string) {
     WHERE o.customer_id=$1 AND o.id=$2`, [customer, order]);
 }
 
-type TaskSummary = { id: string; title: string; display_number: string | null };
+type TaskSummary = { id: string; title: string; code: string };
 
 export async function linkedTasks(order: string, customer: string | null) {
   return (await (await db()).query<TaskSummary & { progress: string }>(`
-    SELECT t.id,t.title,t.display_number,CASE
+    SELECT t.id,t.title,${taskCodeSql} AS code,CASE
       WHEN t.is_draft THEN '草稿'
       WHEN stats.approved >= t.capacity THEN '已验收'
       WHEN stats.working > 0 THEN '制作中'

@@ -27,7 +27,7 @@ export function AdminFilters({ view, params = {}, children }: {
     {Object.entries(params).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
     {children}
     <button className="button"><ListFilter size={16} aria-hidden="true" /> 筛选</button>
-    <Link className="button secondary" href={adminHref(view, params)}>重置</Link>
+    <a className="button secondary" href={adminHref(view, params)}>重置</a>
   </form>;
 }
 

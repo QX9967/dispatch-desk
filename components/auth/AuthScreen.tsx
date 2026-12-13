@@ -10,6 +10,7 @@ import { signIn, switchForRegistration } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PasswordField } from "./PasswordField";
 import { LoginForm } from "./LoginForm";
+import { ContinueWork } from "./ContinueWork";
 import { AuthLayout } from "./AuthLayout";
 
 export async function AuthScreen({ register = false, referral, task, learn, passwordReset }: {
@@ -23,6 +24,7 @@ export async function AuthScreen({ register = false, referral, task, learn, pass
   const validReferral = channel && uuid(referral);
   const validTask = !register && uuid(task) ? task : null;
   const identity = account && accountRoles[account.role];
+  const resume = account && <ContinueWork accountId={account.id} role={account.role} home={accountHome(account.role)} />;
   const fields = <>
     {register && <input type="hidden" name="mode" value="register" />}
     {validTask && <input type="hidden" name="task" value={validTask} />}
@@ -48,7 +50,7 @@ export async function AuthScreen({ register = false, referral, task, learn, pass
     {passwordReset && <p className="notice success" role="status">密码已更新，请使用新密码登录。</p>}
     {referred && !validReferral ? <div className="auth-unavailable">
       <p className="notice warning">这条招募链接已停用或无效，请向邀请人索取有效链接。</p>
-      <Link className="button secondary" href={account ? accountHome(account.role) : "/register"}>{account ? "继续当前工作" : "通过普通入口注册"}</Link>
+      {resume || <Link className="button secondary" href="/register">通过普通入口注册</Link>}
     </div> : account && validReferral ? <div className="auth-unavailable">
       <dl className="wb-facts auth-invite-facts">
         <div><dt>当前身份</dt><dd>{account.username} · {identity}</dd></div>
@@ -56,7 +58,7 @@ export async function AuthScreen({ register = false, referral, task, learn, pass
       </dl>
       <p className="form-note">切换会退出当前账号，并继续使用这条渠道邀请注册。</p>
       <div className="actions">
-        <Link className="button secondary" href={accountHome(account.role)}>继续当前工作</Link>
+        {resume}
         <ActionForm action={switchForRegistration}>
           <input type="hidden" name="referral" value={referral} />
           <button className="button">切换账号注册</button>

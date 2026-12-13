@@ -27,6 +27,7 @@
 .adm-tabs a[aria-current] { color: var(--text-strong); border-color: var(--border-strong); background: var(--brand-weak); }
 .adm-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 12px; margin-bottom: 14px; }
 .adm-filters .partner-filter-field { min-width: 115px; flex: 1 1 125px; }
+.adm-member-search { flex: 1 1 170px; }
 .adm-section { margin-top: 20px; }
 .adm-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
 .adm-section-title h2 { margin: 0; }
@@ -79,6 +80,9 @@
   .adm-filters .partner-filter-field { flex: 1 1 42%; }
 }
 .adm-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.adm-clip-list { display: grid; gap: 6px; min-width: 0; }
+.adm-clip-list label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; margin: 0; }
+.adm-evidence figcaption { overflow-wrap: anywhere; }
 .adm-evidence figure { margin: 0; min-width: 0; }
 .adm-evidence video { aspect-ratio: 16 / 9; background: var(--studio); }
 .adm-evidence figcaption { margin-top: 4px; color: var(--text-secondary); font-size: 12px; }

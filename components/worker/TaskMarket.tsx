@@ -1,3 +1,6 @@
+import { NumberSearch } from "@/components/NumberSearch";
+import { matchesNumber, numberKey } from "@/lib/number-search";
+import { CopyNumber } from "@/components/worker/CopyNumber";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
@@ -6,7 +9,7 @@ import type { Account } from "@/lib/auth";
 import { uuid } from "@/lib/input";
 import { dateTime, money, taskList, type Task } from "@/lib/records";
 import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers } from "@/lib/task-terms";
-import { claimDurationIssue, orderNumber, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
+import { claimDurationIssue, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { BackLink, Facts, FilterLinks, isVideoUrl, PageHeading, TaskPreview } from "./Primitives";
@@ -18,13 +21,12 @@ const hall = "/?view=tasks";
 const detailUrl = (id: string) => `${hall}&item=${id}`;
 const orderUrl = (id: string) => `/?view=orders&item=${id}`;
 const sizes = [12, 20, 40, 60];
-const taskCode = (task: Task) => "WM–" + (task.display_number ?? orderNumber(task.id));
 const eligible = (task: Task, account?: Account) =>
   account?.role === "worker" && account.tier !== null && taskEligibleTiers(task).includes(account.tier);
 const memberPrice = (task: Task, account?: Account) => account?.tier && eligible(task,account) ? taskPrice(task,account.tier) : null;
 
-export async function TaskMarket({ account, progress, item, page, size, filter }: {
-  account?: Account; progress?: Progress; item?: string; page?: string; size?: string; filter?: string;
+export async function TaskMarket({ account, progress, item, page, size, filter, query }: {
+  query: string; account?: Account; progress?: Progress; item?: string; page?: string; size?: string; filter?: string;
 }) {
   const admin = account?.role === "admin";
   const workerId = account?.role === "worker" ? account.id : null;
@@ -35,13 +37,14 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
   }
   const [tasks, orders] = await Promise.all([taskList(workerId), workerId ? workerOrders(workerId) : []]);
   const listed = tasks.filter(task => !workerId || !account?.tier || eligible(task, account));
-  const available = listed.filter(task => task.remaining > 0);
+  const key = numberKey(query);
+  const available = listed.filter(task => task.remaining > 0 && matchesNumber(key, task.code));
   const quota = workerId && account?.tier ? progress : undefined;
   const scope = quota ? filter === "all" ? "all" : "claimable" : null;
   const claimable = quota ? available.filter(task => !task.my_order && !claimDurationIssue(task.duration_seconds, quota.remaining)) : available;
-  const visible = scope === "claimable" ? claimable : scope === "all" || admin ? listed : available;
+  const visible = scope === "claimable" ? claimable : available;
   const blockedByQuota = quota && available.some(task => !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining));
-  const emptyMessage = scope === "claimable" && quota && blockedByQuota
+  const emptyMessage = query && !available.length ? "未找到符合编号的开放任务。" : scope === "claimable" && quota && blockedByQuota
     ? quota.held > 0
       ? `当前剩余 ${quota.remaining} 秒，现有任务超出了剩余额度。手上的任务处理完后，可释放额度。`
       : `当前开放的任务都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的任务。`
@@ -52,7 +55,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
   const pageCount = Math.max(1, Math.ceil(visible.length / perPage));
   const index = /^\d{1,8}$/.test(page ?? "") ? Math.min(pageCount, Math.max(1, Number(page))) : 1;
   const listUrl = (nextPage: number, nextSize = perPage, nextScope = scope) =>
-    `${hall}${nextScope ? `&filter=${nextScope}` : ""}&size=${nextSize}&page=${nextPage}#tasks`;
+    `${hall}${nextScope ? `&filter=${nextScope}` : ""}&size=${nextSize}&page=${nextPage}${query ? "&q=" + encodeURIComponent(query) : ""}#tasks`;
   return <>
     <PageHeading title="任务大厅" description="查看可领取的任务、交付要求和预计积分。"
       aside={<Status value={account?.tier ? "approved" : "info"} label={admin ? "管理员浏览" : account?.tier ? "接单资格已开通" : "试做通过后可接单"} />} />
@@ -76,6 +79,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
           <FilterLinks label="每页显示" items={sizes.map(value => ({ title: String(value), href: listUrl(1, value), active: perPage === value }))} />
         </div>}
       </div>
+      <NumberSearch view="tasks" query={query} size={perPage} filter={scope ?? undefined} />
       {quota && <FilterLinks label="筛选任务" items={[
         { title: "当前可领", href: listUrl(1, perPage, "claimable"), active: scope === "claimable" },
         { title: "全部开放任务", href: listUrl(1, perPage, "all"), active: scope === "all" },
@@ -89,7 +93,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter }
               <TaskPreview url={task.preview_url} compact />
               {task.duration_seconds && <span className="wb-timecode">{task.duration_seconds} 秒</span>}
             </Link>
-            <div className="wb-task-body"><small className="mono">{taskCode(task)}</small>
+            <div className="wb-task-body"><small><CopyNumber label="任务编号" value={task.code} /></small>
               <h3><Link href={detailUrl(task.id)}>{task.title}</Link></h3><p>{task.requirements}</p>
             </div>
             <div className="wb-task-foot">
@@ -127,7 +131,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
   ] : mode === "legacy" ? [] : [["现金金额", price === null ? "通过培训后可见" : money(price)]];
   return <>
     <BackLink href={hall}>任务大厅</BackLink>
-    <PageHeading title={task.title} description={`任务编号 ${taskCode(task)}`} />
+    <PageHeading title={task.title} description={<>任务编号 <CopyNumber label="任务编号" value={task.code} /></>} />
     <div className="wb-columns">
       <div className="wb-stack">
         <section className="wb-panel"><TaskPreview url={task.preview_url} />

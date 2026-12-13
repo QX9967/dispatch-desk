@@ -1,14 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronDown, LayoutDashboard, LayoutGrid, LogOut, UserRound } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 import "./avatar-menu.css";
 
-export function AvatarMenu({ name, profile, adminLocation }: {
-  name: string; profile?: string; adminLocation?: "tasks" | "admin" | "other";
+export function AvatarMenu({ accountId, name, profile, adminLocation }: {
+  accountId: string; name: string; profile?: string; adminLocation?: "tasks" | "admin" | "other";
 }) {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("workspace:" + accountId, window.location.href);
+    } catch {
+      // The invitation page can still use a same-origin referrer.
+    }
+  }, [accountId, pathname, search]);
   const [hovered, setHovered] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const root = useRef<HTMLDivElement>(null);

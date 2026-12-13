@@ -28,7 +28,9 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
   return <div className="workbench">
     <a className="skip" href="#content">跳到正文</a>
     <aside className="wb-rail">
-      <Link className="wb-wordmark" href="/"><Image src="/workbench/mark.png" width={44} height={42} alt="数渡" priority /><span>接单工作台</span></Link>
+      <Link className="wb-wordmark wb-worker-brand" href="/" aria-label="数渡接单工作台">
+        <Image src="/workbench/mark.png" width={44} height={42} alt="" priority /><span>数渡</span>
+      </Link>
       <nav className={account ? "wb-nav" : "wb-nav wb-nav-guest"} aria-label="接单工作台">{items.map(({ id, title, icon: Icon }) =>
         <Link key={id} href={`/?view=${id}`} aria-current={active === id ? "page" : undefined}>
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
@@ -44,7 +46,7 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
         </Link><ChevronRight size={14} aria-hidden="true" /><strong>{title}</strong></div>
         <div className="wb-identity">
           {level && <Link href="/?view=levels" className="wb-level-tag">{level}</Link>}
-          {name ? <AvatarMenu name={name} profile="/?view=account" adminLocation={admin ? active === "tasks" ? "tasks" : "other" : undefined} />
+          {account && name ? <AvatarMenu accountId={account.id} name={name} profile="/?view=account" adminLocation={admin ? active === "tasks" ? "tasks" : "other" : undefined} />
             : <Link className="button" href="/login"><LogIn size={16} aria-hidden="true" />登录</Link>}
         </div>
       </header>

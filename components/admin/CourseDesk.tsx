@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { BookOpen, FilePenLine } from "lucide-react";
 import { publishCourseDraft, saveCourseDraft } from "@/app/platform-course-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, Status } from "@/components/Records";
 import { TrainingView } from "@/components/worker/TrainingView";
 import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystems, toolDownloads, type CourseContent, type ToolSystem } from "@/lib/course-content";
-import { courseDraft, courseVersion, courseVersions, liveCourse, type CourseDraft } from "@/lib/platform-course";
+import { courseAgreement, courseDraft, courseVersion, courseVersions, liveCourse, type CourseDraft } from "@/lib/platform-course";
 import { dateTime } from "@/lib/records";
 import { adminHref } from "./AdminShell";
 import { AdminHeading, AdminPages, AdminTable, Back } from "./AdminPrimitives";
@@ -19,7 +17,7 @@ const resourceFields = [
 ] as const;
 
 async function CourseEditor({ content, revision }: { content: CourseContent; revision: string }) {
-  const agreement = content.agreement?.trim() || (await readFile(join(process.cwd(), "lib/material-agreement.txt"), "utf8")).trim();
+  const agreement = await courseAgreement(content);
   return <>
     <Back href={coursePath()} />
     <AdminHeading title="编辑课程草稿" />
@@ -33,6 +31,7 @@ async function CourseEditor({ content, revision }: { content: CourseContent; rev
           <small>发布前请核对各项素材的授权来源和使用范围。每个账号首次查看练习资料时需同意协议，正文变更后需重新确认。</small>
         </label>
         <h2>课程资源</h2>
+        <p className="form-note">发布前请补齐教程视频、练习 ZIP、通用模型和验收 PDF。每项可上传文件或填写链接。</p>
         {resourceFields.map(({key,label,file}) => {
           const url = content[`${key}_url`];
           const uploaded = url?.startsWith("/media/");

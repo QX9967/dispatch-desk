@@ -1,8 +1,9 @@
+import { TaskNumbers } from "@/components/TaskNumbers";
 import { Back } from "./admin/AdminPrimitives";
 import { uuid } from "@/lib/input";
 import { dateTime } from "@/lib/records";
 import { reviewMaterial } from "@/app/material-actions";
-import { materialQueue, orderNumber } from "@/lib/workbench";
+import { materialQueue } from "@/lib/workbench";
 import { ActionForm } from "./ActionForm";
 import { Empty, External } from "./Records";
 import { MaterialReportDetails } from "./MaterialReportDetails";
@@ -19,7 +20,7 @@ export async function MaterialReviewDesk({ item }: { item?: string }) {
     <div className="list">
       {queue.length === 0 && <Empty>暂无待复核的素材申请。</Empty>}
       {queue.map(report => <article key={report.id}>
-        <div className="adm-section-title"><h2>{report.title}</h2><span className="meta">{report.username} · 本单 {orderNumber(report.order_id)}</span></div>
+        <div className="adm-section-title"><h2>{report.title}</h2><span className="meta">{report.username} · <TaskNumbers code={report.code} orderId={report.order_id} copy /></span></div>
         <div className="review-detail">
           <section className="surface body-section">
             <h3>本次审核材料</h3>

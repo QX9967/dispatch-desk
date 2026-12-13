@@ -1,3 +1,5 @@
+import { NumberField } from "@/components/NumberSearch";
+import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { handlePayout } from "@/app/actions";
 import { confirmChannelPointIssue } from "@/app/channel-actions";
@@ -38,9 +40,9 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
   const {order,channels,entries} = data;
   return <>
     <Back href={pointPath()} />
-    <AdminHeading title="积分计算详情" summary={`${order.title} · 任务 ${orderNumber(id)}`} />
+    <AdminHeading title="积分计算详情" summary={order.title} />
     <div className="adm-grid"><div className="adm-column">
-      <section className="surface adm-card"><h2>验收与积分</h2><dl className="wb-facts">
+      <section className="surface adm-card"><h2>验收与积分</h2><TaskNumbers code={order.code} orderId={id} copy /><dl className="wb-facts">
         <div><dt>领取成员</dt><dd>{order.username}</dd></div>
         <div><dt>合格时长</dt><dd>{order.duration_seconds === null ? "—" : order.duration_seconds + " 秒"}</dd></div>
         <div><dt>验收日期</dt><dd>{order.resolved_at ? dateTime(order.resolved_at) : "—"}</dd></div>
@@ -61,6 +63,7 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
       {entries.length ? entries.map(row => <section className="surface adm-card" key={row.id+row.kind+row.milestone}>
         <div className="adm-section-title"><h2>{typeLabel(row)}</h2><Status value={row.status} label={stateLabel(row.status)} /></div>
         <p><strong>{pointLabel(row.point_tenths)}</strong> · {row.recipient}</p>
+        {row.kind === "member" && <p className="meta">内部编号 {orderNumber(row.id)}</p>}
         <PointReceipt row={row} account={account} />
       </section>) : <Empty>当前没有可兑换的积分。</Empty>}
     </div></div>
@@ -72,22 +75,23 @@ export async function PointsDesk({ args, account, page }: { args:AdminArgs; acco
   const type = typeof args.type === "string" && Object.hasOwn(pointsTypes,args.type) ? args.type : "";
   const state = args.state === "pending" || args.state === "issued" ? args.state : "";
   const today = args.period === "today";
-  const {rows,more} = await platformPoints(type,state,today,page);
+  const {rows,more} = await platformPoints(type,state,today,page, args.q);
   return <>
     <AdminHeading title="积分台账" summary="查看成员任务积分、渠道提成、里程碑奖励和兑换流水。">
       <Link className="button secondary" href={adminHref("payouts")}>微信结算与新人奖励</Link>
     </AdminHeading>
     <AdminTabs label="积分时间范围" active={today ? "today" : "all"} tabs={[
-      {id:"all",label:"全部记录",href:pointPath({type,state})},{id:"today",label:"今日入账",href:pointPath({type,state,period:"today"})},
+      {id:"all",label:"全部记录",href:pointPath({q:args.q,type,state})},{id:"today",label:"今日入账",href:pointPath({q:args.q,type,state,period:"today"})},
     ]} />
     <FilterTheme><AdminFilters view="points" params={today ? {period:"today"} : {}}>
+      <NumberField value={args.q} ledger />
       <FilterSelect name="type" label="积分类型" initial={type} options={{"":"全部积分",...pointsTypes}} />
       <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",pending:"待兑换",issued:"已兑换"}} />
     </AdminFilters></FilterTheme>
-    <AdminTable label="积分记录" empty="没有符合条件的积分记录。" columns={["任务编号","类型","对象","积分","状态","入账时间","流水","操作"]}
-      rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[row.code,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
+    <AdminTable label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","入账时间","流水","操作"]}
+      rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[<TaskNumbers code={row.code} orderId={row.order_id} />,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
         <Status value={row.status} label={stateLabel(row.status)} />,dateTime(row.date),row.reference ?? "—",
         <Link className="adm-link" href={pointPath({item:row.order_id})}>查看明细</Link>]}))} />
-    <AdminPages view="points" params={{type,state,period:today ? "today" : undefined}} page={page} more={more} />
+    <AdminPages view="points" params={{q:args.q,type,state,period:today ? "today" : undefined}} page={page} more={more} />
   </>;
 }

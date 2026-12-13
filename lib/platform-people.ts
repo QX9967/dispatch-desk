@@ -1,10 +1,10 @@
 import { db, first } from "./db";
 import { levels } from "./workbench";
 
-export type PlatformPerson = { id: string; username: string; tier: string | null; team_id: string | null; team: string; registered: Date;
+export type PlatformPerson = { id: string; username: string; display_name: string | null; tier: string | null; team_id: string | null; team: string; registered: Date;
   training_status: string; experience: number; passed: number; final_seconds: number; first_approved: Date | null };
 
-const personQuery = `SELECT a.id,a.username,a.tier,a.created_at AS registered,c.owner_id AS team_id,coalesce(c.name,'直属成员') AS team,
+const personQuery = `SELECT a.id,a.username,a.display_name,a.tier,a.created_at AS registered,c.owner_id AS team_id,coalesce(c.name,'直属成员') AS team,
   coalesce(t.status,CASE WHEN r.learning_started_at IS NOT NULL THEN 'learning' ELSE 'new' END) AS training_status,
   r.approved_at AS first_approved,s.passed,s.final_seconds,s.passed-s.penalty AS experience
   FROM accounts a LEFT JOIN recruiting_referrals r ON r.account_id=a.id LEFT JOIN recruiting_links l ON l.id=r.link_id
@@ -16,7 +16,7 @@ const personQuery = `SELECT a.id,a.username,a.tier,a.created_at AS registered,c.
     FROM orders WHERE account_id=a.id
   ) s WHERE a.role='worker'`;
 
-export async function platformMembers(args: { team:string; level:string; rate:string; from:string|null; to:string|null }, page: number) {
+export async function platformMembers(args: { q:string; team:string; level:string; rate:string; from:string|null; to:string|null }, page: number) {
   const index = /^\d$/.test(args.level) ? Number(args.level) : -1;
   const lower = index > 0 ? levels[index]?.min ?? null : null;
   const upper = index >= 0 ? levels[index+1]?.min ?? null : null;
@@ -26,7 +26,8 @@ export async function platformMembers(args: { team:string; level:string; rate:st
       AND CASE $4 WHEN 'full' THEN passed=final_seconds AND final_seconds>0 WHEN 'low' THEN passed<final_seconds
         WHEN 'none' THEN final_seconds=0 ELSE true END
       AND ($5::timestamptz IS NULL OR registered >= $5) AND ($6::timestamptz IS NULL OR registered < $6 + interval '1 minute')
-    ORDER BY registered DESC,id LIMIT 41 OFFSET $7`,[args.team,lower,upper,args.rate,args.from,args.to,(page-1)*40]);
+      AND ($7='' OR position(lower($7) IN lower(username))>0 OR position(lower($7) IN lower(display_name))>0)
+    ORDER BY registered DESC,id LIMIT 41 OFFSET $8`,[args.team,lower,upper,args.rate,args.from,args.to,args.q,(page-1)*40]);
   return { rows:result.rows.slice(0,40), more:result.rows.length>40 };
 }
 

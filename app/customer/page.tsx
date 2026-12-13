@@ -55,7 +55,7 @@ async function OrderDetail({ customer, item, published }: { customer: string; it
     <section className="wb-section">
       <div className="wb-section-head"><h2>制作任务</h2></div>
       <PartnerTable label="制作任务" columns={["任务编号", "任务名称", "制作进度"]} empty="暂无已发布的制作任务。"
-        rows={tasks.map(task => ({ id: task.id, cells: [task.display_number ?? orderNumber(task.id), task.title, task.progress] }))} />
+        rows={tasks.map(task => ({ id: task.id, cells: [task.code, task.title, task.progress] }))} />
     </section>
   </>;
 }
@@ -75,7 +75,7 @@ export default async function CustomerPage({ searchParams }: {
     <a className="skip" href="#content">跳到正文</a>
     <header className="wb-top">
       <Link href="/customer"><strong>数渡 · 委托方工作台</strong></Link>
-      <AvatarMenu name={name} />
+      <AvatarMenu accountId={account.id} name={name} />
     </header>
     <main id="content" className="wb-content">
       {args.item && <BackLink href={back}>返回我的订单</BackLink>}

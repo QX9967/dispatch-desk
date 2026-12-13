@@ -1,12 +1,13 @@
+import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { CopyInvite } from "@/components/ChannelControls";
 import { BackLink, FilterLinks, PageHeading } from "@/components/worker/Primitives";
 import { channelPointPath, channelPoints, channelPointSummary, type ChannelBand } from "@/lib/channel-points";
-import { partnerActivity, queryPath } from "@/lib/partner-members";
+import { memberStages, partnerActivity, queryPath } from "@/lib/partner-members";
 import { dateTime } from "@/lib/records";
 import { channelLinks, registrationPath, type RecruitingLink } from "@/lib/recruiting";
-import { orderNumber, pointLabel, pointRate } from "@/lib/workbench";
+import { pointLabel, pointRate } from "@/lib/workbench";
 import { briefDate, PartnerTable } from "./PartnerPrimitives";
 import { ChannelRules } from "./PartnerShell";
 
@@ -44,11 +45,9 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
   const level = bands.findLast(band => summary.seconds >= band.start_seconds);
   const reward = bands.find(band => band.reward_tenths && band.end_seconds !== null && band.end_seconds > summary.seconds);
   const primary = links.find(link => link.cost_cap_cents === null);
-  const followUps = [
-    { value: activity.training, label: "待完成培训", status: "training" },
-    { value: activity.first, label: "已通过待首单", status: "first" },
-    { value: activity.recent, label: "近 7 天有交付", status: "active" },
-  ];
+  const followUps = (["training", "review", "first", "active"] as const).map(status => ({
+    status, label: memberStages[status], value: activity[status === "active" ? "recent" : status],
+  }));
   return <>
     <PageHeading title="渠道概览" description={name} aside={active && primary ? <InviteActions link={primary} /> : undefined} />
     {!active && <p className="notice warning">渠道已暂停，仍可查看历史招募和积分。</p>}
@@ -91,7 +90,7 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
       <PartnerTable label="最近贡献" columns={["验收时间", "贡献学员", "正式任务", "达标秒数", "任务提成"]}
         rows={rows.map(row => ({ id: row.order_id, cells: [
           briefDate(row.accepted_at), <Link href={"/partner?view=members&member=" + row.account_id}>{row.username}</Link>,
-          <Link className="external" href={channelPointPath(row.order_id, 0)}>{row.title} · {orderNumber(row.order_id)}</Link>,
+          <Link className="external" href={channelPointPath(row.order_id, 0)}>{row.title} · <TaskNumbers code={row.code} orderId={row.order_id} /></Link>,
           row.seconds + " 秒", <strong>+{pointLabel(row.point_tenths)}</strong>,
         ] }))} empty="渠道还没有已验收的正式任务。" />
     </section>

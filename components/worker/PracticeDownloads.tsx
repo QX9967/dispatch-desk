@@ -28,7 +28,7 @@ export function PracticeDownloads({ accountId, version, agreement, initialFiles 
     setError("");
     startTransition(async () => {
       try {
-        const result = await acceptCourseAgreement(accountId, version, checked);
+        const result = await acceptCourseAgreement(accountId, version, checked, agreement);
         if (result.files) setFiles(result.files);
         else setError(result.error);
       } catch {

@@ -27,7 +27,34 @@
   cursor: pointer;
 }
 
-@media (max-width: 440px) {
+@media (max-width: 600px), (max-height: 480px) {
+  /* Override the picker's inline anchor coordinates when neither side fits. */
+  .task-deadline-popup.ant-picker-dropdown {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto;
+    width: fit-content;
+    height: fit-content;
+    max-width: calc(100vw - 12px);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 10px;
+    box-shadow: 0 10px 38px rgb(16 46 44 / 24%);
+    background: white;
+  }
+  .task-deadline-popup.ant-picker-dropdown .ant-picker-panel-container {
+    overflow: visible;
+  }
+  .task-deadline-popup.ant-picker-dropdown .ant-picker-footer {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    z-index: 1;
+  }
+}
+
+@media (max-width: 560px) {
   .task-deadline-popup.ant-picker-dropdown .ant-picker-datetime-panel {
     flex-direction: column;
   }

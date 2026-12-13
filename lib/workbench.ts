@@ -1,5 +1,5 @@
 import { db, first, type Sql } from "./db";
-import type { Order } from "./records";
+import { taskCodeSql, type Order } from "./records";
 
 export const levels = [
   { title: "1 级", min: 0, cap: 20, rate: 10 },
@@ -38,7 +38,8 @@ export async function workerLevel(accountId: string, sql?: Sql) {
 export const deliveryDeadline = (order: Order) => order.rework_until ?? order.due_at;
 
 export async function workerOrders(accountId: string) {
-  return (await (await db()).query<Order>("SELECT * FROM orders WHERE account_id=$1 ORDER BY created_at DESC", [accountId])).rows;
+  return (await (await db()).query<Order>(`SELECT o.*,${taskCodeSql} AS code
+    FROM orders o JOIN tasks t ON t.id=o.task_id WHERE o.account_id=$1 ORDER BY o.created_at DESC`, [accountId])).rows;
 }
 
 export type MaterialReport = {
@@ -52,9 +53,9 @@ export async function orderReports(orderId: string) {
 }
 
 export async function materialQueue(id?: string) {
-  return (await (await db()).query<MaterialReport & { title: string; username: string; material_url: string | null; preview_url: string | null; reviewer: string | null; created_at: Date; reviewed_at: Date | null }>(
-    `SELECT r.*,o.title,o.material_url,o.preview_url,a.username,reviewer.username AS reviewer FROM material_reports r
-    JOIN orders o ON o.id=r.order_id JOIN accounts a ON a.id=o.account_id
+  return (await (await db()).query<MaterialReport & { code: string; title: string; username: string; material_url: string | null; preview_url: string | null; reviewer: string | null; created_at: Date; reviewed_at: Date | null }>(
+    `SELECT r.*,${taskCodeSql} AS code,o.title,o.material_url,o.preview_url,a.username,reviewer.username AS reviewer FROM material_reports r
+    JOIN orders o ON o.id=r.order_id JOIN tasks t ON t.id=o.task_id JOIN accounts a ON a.id=o.account_id
     LEFT JOIN accounts reviewer ON reviewer.id=r.reviewed_by
     WHERE ($1::uuid IS NULL AND r.verdict IS NULL) OR r.id=$1 ORDER BY r.created_at`,[id??null])).rows;
 }

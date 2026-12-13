@@ -1,3 +1,5 @@
+import { numberKey } from "./number-search";
+import { taskCodeSql } from "./records";
 import { db, first, type Sql } from "./db";
 import { InputError, uuid } from "./input";
 import { queryValue, queryWindow, type QueryArgs } from "./partner-members";
@@ -5,13 +7,13 @@ import { referralsPageSize } from "./recruiting";
 
 export type ChannelBand = { level: number; start_seconds: number; end_seconds: number | null; rate_tenths: number; reward_tenths: number };
 export type ChannelPoint = {
-  order_id: string; owner_id: string; milestone: number; accepted_at: Date; issued_at: Date | null;
+  code: string; order_id: string; owner_id: string; milestone: number; accepted_at: Date; issued_at: Date | null;
   seconds: number; seconds_before: string; point_tenths: number; title: string; account_id: string;
   username: string; channel_name: string; issuer: string | null; issue_reference: string | null;
 };
 
-const pointSelect = `SELECT p.*,o.title,o.account_id,a.username,c.name AS channel_name,i.username AS issuer,receipt.reference AS issue_reference
-  FROM channel_point_entries p JOIN orders o ON o.id=p.order_id JOIN accounts a ON a.id=o.account_id
+const pointSelect = `SELECT p.*,${taskCodeSql} AS code,o.title,o.account_id,a.username,c.name AS channel_name,i.username AS issuer,receipt.reference AS issue_reference
+  FROM channel_point_entries p JOIN orders o ON o.id=p.order_id JOIN tasks t ON t.id=o.task_id JOIN accounts a ON a.id=o.account_id
   JOIN recruiting_channels c ON c.owner_id=p.owner_id LEFT JOIN accounts i ON i.id=p.issued_by
   LEFT JOIN channel_point_issues receipt ON receipt.order_id=p.order_id AND receipt.milestone=p.milestone`;
 
@@ -56,8 +58,9 @@ export async function channelPoints(owner: string | null, args: QueryArgs, page:
     AND CASE $2 WHEN 'issued' THEN p.issued_at IS NOT NULL WHEN 'pending' THEN p.issued_at IS NULL ELSE true END
     AND CASE $3 WHEN 'commission' THEN p.milestone=0 WHEN 'reward' THEN p.milestone>0 ELSE true END
     AND ($4::timestamptz IS NULL OR p.accepted_at >= $4) AND ($5::timestamptz IS NULL OR p.accepted_at < $5+interval '1 minute')
+    AND ($8='' OR position($8 IN (${taskCodeSql}))>0 OR position($8 IN upper(left(p.order_id::text,8)))>0)
     ORDER BY p.accepted_at DESC,p.seconds_before DESC,p.order_id,p.milestone LIMIT $6 OFFSET $7`,
-    [owner, status, kind, window.fromAt, window.toAt, limit + 1, (page - 1) * limit]);
+    [owner, status, kind, window.fromAt, window.toAt, limit + 1, (page - 1) * limit, numberKey(args.q)]);
   return { rows: result.rows.slice(0, limit), more: result.rows.length > limit, kind, status, window };
 }
 
