@@ -10,6 +10,7 @@ import { TrainingView } from "@/components/worker/TrainingView";
 import { ClaimRestriction } from "@/components/worker/RevisionNotice";
 import { OrdersView } from "@/components/worker/OrdersView";
 import { AccountView, EarningsView } from "@/components/worker/AccountViews";
+import { ManualView } from "@/components/worker/ManualView";
 import { HelpView } from "@/components/worker/HelpView";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +43,7 @@ export default async function Home({ searchParams }: {
     earnings: () => <EarningsView accountId={account!.id} query={query} filter={args.filter} />,
     account: () => <AccountView account={account!} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,
+    manual: () => <ManualView />,
     help: () => <HelpView />,
   };
   return <Workspace account={account} level={admin ? undefined : progress?.level.title} active={view} title={title} pageKey={pageKey}>

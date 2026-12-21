@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
+import { ArrowUpRight, BookOpenText, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Account } from "@/lib/auth";
+import { SupportQr } from "./SupportQr";
 import { FreezeNotice } from "./RevisionNotice";
 import { AvatarMenu } from "@/components/AvatarMenu";
 import "./theme.css";
@@ -13,11 +14,12 @@ const navigation = [
   { id: "training", title: "新人培训", icon: Clapperboard, requiresAccount: false },
   { id: "orders", title: "我的任务", icon: ListOrdered, requiresAccount: true },
   { id: "earnings", title: "我的积分", icon: Coins, requiresAccount: true },
+  { id: "manual", title: "规章手册", icon: BookOpenText, requiresAccount: false },
 ] as const;
 
 export const workspaceTitles = {
   tasks: "任务大厅", training: "新人培训", orders: "我的任务", earnings: "我的积分",
-  account: "个人中心", levels: "等级与额度", help: "使用帮助",
+  account: "个人中心", levels: "等级与额度", help: "使用帮助", manual: "规章手册",
 };
 
 export function Workspace({ account, active, title, level, pageKey, children }: {
@@ -47,6 +49,7 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
           <span>创作者工作台</span><Image src="/workbench/mark.png" alt="" width={28} height={27} />
         </Link><ChevronRight size={14} aria-hidden="true" /><strong>{title}</strong></div>
         <div className="wb-identity">
+          <SupportQr key={pageKey} />
           {level && <Link href="/?view=levels" className="wb-level-tag">{level}</Link>}
           {account?.frozen_until && <a className="wb-freeze-badge" href="#freeze-notice">
             <LockKeyhole size={14} aria-hidden="true" />账户已冻结

@@ -1,0 +1,38 @@
+.wb-content:has(.wb-manual) { padding-block: 20px; }
+.wb-manual { display: flex; flex-direction: column; gap: 14px; height: max(420px, calc(100dvh - 103px)); }
+.wb-manual .wb-text-link { flex: none; }
+.wb-reader {
+  min-height: 0; flex: 1; display: flex; flex-direction: column;
+  border: 1px solid var(--border); border-radius: var(--panel-radius);
+  background: var(--surface); overflow: hidden;
+}
+.wb-reader-controls, .wb-reader-controls > div { display: flex; align-items: center; }
+.wb-reader-controls {
+  justify-content: center; gap: 12px; padding: 6px; font-size: 14px;
+  font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--border);
+}
+.wb-reader-controls > div + div { border-left: 1px solid var(--border); padding-left: 12px; }
+.wb-reader-controls span { min-width: 70px; text-align: center; }
+.wb-reader-controls button {
+  display: grid; place-items: center; border: 0; background: transparent; color: var(--text-strong);
+  min-width: 38px; height: 38px; border-radius: var(--radius); cursor: pointer;
+}
+.wb-reader-controls button:hover:enabled { background: var(--surface-hover); }
+.wb-reader-controls button:disabled { cursor: default; opacity: .38; }
+.wb-reader-viewport {
+  overflow: auto; flex: 1; padding: 12px; background: var(--border-weak);
+  overflow-anchor: none; outline-offset: -3px; scrollbar-gutter: stable;
+}
+.wb-manual-sheet { margin-inline: auto; background: white; box-shadow: var(--shadow-sm); }
+.wb-manual-message { padding: 28px 12px; color: var(--text-secondary); text-align: center; }
+@media (max-width: 780px) {
+  .wb-content:has(.wb-manual) { padding-block: 12px calc(68px + env(safe-area-inset-bottom)); }
+  .wb-manual { height: max(320px, calc(100dvh - 141px - env(safe-area-inset-bottom))); gap: 8px; }
+  .wb-manual h1 { font-size: 17px; }
+  .wb-manual .row-head { gap: 4px; }
+  .wb-reader-viewport { padding-inline: 0; scrollbar-gutter: auto; }
+  .wb-reader-controls { gap: 4px; padding: 3px 0; font-size: 13px; }
+  .wb-reader-controls > div + div { padding-left: 4px; }
+  .wb-reader-controls span { min-width: 62px; }
+  .wb-reader-controls button { height: 42px; min-width: 36px; }
+}

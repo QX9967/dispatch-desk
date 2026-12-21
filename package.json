@@ -25,7 +25,8 @@
     "nodemailer": "^10.6.6",
     "pg": "^8.16.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-pdf": "^11.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
