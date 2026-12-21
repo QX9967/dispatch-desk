@@ -1,5 +1,5 @@
+import { queryPage } from "./pagination";
 import { db } from "./db";
-import { referralsPageSize } from "./recruiting";
 
 export type ReviewItem = {
   id: string;
@@ -21,7 +21,7 @@ export const overdueReview = (item: ReviewItem) => item.kind === "order" && (ite
 type TrainingApplication = ReviewItem & { channel_name: string | null; version: number };
 
 export async function trainingApplications(itemId: string | null, state = "all", page = 1) {
-  const { rows } = await (await db()).query<TrainingApplication>(`SELECT a.id,a.id AS account_id,a.username,
+  return queryPage<TrainingApplication>(await db(), page, `SELECT a.id,a.id AS account_id,a.username,
     '新人试做' AS title, 'training' AS kind,t.status,coalesce(s.submitted_at,a.created_at) AS date,
     NULL::int AS amount_cents,NULL::int AS point_tenths,NULL::text AS requirements,NULL::text AS resolution, c.name AS channel_name,s.version
     FROM training t JOIN accounts a ON a.id=t.account_id
@@ -31,6 +31,5 @@ export async function trainingApplications(itemId: string | null, state = "all",
       SELECT count(*)::int AS version,max(created_at) AS submitted_at FROM submissions WHERE account_id=a.id AND order_id IS NULL
     ) s
     WHERE ($1::uuid IS NULL OR a.id=$1) AND ($2='all' OR t.status=$2)
-    ORDER BY date DESC,a.id LIMIT $3 OFFSET $4`, [itemId, state, referralsPageSize + 1, (page - 1) * referralsPageSize]);
-  return { rows: rows.slice(0, referralsPageSize), more: rows.length > referralsPageSize };
+    ORDER BY date DESC,a.id`, [itemId, state]);
 }

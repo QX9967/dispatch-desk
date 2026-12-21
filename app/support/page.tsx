@@ -1,3 +1,5 @@
+import { Pagination } from "@/components/Pagination";
+import { pageNumber } from "@/lib/pagination";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -16,14 +18,14 @@ import "./support.css";
 
 export const metadata = { title: "帮助工单" };
 
-export default async function SupportPage({ searchParams }: { searchParams: Promise<{ ticket?: string; type?: string }> }) {
-  const [account, { ticket, type }] = await Promise.all([currentAccount(), searchParams]);
+export default async function SupportPage({ searchParams }: { searchParams: Promise<{ page?:string; ticket?: string; type?: string }> }) {
+  const [account, { ticket, type, page }] = await Promise.all([currentAccount(), searchParams]);
   if (account?.role === "customer") redirect("/customer");
   if (ticket !== undefined && !uuid(ticket)) notFound();
   const receipt = ticket && await supportReceipt(ticket, account?.id ?? null);
   if (ticket && !receipt) notFound();
   const feedback = type === "feedback";
-  const recent = !ticket && account ? await recentSupportTickets(account.id) : [];
+  const recent = !ticket && account ? await recentSupportTickets(account.id,pageNumber(page)) : null;
   return <Workspace account={account} active="help" title="帮助工单" pageKey={ticket ?? (feedback ? "feedback" : "support")}>
     <BackLink href="/?view=help">返回使用帮助</BackLink>
     {receipt ? <>
@@ -51,14 +53,15 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
           <button className="button">提交工单 <Send size={16} aria-hidden="true" /></button>
         </ActionForm>
       </section>
-      {recent.length > 0 && <section className="wb-section wb-support-panel">
+      {recent && recent.rows.length > 0 && <section className="wb-section wb-support-panel">
         <div className="wb-section-head"><h2>我的工单</h2></div>
         <div className="wb-list">
-          {recent.map(row => <Link key={row.id} className="wb-row-link" href={"/support?ticket=" + row.id}>
+          {recent.rows.map(row => <Link key={row.id} className="wb-row-link" href={"/support?ticket=" + row.id}>
             <div><h3>{row.description}</h3><p className="meta">{ticketCategories[row.category]} · {supportReference(row.id)} · {dateTime(row.created_at)}</p></div>
             <Status value={row.resolved_at ? "approved" : "pending"} label={row.resolved_at ? "已处理" : "待处理"} />
           </Link>)}
         </div>
+        <Pagination pagination={recent.pagination} />
       </section>}
     </>}
   </Workspace>;

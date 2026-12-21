@@ -1,3 +1,4 @@
+import { pageNumber } from "@/lib/pagination";
 import { numberQuery } from "@/lib/number-search";
 import { redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
@@ -23,7 +24,7 @@ const messages = {
 };
 
 export default async function Home({ searchParams }: {
-  searchParams: Promise<{ view?: string; item?: string; done?: string; page?: string; size?: string; filter?: string; q?: string }>;
+  searchParams: Promise<{ view?: string; item?: string; done?: string; page?: string; reportsPage?:string; size?: string; filter?: string; q?: string }>;
 }) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
   const query = numberQuery(args.q);
@@ -37,10 +38,10 @@ export default async function Home({ searchParams }: {
   const pageKey = view === "tasks" || view === "orders" ? `${view}:${args.item ?? ""}` : view;
   const message = account?.role === "worker" && args.done && Object.hasOwn(messages, args.done) ? messages[args.done as keyof typeof messages] : null;
   const views = {
-    training: () => <TrainingView account={account} justSubmitted={args.done === "submitted"} />,
+    training: () => <TrainingView page={pageNumber(args.page)} account={account} justSubmitted={args.done === "submitted"} />,
     tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} query={query} filter={args.filter} />,
-    orders: () => <OrdersView accountId={account!.id} item={args.item} query={query} filter={args.filter} justSubmitted={args.done === "submitted"} />,
-    earnings: () => <EarningsView accountId={account!.id} query={query} filter={args.filter} />,
+    orders: () => <OrdersView reportsPage={pageNumber(args.reportsPage)} page={pageNumber(args.page)} accountId={account!.id} item={args.item} query={query} filter={args.filter} justSubmitted={args.done === "submitted"} />,
+    earnings: () => <EarningsView page={pageNumber(args.page)} accountId={account!.id} query={query} filter={args.filter} />,
     account: () => <AccountView account={account!} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,
     manual: () => <ManualView />,

@@ -1,3 +1,4 @@
+import { Pagination } from "@/components/Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import { Back } from "./admin/AdminPrimitives";
 import { uuid } from "@/lib/input";
@@ -9,14 +10,14 @@ import { Empty, External } from "./Records";
 import { MaterialReportDetails } from "./MaterialReportDetails";
 import { PendingReviewNav } from "./admin/PendingReviewNav";
 
-export async function MaterialReviewDesk({ item }: { item?: string }) {
-  const queue = await materialQueue(uuid(item) ? item : undefined);
+export async function MaterialReviewDesk({ item,page }: { item?: string; page:number }) {
+  const {rows:queue,pagination} = await materialQueue(page,uuid(item) ? item : undefined);
   return <>
     <div className="row-head">
       <Back href="/admin?view=review&type=materials">返回素材复核列表</Back>
       {uuid(item) && <PendingReviewNav kind="materials" id={item} />}
     </div>
-    <div className="page-heading"><div><h1>素材复核工作台</h1><p>核对原片、工程和异常说明，处理后恢复计时或作废本单。</p></div><span className="count">{queue.filter(row => !row.verdict).length} 项待处理</span></div>
+    <div className="page-heading"><div><h1>素材复核工作台</h1><p>核对原片、工程和异常说明，处理后恢复计时或作废本单。</p></div><span className="count">{item ? queue.filter(row => !row.verdict).length : pagination.total} 项待处理</span></div>
     <div className="list">
       {queue.length === 0 && <Empty>暂无待复核的素材申请。</Empty>}
       {queue.map(report => <article key={report.id}>
@@ -48,5 +49,6 @@ export async function MaterialReviewDesk({ item }: { item?: string }) {
         </div>
       </article>)}
     </div>
+    {!item && <Pagination pagination={pagination} />}
   </>;
 }

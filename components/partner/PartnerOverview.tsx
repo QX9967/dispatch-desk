@@ -6,7 +6,7 @@ import { BackLink, FilterLinks, PageHeading } from "@/components/worker/Primitiv
 import { channelPointPath, channelPoints, channelPointSummary, type ChannelBand } from "@/lib/channel-points";
 import { memberStages, partnerActivity, queryPath } from "@/lib/partner-members";
 import { dateTime } from "@/lib/records";
-import { channelLinks, registrationPath, type RecruitingLink } from "@/lib/recruiting";
+import { channelLink, registrationPath, type RecruitingLink } from "@/lib/recruiting";
 import { pointLabel, pointRate } from "@/lib/workbench";
 import { briefDate, PartnerTable } from "./PartnerPrimitives";
 import { ChannelRules } from "./PartnerShell";
@@ -33,18 +33,17 @@ export function PartnerInvitePreview({ channel, link, active }: { channel: strin
 
 const periods = { week: "近 7 天", month: "本月", all: "全部" } as const;
 
-export async function PartnerOverview({ owner, name, active, bands, period }: {
-  owner: string; name: string; active: boolean; bands: ChannelBand[]; period: keyof typeof periods;
+export async function PartnerOverview({ owner, name, active, bands, period, page }: {
+  owner: string; name: string; active: boolean; bands: ChannelBand[]; period: keyof typeof periods; page:number;
 }) {
   const today = dateTime(new Date()).slice(0, 10);
   const from = period === "all" ? undefined : period === "month" ? today.slice(0, 7) + "-01 00:00" :
     dateTime(new Date(Date.now() - 6 * 86_400_000)).slice(0, 10) + " 00:00";
-  const [summary, activity, { rows }, links] = await Promise.all([
-    channelPointSummary(owner, period), partnerActivity(owner, period), channelPoints(owner, { type: "commission", from }, 1, 4), channelLinks(owner),
+  const [summary, activity, { rows,pagination }, primary] = await Promise.all([
+    channelPointSummary(owner, period), partnerActivity(owner, period), channelPoints(owner, { type: "commission", from }, page), channelLink(owner),
   ]);
   const level = bands.findLast(band => summary.seconds >= band.start_seconds);
   const reward = bands.find(band => band.reward_tenths && band.end_seconds !== null && band.end_seconds > summary.seconds);
-  const primary = links.find(link => link.cost_cap_cents === null);
   const followUps = (["training", "review", "first", "active"] as const).map(status => ({
     status, label: memberStages[status], value: activity[status === "active" ? "recent" : status],
   }));
@@ -87,7 +86,7 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
     </section>
     <section className="wb-section">
       <div className="wb-section-head"><h2>最近贡献</h2><Link className="button secondary" href="/partner?view=points&type=commission">查看全部</Link></div>
-      <PartnerTable label="最近贡献" columns={["验收时间", "贡献学员", "正式任务", "达标秒数", "任务提成"]}
+      <PartnerTable pagination={pagination} label="最近贡献" columns={["验收时间", "贡献学员", "正式任务", "达标秒数", "任务提成"]}
         rows={rows.map(row => ({ id: row.order_id, cells: [
           briefDate(row.accepted_at), <Link href={"/partner?view=members&member=" + row.account_id}>{row.username}</Link>,
           <Link className="external" href={channelPointPath(row.order_id, 0)}>{row.title} · <TaskNumbers code={row.code} orderId={row.order_id} /></Link>,

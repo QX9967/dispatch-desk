@@ -1,3 +1,4 @@
+import { queryPage } from "./pagination";
 import { db, first } from "./db";
 import { levels } from "./workbench";
 
@@ -20,29 +21,23 @@ export async function platformMembers(args: { q:string; team:string; level:strin
   const index = /^\d$/.test(args.level) ? Number(args.level) : -1;
   const lower = index > 0 ? levels[index]?.min ?? null : null;
   const upper = index >= 0 ? levels[index+1]?.min ?? null : null;
-  const result = await (await db()).query<PlatformPerson>(`SELECT * FROM (${personQuery}) p
+  return queryPage<PlatformPerson>(await db(), page, `SELECT * FROM (${personQuery}) p
     WHERE ($1='' OR ($1='direct' AND team_id IS NULL) OR $1=team_id::text)
       AND ($2::int IS NULL OR experience >= $2) AND ($3::int IS NULL OR experience < $3)
       AND CASE $4 WHEN 'full' THEN passed=final_seconds AND final_seconds>0 WHEN 'low' THEN passed<final_seconds
         WHEN 'none' THEN final_seconds=0 ELSE true END
       AND ($5::timestamptz IS NULL OR registered >= $5) AND ($6::timestamptz IS NULL OR registered < $6 + interval '1 minute')
       AND ($7='' OR position(lower($7) IN lower(username))>0 OR position(lower($7) IN lower(display_name))>0)
-    ORDER BY registered DESC,id LIMIT 41 OFFSET $8`,[args.team,lower,upper,args.rate,args.from,args.to,args.q,(page-1)*40]);
-  return { rows:result.rows.slice(0,40), more:result.rows.length>40 };
+    ORDER BY registered DESC,id`,[args.team,lower,upper,args.rate,args.from,args.to,args.q]);
 }
 
 export async function platformMember(id: string) {
   return first<PlatformPerson>(await db(), `${personQuery} AND a.id=$1`, [id]);
 }
 
-export type PlatformTeam = { owner_id: string; name: string; active: boolean; username: string; count: number; total_seconds: number };
-export async function platformTeams(owner?: string) {
-  return (await (await db()).query<PlatformTeam>(`
-    SELECT c.owner_id,c.name,c.active,a.username,
-      (SELECT count(*)::int FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id WHERE l.owner_id=c.owner_id) AS count,
-      coalesce((SELECT max(ch.seconds_before+ch.seconds) FROM channel_acceptances ch WHERE ch.owner_id=c.owner_id),0)::double precision AS total_seconds
-    FROM recruiting_channels c JOIN accounts a ON a.id=c.owner_id WHERE ($1::uuid IS NULL OR c.owner_id=$1)
-    ORDER BY c.name,c.owner_id`,[owner??null])).rows;
+export async function platformTeams() {
+  return (await (await db()).query<{owner_id:string; name:string}>(
+    "SELECT owner_id,name FROM recruiting_channels ORDER BY name,owner_id")).rows;
 }
 
 export function personRate(row: PlatformPerson) {

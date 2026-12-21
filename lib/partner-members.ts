@@ -1,7 +1,7 @@
+import { queryPage, pageInfo } from "./pagination";
 import { taskCodeSql } from "./records";
 import { db, first } from "./db";
 import { uuid } from "./input";
-import { referralsPageSize } from "./recruiting";
 import { levels } from "./workbench";
 
 export const trainingStates = {
@@ -111,7 +111,7 @@ export async function partnerMembers(owner: string, args: QueryArgs, page: numbe
   const f = memberFilters(args);
   const minimums = [null, ...levels.slice(1).map(level => level.min), null];
   const level = f.level ? Number(f.level) : null;
-  const result = f.window.reversed ? { rows: [] } : await (await db()).query<ChannelMember>(`${members}
+  const result = f.window.reversed ? { rows: [], pagination: pageInfo(0,1) } : await queryPage<ChannelMember>(await db(), page, `${members}
     SELECT * FROM members WHERE (${memberSearch}) AND ($4='' OR training_status=$4)
     AND CASE $5 WHEN 'training' THEN ${needsSubmission} WHEN 'review' THEN training_status='pending'
       WHEN 'first' THEN training_status='approved' AND first_accepted_at IS NULL WHEN 'active' THEN has_recent_delivery ELSE true END
@@ -122,10 +122,10 @@ export async function partnerMembers(owner: string, args: QueryArgs, page: numbe
     AND ($8::int IS NULL OR experience >= $8) AND ($9::int IS NULL OR experience < $9)
     AND ($10::timestamptz IS NULL OR CASE $12 WHEN 'approved' THEN approved_at WHEN 'accepted' THEN accepted_at ELSE joined_at END >= $10)
     AND ($11::timestamptz IS NULL OR CASE $12 WHEN 'approved' THEN approved_at WHEN 'accepted' THEN accepted_at ELSE joined_at END < $11+interval '1 minute')
-    ORDER BY joined_at DESC, id LIMIT $13 OFFSET $14`,
+    ORDER BY joined_at DESC, id`,
   [owner, null, f.q, f.status, f.stage, f.first, f.rate, level === null ? null : minimums[level],
-    level === null ? null : minimums[level + 1], f.window.fromAt, f.window.toAt, f.date, referralsPageSize + 1, (page - 1) * referralsPageSize]);
-  return { rows: result.rows.slice(0, referralsPageSize), more: result.rows.length > referralsPageSize, filters: f };
+    level === null ? null : minimums[level + 1], f.window.fromAt, f.window.toAt, f.date]);
+  return { ...result, filters: f };
 }
 
 export async function partnerTraining(owner: string, args: QueryArgs, page: number) {
@@ -134,17 +134,17 @@ export async function partnerTraining(owner: string, args: QueryArgs, page: numb
   const [totals, result] = await Promise.all([
     sql.query<{ training_status: TrainingState; count: number }>(
       `SELECT training_status,count(*)::int AS count FROM (${referrals}) r GROUP BY training_status`, [owner]),
-    sql.query<Pick<ChannelMember, "id" | "username" | "display_name" | "training_status" | "submitted_at" | "reviewed_at">>(`
+    queryPage<Pick<ChannelMember, "id" | "username" | "display_name" | "training_status" | "submitted_at" | "reviewed_at">>(sql, page, `
       SELECT r.id,r.username,r.display_name,r.training_status,submission.submitted_at,submission.reviewed_at FROM (${referrals}) r
       CROSS JOIN LATERAL (
         SELECT max(created_at) AS submitted_at, max(reviewed_at) AS reviewed_at
         FROM submissions WHERE account_id=r.id AND order_id IS NULL
       ) submission
       WHERE (${memberSearch}) AND ($2='' OR training_status=$2)
-      ORDER BY joined_at DESC,id LIMIT $4 OFFSET $5`, [owner, status, q, referralsPageSize + 1, (page - 1) * referralsPageSize]),
+      ORDER BY joined_at DESC,id`, [owner, status, q]),
   ]);
   return { totals: new Map(totals.rows.map(row => [row.training_status, row.count])),
-    rows: result.rows.slice(0, referralsPageSize), more: result.rows.length > referralsPageSize, q, status };
+    ...result, q, status };
 }
 
 export async function partnerMember(owner: string, member: string) {
@@ -156,17 +156,16 @@ type MemberOrder = { code: string; id: string; title: string; status: string; se
 type MemberVersion = { id: string; created_at: Date; reviewed_at: Date | null; review_note: string | null; training_scores: number[] | null; training_decision: string | null };
 
 export async function memberOrders(member: ChannelMember, page: number) {
-  const result = await (await db()).query<MemberOrder>(`SELECT o.id,${taskCodeSql} AS code,o.title,o.status,o.duration_seconds AS seconds,
+  return queryPage<MemberOrder>(await db(), page, `SELECT o.id,${taskCodeSql} AS code,o.title,o.status,o.duration_seconds AS seconds,
     coalesce(o.resolved_at,o.created_at) AS date,a.order_id IS NOT NULL AS has_commission
     FROM orders o JOIN tasks t ON t.id=o.task_id LEFT JOIN channel_acceptances a ON a.order_id=o.id
     WHERE o.account_id=$1 AND o.duration_seconds>0 AND o.status IN ('approved','rejected')
-    ORDER BY date DESC,o.id LIMIT $2 OFFSET $3`, [member.id, referralsPageSize + 1, (page - 1) * referralsPageSize]);
-  return { rows: result.rows.slice(0, referralsPageSize), more: result.rows.length > referralsPageSize };
+    ORDER BY date DESC,o.id`, [member.id]);
 }
 
-export async function memberVersions(member: ChannelMember) {
-  return (await (await db()).query<MemberVersion>(`SELECT id,created_at,reviewed_at,review_note,training_scores,training_decision
-    FROM submissions WHERE account_id=$1 AND order_id IS NULL ORDER BY created_at DESC,id DESC`, [member.id])).rows;
+export async function memberVersions(member: ChannelMember, page:number) {
+  return queryPage<MemberVersion>(await db(),page,`SELECT id,created_at,reviewed_at,review_note,training_scores,training_decision
+    FROM submissions WHERE account_id=$1 AND order_id IS NULL ORDER BY created_at DESC,id DESC`, [member.id]);
 }
 
 export async function partnerActivity(owner: string, days: "week" | "month" | "all") {

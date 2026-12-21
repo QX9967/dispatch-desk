@@ -46,7 +46,6 @@
 .partner-person small { display: block; color: var(--text-secondary); }
 .partner-person a { font-weight: 650; }
 .partner-person > div { min-width: 0; }
-.partner-pagination { margin-top: 16px; justify-content: center; }
 
 .partner-timeline, .partner-versions { margin: 0; padding: 0; list-style: none; }
 .partner-timeline li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; padding: 5px 0 5px 16px; position: relative; border-left: 1px solid var(--border); font-size: var(--meta-size); }

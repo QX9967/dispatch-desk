@@ -5,7 +5,7 @@ import { platformAudit } from "@/lib/platform-audit";
 import { amount, dateTime, settings } from "@/lib/records";
 import { levels, pointLabel, pointRate } from "@/lib/workbench";
 import { adminHref } from "./AdminShell";
-import { AdminHeading, AdminPages, AdminTable, AdminTabs, type AdminArgs } from "./AdminPrimitives";
+import { AdminHeading, AdminTable, AdminTabs, type AdminArgs } from "./AdminPrimitives";
 
 const path = (tab: string) => adminHref("settings", { tab });
 const tabs = [{id:"rules",label:"平台规则"},{id:"audit",label:"操作记录"}];
@@ -44,11 +44,10 @@ async function Rules() {
 }
 
 async function AuditDesk({ page }: { page: number }) {
-  const { rows, more } = await platformAudit(page);
+  const { rows, pagination } = await platformAudit(page);
   return <>
-    <AdminTable label="平台操作记录" empty="目前没有后台操作记录。" columns={["时间","操作人","操作","对象","说明"]}
+    <AdminTable pagination={pagination} label="平台操作记录" empty="目前没有后台操作记录。" columns={["时间","操作人","操作","对象","说明"]}
       rows={rows.map(row => ({id:row.id,cells:[dateTime(row.created_at),row.username,row.action,row.target,row.note ?? "—"]}))} />
-    <AdminPages view="settings" params={{tab:"audit"}} page={page} more={more} />
   </>;
 }
 

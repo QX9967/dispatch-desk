@@ -9,7 +9,7 @@ import { MaterialReportDetails } from "@/components/MaterialReportDetails";
 import { Countdown } from "./Countdown";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 
-export function MaterialPanel({ order, reports, now }: { order: Order; reports: MaterialReport[]; now: number }) {
+export function MaterialPanel({ order, latestReport, now }: { order: Order; latestReport?: MaterialReport; now: number }) {
   if (!order.duration_seconds) return null;
   const open = ["inspection", "claimed"].includes(order.status);
   return <>
@@ -22,7 +22,7 @@ export function MaterialPanel({ order, reports, now }: { order: Order; reports: 
     </div>}
     {order.status === "material_review" && <div className="notice warning">
       <strong>人工复核中 · 交付计时暂停</strong>
-      <p>剩余 {Math.ceil((reports[0]?.remaining_ms ?? 0) / 60000)} 分钟，复核期间仍占用 {order.duration_seconds} 秒额度。</p>
+      <p>剩余 {Math.ceil((latestReport?.remaining_ms ?? 0) / 60000)} 分钟，复核期间仍占用 {order.duration_seconds} 秒额度。</p>
     </div>}
     {open && <section className="wb-panel">
       <div className="row-head"><h2>领取后检查素材</h2><Countdown key={String(order.due_at)} deadline={+new Date(order.due_at)} initial={Math.max(0, +new Date(order.due_at) - now)} /></div>

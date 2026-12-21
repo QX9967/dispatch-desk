@@ -1,3 +1,4 @@
+import { queryPage, defaultPageSize } from "./pagination";
 import { numberKey } from "./number-search";
 import { db, first } from "./db";
 import { firstOrderAtZeroSql } from "./order-decision";
@@ -58,13 +59,12 @@ export async function pendingReviewNeighbors(kind: QueueType, id: string) {
     FROM queue anchor WHERE anchor.id=$2`, [kind,id]);
 }
 
-export async function operationsQueue(kind: QueueType | null, status: string, page = 1, size = 40, query = "") {
-  const { rows } = await (await db()).query<QueueEntry>(`
+export async function operationsQueue(kind: QueueType | null, status: string, page = 1, query = "", size = defaultPageSize) {
+  return queryPage<QueueEntry>(await db(), page, `
     SELECT * FROM (${entries}) items WHERE ($1::text IS NULL OR kind=$1)
     AND ($2='all' OR pending=($2='pending'))
-    AND ($5='' OR (order_id IS NOT NULL AND (position($5 IN code)>0 OR position($5 IN upper(left(order_id::text,8)))>0)))
-    ORDER BY CASE WHEN pending THEN date END ASC, date DESC,id,kind LIMIT $3 OFFSET $4`,[kind,status,size+1,(page-1)*size,numberKey(query)]);
-  return { rows:rows.slice(0,size), more:rows.length>size };
+    AND ($3='' OR (order_id IS NOT NULL AND (position($3 IN code)>0 OR position($3 IN upper(left(order_id::text,8)))>0)))
+    ORDER BY CASE WHEN pending THEN date END ASC, date DESC,id,kind`,[kind,status,numberKey(query)],size);
 }
 
 export async function queueCounts() {

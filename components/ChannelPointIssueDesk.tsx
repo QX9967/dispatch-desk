@@ -8,12 +8,12 @@ import { pointLabel } from "@/lib/workbench";
 import { ActionForm } from "./ActionForm";
 import { Status } from "./Records";
 import { FilterDates, FilterSelect, FilterTheme } from "./partner/PartnerFilters";
-import { briefDate, PartnerPagination, PartnerTable, WindowError } from "./partner/PartnerPrimitives";
+import { briefDate, PartnerTable, WindowError } from "./partner/PartnerPrimitives";
 
 const ledger = "/admin?view=payouts&ledger=points";
 
 export async function ChannelPointIssueDesk({ args, page }: { args: QueryArgs; page: number }) {
-  const { rows, status, kind, window, more } = await channelPoints(null, args, page);
+  const { rows, status, kind, window, pagination } = await channelPoints(null, args, page);
   return <>
     <div className="page-heading"><div><h1>渠道积分兑换</h1><p>核对正式订单提成和达标奖励，登记兑换结果。</p></div></div>
     <FilterTheme>
@@ -28,7 +28,7 @@ export async function ChannelPointIssueDesk({ args, page }: { args: QueryArgs; p
       </form>
     </FilterTheme>
     <WindowError reversed={window.reversed} />
-    <PartnerTable label="渠道积分兑换流水" columns={["渠道", "来源", "验收时间", "积分", "兑换状态", "操作"]}
+    <PartnerTable pagination={pagination} label="渠道积分兑换流水" columns={["渠道", "来源", "验收时间", "积分", "兑换状态", "操作"]}
       rows={rows.map(line => ({ id: line.order_id + ":" + line.milestone, cells: [
         line.channel_name, <div><strong>{line.milestone ? line.milestone + " 秒达标奖励" : line.title}</strong>
           <p className="meta">{line.username} · <TaskNumbers code={line.code} orderId={line.order_id} /></p></div>,
@@ -39,6 +39,5 @@ export async function ChannelPointIssueDesk({ args, page }: { args: QueryArgs; p
           <button className="button secondary">登记兑换</button>
         </ActionForm>,
       ] }))} empty="没有符合当前条件的积分流水。" />
-    <PartnerPagination href="/admin" args={args} page={page} more={more} />
   </>;
 }

@@ -13,7 +13,7 @@ import { platformCalculation, platformPoints, pointsTypes, type PlatformPoint } 
 import { dateTime } from "@/lib/records";
 import { orderNumber, pointLabel, pointRate } from "@/lib/workbench";
 import { adminHref } from "./AdminShell";
-import { AdminFilters, AdminHeading, AdminPages, AdminTable, AdminTabs, Back, type AdminArgs } from "./AdminPrimitives";
+import { AdminFilters, AdminHeading, AdminTable, AdminTabs, Back, type AdminArgs } from "./AdminPrimitives";
 
 const pointPath = (params: Record<string,string | undefined> = {}) => adminHref("points",params);
 const stateLabel = (state: string) => state === "paid" ? "已兑换" : state === "processing" ? "处理中" : "待兑换";
@@ -81,7 +81,7 @@ export async function PointsDesk({ args, account, page }: { args:AdminArgs; acco
   const type = typeof args.type === "string" && Object.hasOwn(pointsTypes,args.type) ? args.type : "";
   const state = args.state === "pending" || args.state === "issued" ? args.state : "";
   const today = args.period === "today";
-  const {rows,more} = await platformPoints(type,state,today,page, args.q);
+  const {rows,pagination} = await platformPoints(type,state,today,page, args.q);
   return <>
     <AdminHeading title="积分台账" summary="查看成员任务积分、渠道提成、里程碑奖励和兑换流水。">
       <Link className="button secondary" href={adminHref("payouts")}>微信结算与新人奖励</Link>
@@ -94,10 +94,9 @@ export async function PointsDesk({ args, account, page }: { args:AdminArgs; acco
       <FilterSelect name="type" label="积分类型" initial={type} options={{"":"全部积分",...pointsTypes}} />
       <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",pending:"待兑换",issued:"已兑换"}} />
     </AdminFilters></FilterTheme>
-    <AdminTable label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","入账时间","流水","操作"]}
+    <AdminTable pagination={pagination} label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","入账时间","流水","操作"]}
       rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[<TaskNumbers code={row.code} orderId={row.order_id} />,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
         <Status value={row.status} label={stateLabel(row.status)} />,dateTime(row.date),row.reference ?? "—",
         <RowAction href={pointPath({item:row.order_id})} label={"查看积分明细 "+row.code} />]}))} />
-    <AdminPages view="points" params={{q:args.q,type,state,period:today ? "today" : undefined}} page={page} more={more} />
   </>;
 }

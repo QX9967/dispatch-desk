@@ -1,14 +1,11 @@
-import Link from "next/link";
+import { Pagination } from "./Pagination";
+import type { PageInfo } from "@/lib/pagination";
 import { batchLabel, type Referral } from "@/lib/recruiting";
 import { dateTime, money } from "@/lib/records";
 import { Empty, Status } from "./Records";
 
-export function referralPage(value: unknown) {
-  return typeof value === "string" && /^\d{1,5}$/.test(value) ? Math.max(1, Number(value)) : 1;
-}
-
-export function ReferralList({ records, page, more, href }: {
-  records: Referral[]; page: number; more: boolean; href: string;
+export function ReferralList({ records, pagination, links }: {
+  records: Referral[]; pagination: PageInfo; links?: PageInfo;
 }) {
   return <section aria-label="招募明细">
     <div className="channel-subheading"><h2>招募明细</h2><span className="meta">时间为北京时间</span></div>
@@ -28,10 +25,7 @@ export function ReferralList({ records, page, more, href }: {
         </li>;
       })}
     </ul>}
-    {(page > 1 || more) && <nav className="actions channel-pagination" aria-label="招募明细分页">
-      {page > 1 && <Link className="button secondary" href={`${href}&page=${page - 1}`}>上一页</Link>}
-      <span className="meta">第 {page} 页</span>
-      {more && <Link className="button secondary" href={`${href}&page=${page + 1}`}>下一页</Link>}
-    </nav>}
+    <Pagination pagination={pagination} label={links ? "招募明细" : undefined} anchor="recruiting-records"
+      secondary={links && {pagination:links,param:"linksPage",label:"招募链接"}} />
   </section>;
 }

@@ -1,3 +1,5 @@
+import { queryPage, queryHistory } from "./pagination";
+import { numberKey } from "./number-search";
 import { db, first, type Sql } from "./db";
 import { firstOrderAtZeroSql } from "./order-decision";
 import { taskCodeSql, type Order } from "./records";
@@ -39,9 +41,23 @@ export async function workerLevel(accountId: string, sql?: Sql) {
 
 export const deliveryDeadline = (order: Order) => order.rework_until ?? order.due_at;
 
-export async function workerOrders(accountId: string) {
-  return (await (await db()).query<Order>(`SELECT o.*,${firstOrderAtZeroSql} AS first_at_zero,${taskCodeSql} AS code
-    FROM orders o JOIN tasks t ON t.id=o.task_id WHERE o.account_id=$1 ORDER BY o.created_at DESC`, [accountId])).rows;
+const orderSelect = `SELECT o.*,${firstOrderAtZeroSql} AS first_at_zero,${taskCodeSql} AS code
+  FROM orders o JOIN tasks t ON t.id=o.task_id WHERE o.account_id=$1`;
+
+export async function workerOrders(accountId: string, page: number, statuses?: string[], query = "") {
+  return queryPage<Order>(await db(), page, `${orderSelect} AND ($2::text[] IS NULL OR o.status=ANY($2))
+    AND ($3='' OR position($3 IN ${taskCodeSql})>0 OR position($3 IN upper(left(o.id::text,8)))>0)
+    ORDER BY o.created_at DESC,o.id`, [accountId, statuses ?? null, numberKey(query)]);
+}
+
+export async function workerOrder(accountId: string, id: string) {
+  return first<Order>(await db(), `${orderSelect} AND o.id=$2`, [accountId,id]);
+}
+
+export async function currentOrder(accountId: string) {
+  return first<Order>(await db(), `${orderSelect} AND o.status IN ('inspection','claimed','rework')
+    ORDER BY (o.status='rework') DESC,(o.status='rework' AND (o.third_return_at IS NOT NULL OR o.first_freeze_at IS NOT NULL)) DESC,
+      o.created_at DESC,o.id LIMIT 1`, [accountId]);
 }
 
 export type MaterialReport = {
@@ -49,15 +65,15 @@ export type MaterialReport = {
   remaining_ms: number; verdict: "void" | "resume" | null; reply: string | null;
 };
 
-export async function orderReports(orderId: string) {
-  return (await (await db()).query<MaterialReport>(
-    "SELECT *,remaining_ms::double precision AS remaining_ms FROM material_reports WHERE order_id=$1 ORDER BY created_at DESC", [orderId])).rows;
+export async function orderReports(orderId: string,page:number) {
+  return queryHistory<MaterialReport>(await db(),page,
+    "SELECT *,remaining_ms::double precision AS remaining_ms FROM material_reports WHERE order_id=$1 ORDER BY created_at DESC,id DESC", [orderId]);
 }
 
-export async function materialQueue(id?: string) {
-  return (await (await db()).query<MaterialReport & { code: string; title: string; username: string; material_url: string | null; preview_url: string | null; reviewer: string | null; created_at: Date; reviewed_at: Date | null }>(
+export async function materialQueue(page: number, id?: string) {
+  return queryPage<MaterialReport & { code: string; title: string; username: string; material_url: string | null; preview_url: string | null; reviewer: string | null; created_at: Date; reviewed_at: Date | null }>(await db(),page,
     `SELECT r.*,r.remaining_ms::double precision AS remaining_ms,${taskCodeSql} AS code,o.title,o.material_url,o.preview_url,a.username,reviewer.username AS reviewer FROM material_reports r
     JOIN orders o ON o.id=r.order_id JOIN tasks t ON t.id=o.task_id JOIN accounts a ON a.id=o.account_id
     LEFT JOIN accounts reviewer ON reviewer.id=r.reviewed_by
-    WHERE ($1::uuid IS NULL AND r.verdict IS NULL) OR r.id=$1 ORDER BY r.created_at`,[id??null])).rows;
+    WHERE ($1::uuid IS NULL AND r.verdict IS NULL) OR r.id=$1 ORDER BY r.created_at,r.id`,[id??null]);
 }

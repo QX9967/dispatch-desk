@@ -1,15 +1,16 @@
 import { NumberSearch } from "@/components/NumberSearch";
-import { matchesNumber, numberKey } from "@/lib/number-search";
+import { Pagination } from "@/components/Pagination";
+import { defaultPageSize, pageNumber } from "@/lib/pagination";
 import { CopyNumber } from "@/components/worker/CopyNumber";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { claimTask } from "@/app/actions";
 import type { Account } from "@/lib/auth";
 import { uuid } from "@/lib/input";
-import { dateTime, money, taskList, type Task } from "@/lib/records";
+import { dateTime, money, marketPage, taskById, type Task } from "@/lib/records";
 import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers } from "@/lib/task-terms";
-import { claimDurationIssue, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
+import { claimDurationIssue, pointLabel, pointRate, currentOrder } from "@/lib/workbench";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { BackLink, Facts, FilterLinks, isVideoUrl, PageHeading, TaskPreview } from "./Primitives";
@@ -32,32 +33,25 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
   const admin = account?.role === "admin";
   const workerId = account?.role === "worker" ? account.id : null;
   if (item !== undefined) {
-    const task = uuid(item) ? (await taskList(workerId, false, item))[0] : undefined;
+    const task = uuid(item) ? await taskById(item,workerId) : undefined;
     return task ? <TaskDetail task={task} account={account} progress={progress} /> :
       <><BackLink href={hall}>任务大厅</BackLink><Empty>该任务已下架或超过领取时间。</Empty></>;
   }
-  const [tasks, orders] = await Promise.all([taskList(workerId), workerId ? workerOrders(workerId) : []]);
-  const listed = tasks.filter(task => !workerId || !account?.tier || eligible(task, account));
-  const key = numberKey(query);
-  const available = listed.filter(task => task.remaining > 0 && matchesNumber(key, task.code));
   const blocked = Boolean(account?.claim_blocked_until || account?.frozen_until);
   const quota = workerId && account?.tier && !blocked ? progress : undefined;
   const scope = quota ? filter === "all" ? "all" : "claimable" : null;
-  const claimable = quota ? available.filter(task => !task.my_order && !claimDurationIssue(task.duration_seconds, quota.remaining)) : available;
-  const visible = scope === "claimable" ? claimable : available;
-  const blockedByQuota = quota && available.some(task => !task.my_order && claimDurationIssue(task.duration_seconds, quota.remaining));
-  const emptyMessage = query && !available.length ? "未找到符合编号的开放任务。" : scope === "claimable" && quota && blockedByQuota
+  const perPage = sizes.find(value => String(value) === size) ?? defaultPageSize;
+  const [{rows:visible, pagination, blockedByQuota}, current] = await Promise.all([
+    marketPage(workerId, workerId ? account?.tier ?? null : null, query, scope === "claimable" ? quota!.remaining : null, pageNumber(page), perPage),
+    workerId ? currentOrder(workerId) : undefined,
+  ]);
+  const emptyMessage = query && !blockedByQuota ? "未找到符合编号的开放任务。" : scope === "claimable" && quota && blockedByQuota
     ? quota.held > 0
       ? `当前剩余 ${quota.remaining} 秒，现有任务超出了剩余额度。手上的任务处理完后，可释放额度。`
       : `当前开放的任务都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的任务。`
     : "当前暂无可领取的任务。";
-  const revision = orders.find(order => order.status === "rework" && (order.third_return_at || order.first_freeze_at))
-    ?? orders.find(order => order.status === "rework");
-  const current = revision ?? orders.find(order => ["inspection", "claimed"].includes(order.status));
+  const revision = current?.status === "rework" ? current : undefined;
   const activeTitle = current?.status === "rework" ? "有任务需要修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
-  const perPage = sizes.find(value => String(value) === size) ?? 20;
-  const pageCount = Math.max(1, Math.ceil(visible.length / perPage));
-  const index = /^\d{1,8}$/.test(page ?? "") ? Math.min(pageCount, Math.max(1, Number(page))) : 1;
   const listUrl = (nextPage: number, nextSize = perPage, nextScope = scope) =>
     `${hall}${nextScope ? `&filter=${nextScope}` : ""}&size=${nextSize}&page=${nextPage}${query ? "&q=" + encodeURIComponent(query) : ""}#tasks`;
   return <>
@@ -79,9 +73,9 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
     </div>}
     <section id="tasks" className="wb-section">
       <div className="wb-section-head"><div><h2>任务列表</h2><p>
-        {scope === "claimable" ? `${claimable.length} 个当前可领 · 还可领取 ${quota?.remaining} 秒` : `${available.length} 个开放任务`}
+        {scope === "claimable" ? `${pagination.total} 个当前可领 · 还可领取 ${quota?.remaining} 秒` : `${pagination.total} 个开放任务`}
       </p></div>
-        {visible.length > Math.min(...sizes) && <div className="wb-page-size"><span>每页显示</span>
+        {pagination.total > Math.min(...sizes) && <div className="wb-page-size"><span>每页显示</span>
           <FilterLinks label="每页显示" items={sizes.map(value => ({ title: String(value), href: listUrl(1, value), active: perPage === value }))} />
         </div>}
       </div>
@@ -90,8 +84,8 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
         { title: "当前可领", href: listUrl(1, perPage, "claimable"), active: scope === "claimable" },
         { title: "全部开放任务", href: listUrl(1, perPage, "all"), active: scope === "all" },
       ]} />}
-      {!visible.length ? <Empty>{emptyMessage}</Empty> : <div key={`${scope}:${perPage}:${index}`} className="wb-task-grid wb-enter">
-        {visible.slice((index - 1) * perPage, index * perPage).map(task => {
+      {!visible.length ? <Empty>{emptyMessage}</Empty> : <div key={`${scope}:${perPage}:${pagination.page}`} className="wb-task-grid wb-enter">
+        {visible.map(task => {
           const price = memberPrice(task, account);
           const points = task.duration_seconds && progress && eligible(task,account) && taskSettlement(task) !== "cash" ? task.duration_seconds * progress.level.rate : null;
           return <article className="wb-task-card" key={task.id}>
@@ -113,11 +107,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
           </article>;
         })}
       </div>}
-      {pageCount > 1 && <nav className="wb-pagination" aria-label="任务分页">
-        {index > 1 ? <Link className="button secondary" href={listUrl(index - 1)}><ChevronLeft size={16} />上一页</Link> : <button className="button secondary" disabled><ChevronLeft size={16} />上一页</button>}
-        <span>第 {index} / {pageCount} 页</span>
-        {index < pageCount ? <Link className="button secondary" href={listUrl(index + 1)}>下一页<ChevronRight size={16} /></Link> : <button className="button secondary" disabled>下一页<ChevronRight size={16} /></button>}
-      </nav>}
+      <Pagination pagination={pagination} anchor="tasks" />
     </section>
   </>;
 }

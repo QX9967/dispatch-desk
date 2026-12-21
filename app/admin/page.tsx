@@ -9,7 +9,7 @@ import { recoverExpiredOrders } from "@/lib/workbench";
 import { PayoutDesk } from "@/components/AdminViews";
 import { ChannelAdmin } from "@/components/ChannelAdmin";
 import { ChannelPayoutDesk } from "@/components/ChannelPayoutDesk";
-import { referralPage } from "@/components/ReferralList";
+import { pageNumber } from "@/lib/pagination";
 import { MaterialReviewDesk } from "@/components/MaterialReviewDesk";
 import { TrainingReviewDesk } from "@/components/TrainingReviewDesk";
 import { ChannelPointIssueDesk } from "@/components/ChannelPointIssueDesk";
@@ -51,31 +51,31 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
   if (view === "review" && uuid(args.item)) redirect(reviewRoute(args.item));
   if (view === "tasks" && args.item === "settings") redirect("/admin?view=training");
   if (view === "home" || view === "review" || view === "tasks" || view === "people") await recoverExpiredOrders();
-  const page = referralPage(args.page);
+  const page = pageNumber(args.page);
   const message = args.done && Object.hasOwn(messages,args.done) ? messages[args.done] : null;
   const recruiting = args.ledger === "channels";
   const channelPoints = args.ledger === "points";
   return <AdminShell account={account} view={view} message={message}>
-    {view === "home" ? <OperationsDesk />
+    {view === "home" ? <OperationsDesk page={page} />
       : view === "deletion" ? <DeletionDesk args={args} page={page} />
       : view === "tasks" ? <TaskDesk args={args} page={page} />
       : view === "customer-orders" ? <CustomerOrderDesk args={args} page={page} />
       : view === "review" ? <ReviewQueueDesk args={args} page={page} />
       : view === "people" ? <PeopleDesk args={args} page={page} />
-      : view === "channels" ? <ChannelAdmin item={args.item} />
+      : view === "channels" ? <ChannelAdmin item={args.item} page={page} />
       : view === "accounts" ? <AllAccounts actor={account} args={args} page={page} />
       : view === "points" ? <PointsDesk account={account} args={args} page={page} />
       : view === "training" ? <CourseDesk item={args.item} page={page} />
       : view === "settings" ? <PlatformSettings args={args} page={page} />
       : view === "training-review" ? <TrainingReviewDesk args={args} page={page} />
       : view === "support" ? <SupportTicketDesk item={args.item} status={args.status} page={page} />
-      : view === "materials" ? <MaterialReviewDesk item={args.item} />
+      : view === "materials" ? <MaterialReviewDesk item={args.item} page={page} />
       : <><nav className="actions ledger-nav" aria-label="台账类型">
           <Link className={!recruiting && !channelPoints ? "button" : "button secondary"} aria-current={!recruiting && !channelPoints ? "page" : undefined} href="/admin?view=payouts">用户积分兑换</Link>
           <Link className={recruiting ? "button" : "button secondary"} aria-current={recruiting ? "page" : undefined} href="/admin?view=payouts&ledger=channels">渠道结算</Link>
           <Link className={channelPoints ? "button" : "button secondary"} aria-current={channelPoints ? "page" : undefined} href="/admin?view=payouts&ledger=points">渠道积分兑换</Link>
         </nav>
-        {recruiting ? <ChannelPayoutDesk actor={account} batchId={args.batch} owner={args.owner} page={page} />
-          : channelPoints ? <ChannelPointIssueDesk args={args} page={page} /> : <PayoutDesk actor={account} />}</>}
+        {recruiting ? <ChannelPayoutDesk batchesPage={pageNumber(args.batchesPage)} actor={account} batchId={args.batch} owner={args.owner} page={page} />
+          : channelPoints ? <ChannelPointIssueDesk args={args} page={page} /> : <PayoutDesk actor={account} page={page} />}</>}
   </AdminShell>;
 }

@@ -1,11 +1,11 @@
 import { NumberSearch } from "@/components/NumberSearch";
-import { matchesNumber, numberKey } from "@/lib/number-search";
+import { Pagination } from "@/components/Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import type { ReactNode } from "react";
 import { Empty, Status } from "@/components/Records";
 import { ChangePassword } from "@/components/ChangePassword";
 import type { Account } from "@/lib/auth";
-import { dateTime, money, payoutList, settings } from "@/lib/records";
+import { dateTime, money, earningsTotals, payoutList, settings } from "@/lib/records";
 import { orderNumber, pointLabel } from "@/lib/workbench";
 import { LevelCard, type Progress } from "./LevelCard";
 import { Facts, FilterLinks, PageHeading } from "./Primitives";
@@ -13,16 +13,11 @@ import { CopyNumber } from "./CopyNumber";
 
 const ledger = "/?view=earnings";
 
-export async function EarningsView({ accountId, filter, query }: { query: string; accountId: string; filter?: string }) {
-  const [payouts, config] = await Promise.all([payoutList(accountId), settings()]);
-  const points = payouts.filter(payout => payout.point_tenths !== null);
-  const pendingPoints = points.filter(row => row.status !== "paid").reduce((sum, row) => sum + (row.point_tenths ?? 0), 0);
-  const convertedPoints = points.filter(row => row.status === "paid").reduce((sum, row) => sum + (row.point_tenths ?? 0), 0);
-  const exchanges = payouts.filter(row => row.amount_cents > 0 || row.status !== "unpaid");
-  const hasPending = exchanges.some(row => row.status !== "paid");
+export async function EarningsView({ page, accountId, filter, query }: { page: number; query: string; accountId: string; filter?: string }) {
   const showMoney = filter === "money";
-  const key = numberKey(query);
-  const visible = (showMoney ? exchanges : points).filter(row => matchesNumber(key, row.code, row.order_id) || orderNumber(row.id).includes(key));
+  const [{rows: visible, pagination}, {pendingPoints,convertedPoints,hasPending}, config] = await Promise.all([
+    payoutList(accountId,page,showMoney,query),earningsTotals(accountId),settings(),
+  ]);
   const search = "&q=" + encodeURIComponent(query);
   return <>
     <PageHeading title="我的积分" description="查看任务验收积分和兑换记录。" />
@@ -53,6 +48,7 @@ export async function EarningsView({ accountId, filter, query }: { query: string
           {showMoney && row.amount_cents > 0 && <p className="meta">兑换金额 {money(row.amount_cents)}</p>}</div>
         <Status value={row.status} />
       </article>)}</section> : <Empty>{query ? "没有找到匹配的记录。" : showMoney ? "尚无兑换记录。" : "有视频时长的任务验收通过后，积分会在这里显示。"}</Empty>}
+    <Pagination pagination={pagination} />
   </>;
 }
 

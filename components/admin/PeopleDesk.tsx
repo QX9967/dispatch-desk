@@ -1,3 +1,4 @@
+import { pageInfo, pageNumber, type PageInfo } from "@/lib/pagination";
 import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
 import { uuid } from "@/lib/input";
@@ -10,19 +11,19 @@ import { Empty, Status } from "@/components/Records";
 import { FilterDates, FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
 import { WindowError } from "@/components/partner/PartnerPrimitives";
 import { adminHref } from "./AdminShell";
-import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
+import { AdminFilters, AdminHeading, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
 
 const peoplePath = (params: Record<string,string | undefined> = {}) => adminHref("people",params);
-function MemberRows({ rows, params }: { rows: PlatformPerson[]; params: AdminArgs }) {
-  return <AdminTable label="成员列表" empty="没有找到匹配的成员。" columns={["成员","所属渠道","等级","验收通过率","培训状态","注册时间","操作"]}
+function MemberRows({ rows, params,pagination }: { pagination:PageInfo; rows: PlatformPerson[]; params: AdminArgs }) {
+  return <AdminTable pagination={pagination} label="成员列表" empty="没有找到匹配的成员。" columns={["成员","所属渠道","等级","验收通过率","培训状态","注册时间","操作"]}
     rows={rows.map(row => ({id:row.id,cells:[<div>{row.username}{row.display_name && row.display_name !== row.username &&
       <p className="meta">{row.display_name}</p>}</div>,row.team,levels[experienceLevel(row.experience)].title,personRate(row),
       <Status value={row.training_status} label={trainingStates[row.training_status as keyof typeof trainingStates]} />,
       dateTime(row.registered),<RowAction href={peoplePath({...params,item:row.id})} label={"查看成员 "+row.username} />]}))} />;
 }
 
-async function MemberDetail({ id, params }: { id: string; params: AdminArgs }) {
-  const [row, stats, orders] = await Promise.all([platformMember(id),workerLevel(id),workerOrders(id)]);
+async function MemberDetail({ id, params, page }: { id: string; params: AdminArgs; page:number }) {
+  const [row, stats, {rows:orders,pagination}] = await Promise.all([platformMember(id),workerLevel(id),workerOrders(id,page)]);
   const back = peoplePath(params);
   if (!row) return <><Back href={back} /><Empty>没有找到这名成员。</Empty></>;
   return <>
@@ -41,8 +42,8 @@ async function MemberDetail({ id, params }: { id: string; params: AdminArgs }) {
       <div><dt>注册时间</dt><dd>{dateTime(row.registered)}</dd></div>
     </dl></div>
     <section className="adm-section"><div className="adm-section-title"><h2>最近领取记录</h2></div>
-      <AdminTable label="成员任务" empty="当前没有领取记录。" columns={["领取编号","任务","状态","领取时间","审核"]}
-        rows={orders.slice(0,40).map(order => ({id:order.id,cells:[orderNumber(order.id),<div>{order.title}<p className="meta">{order.code}</p></div>,<Status value={order.status} />,dateTime(order.created_at),
+      <AdminTable pagination={pagination} pageParam="ordersPage" label="成员任务" empty="当前没有领取记录。" columns={["领取编号","任务","状态","领取时间","审核"]}
+        rows={orders.map(order => ({id:order.id,cells:[orderNumber(order.id),<div>{order.title}<p className="meta">{order.code}</p></div>,<Status value={order.status} />,dateTime(order.created_at),
           <RowAction href={`/admin/review/${order.id}`} label={"查看审核详情 "+order.title} />]}))} />
     </section>
   </>;
@@ -55,11 +56,11 @@ export async function PeopleDesk({ args, page }: { args:AdminArgs; page:number }
   const rate = args.rate === "full" || args.rate === "low" || args.rate === "none" ? args.rate : "";
   const window = queryWindow(args);
   const params = { q, level, rate, team:teamFilter, from:window.from, to:window.to, page:page > 1 ? String(page) : undefined };
-  if (uuid(args.item)) return <MemberDetail id={args.item} params={params} />;
+  if (uuid(args.item)) return <MemberDetail page={pageNumber(args.ordersPage)} id={args.item} params={params} />;
   const teams = await platformTeams();
   const team = teams.find(row => row.owner_id === teamFilter);
   const members = !window.reversed ?
-    await platformMembers({q,team:teamFilter,level,rate,from:window.fromAt,to:window.toAt},page) : {rows:[],more:false};
+    await platformMembers({q,team:teamFilter,level,rate,from:window.fromAt,to:window.toAt},page) : {rows:[],pagination:pageInfo(0,1)};
   const teamOptions = Object.fromEntries([["","全部渠道"],["direct","直属成员"],...teams.map(row => [row.owner_id,row.name])]);
   return <>
     <AdminHeading title="成员列表" summary={team ? `所属渠道 ${team.name}` : "查看制作成员的培训、接单资格和任务表现。"} />
@@ -71,7 +72,6 @@ export async function PeopleDesk({ args, page }: { args:AdminArgs; page:number }
       <FilterDates from={window.from} to={window.to} />
     </AdminFilters></FilterTheme>
     <WindowError reversed={window.reversed} />
-    <MemberRows rows={members.rows} params={params} />
-    <AdminPages view="people" params={params} page={page} more={members.more} />
+    <MemberRows {...members} params={params} />
   </>;
 }

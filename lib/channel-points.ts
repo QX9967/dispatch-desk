@@ -1,8 +1,8 @@
+import { queryPage, pageInfo } from "./pagination";
 import { numberKey } from "./number-search";
 import { db, first, type Sql } from "./db";
 import { InputError, uuid } from "./input";
 import { queryValue, queryWindow, type QueryArgs } from "./partner-members";
-import { referralsPageSize } from "./recruiting";
 
 export type ChannelBand = { level: number; start_seconds: number; end_seconds: number | null; rate_tenths: number; reward_tenths: number };
 export type ChannelPoint = {
@@ -46,21 +46,21 @@ export async function channelPointSummary(owner: string, period: "week" | "month
       coalesce(sum(point_tenths) FILTER (WHERE in_period),0)::double precision AS period_points FROM entries`, [owner, period]))!;
 }
 
-export async function channelPoints(owner: string | null, args: QueryArgs, page: number, limit = referralsPageSize) {
+export async function channelPoints(owner: string | null, args: QueryArgs, page: number) {
   const type = queryValue(args.type);
   const state = queryValue(args.state);
   const window = queryWindow(args);
   const status = state === "issued" || state === "pending" || state === "all" ? state : owner ? "all" : "pending";
   const kind = type === "commission" || type === "reward" ? type : "";
-  const result = window.reversed ? { rows: [] } : await (await db()).query<ChannelPoint>(`${pointSelect}
+  const result = window.reversed ? { rows: [], pagination: pageInfo(0,1) } : await queryPage<ChannelPoint>(await db(), page, `${pointSelect}
     WHERE ($1::uuid IS NULL OR p.owner_id=$1)
     AND CASE $2 WHEN 'issued' THEN p.issued_at IS NOT NULL WHEN 'pending' THEN p.issued_at IS NULL ELSE true END
     AND CASE $3 WHEN 'commission' THEN p.milestone=0 WHEN 'reward' THEN p.milestone>0 ELSE true END
     AND ($4::timestamptz IS NULL OR p.accepted_at >= $4) AND ($5::timestamptz IS NULL OR p.accepted_at < $5+interval '1 minute')
-    AND ($8='' OR position($8 IN (o.code))>0 OR position($8 IN upper(left(p.order_id::text,8)))>0)
-    ORDER BY p.accepted_at DESC,p.seconds_before DESC,p.order_id,p.milestone LIMIT $6 OFFSET $7`,
-    [owner, status, kind, window.fromAt, window.toAt, limit + 1, (page - 1) * limit, numberKey(args.q)]);
-  return { rows: result.rows.slice(0, limit), more: result.rows.length > limit, kind, status, window };
+    AND ($6='' OR position($6 IN (o.code))>0 OR position($6 IN upper(left(p.order_id::text,8)))>0)
+    ORDER BY p.accepted_at DESC,p.seconds_before DESC,p.order_id,p.milestone`,
+    [owner, status, kind, window.fromAt, window.toAt, numberKey(args.q)]);
+  return { ...result, kind, status, window };
 }
 
 export async function channelPointDetail(owner: string, order: string, milestone: number) {

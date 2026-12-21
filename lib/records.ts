@@ -1,3 +1,4 @@
+import { queryHistory, queryPage } from "./pagination";
 import { numberKey } from "./number-search";
 import { db, first } from "./db";
 import type { TaskTerms } from "./task-terms";
@@ -25,15 +26,31 @@ const taskSelect = `SELECT t.*, ${taskCodeSql} AS code, greatest(0,t.capacity-(S
     (SELECT id FROM orders WHERE task_id=t.id AND account_id=$1 AND status<>'expired') AS my_order
     FROM tasks t`;
 
-export async function taskList(accountId: string | null, admin = false, taskId: string | null = null) {
-  return (await (await db()).query<Task>(`${taskSelect} WHERE ($2 OR (active AND NOT is_draft AND claim_until>now())) AND ($3::uuid IS NULL OR t.id=$3)
-    ORDER BY t.created_at DESC, t.id`, [accountId, admin, taskId])).rows;
+export async function taskById(taskId: string, accountId: string | null, admin = false) {
+  return first<Task>(await db(), `${taskSelect} WHERE t.id=$3 AND ($2 OR (active AND NOT is_draft AND claim_until>now()))`,
+    [accountId,admin,taskId]);
+}
+
+export async function marketPage(accountId: string | null, tier: string | null, query: string, remaining: number | null, page: number, size: number) {
+  const sql = await db();
+  const available = `SELECT * FROM (${taskSelect}
+    WHERE t.active AND NOT t.is_draft AND t.claim_until>now()
+      AND ($2::text IS NULL OR CASE WHEN t.eligible_tiers IS NOT NULL THEN $2=ANY(t.eligible_tiers)
+        WHEN $2='basic' THEN t.basic_cents IS NOT NULL ELSE t.pro_cents IS NOT NULL END)
+    ) listed WHERE remaining>0 AND ($3='' OR position($3 IN code)>0)`;
+  const params = [accountId,tier,numberKey(query)];
+  const result = await queryPage<Task>(sql,page,`${available}
+    AND ($4::int IS NULL OR (my_order IS NULL AND (duration_seconds IS NULL OR duration_seconds<=$4)))
+    ORDER BY created_at DESC,id`,[...params,remaining],size);
+  const blockedByQuota = remaining !== null && !result.pagination.total && Boolean(await first(sql,
+    `${available} AND my_order IS NULL AND duration_seconds>$4 LIMIT 1`,[...params,remaining]));
+  return { ...result, blockedByQuota };
 }
 
 export type AdminTaskState = "draft" | "claimed" | "paused" | "closed" | "live" | "deleted";
 
-export async function platformTaskPage(state: string, page: number, query = "", size = 40) {
-  const { rows } = await (await db()).query<Task & { state: AdminTaskState }>(`
+export async function platformTaskPage(state: string, page: number, query = "") {
+  return queryPage<Task & { state: AdminTaskState }>(await db(), page, `
     SELECT * FROM (
       SELECT t.*, CASE
         WHEN deleted_at IS NOT NULL THEN 'deleted'
@@ -43,28 +60,39 @@ export async function platformTaskPage(state: string, page: number, query = "", 
         WHEN remaining<=0 OR claim_until<=now() THEN 'closed'
         ELSE 'live' END AS state
       FROM (${taskSelect}) t WHERE (deleted_at IS NOT NULL)=($2='deleted')
-    ) items WHERE ($2='' OR state=$2) AND ($5='' OR position($5 IN items.code)>0
-      OR EXISTS (SELECT 1 FROM orders claim WHERE claim.task_id=items.id AND position($5 IN upper(left(claim.id::text,8)))>0))
-    ORDER BY created_at DESC,id LIMIT $3 OFFSET $4`,[null,state,size+1,(page-1)*size,numberKey(query)]);
-  return {rows:rows.slice(0,size),more:rows.length>size};
+    ) items WHERE ($2='' OR state=$2) AND ($3='' OR position($3 IN items.code)>0
+      OR EXISTS (SELECT 1 FROM orders claim WHERE claim.task_id=items.id AND position($3 IN upper(left(claim.id::text,8)))>0))
+    ORDER BY created_at DESC,id`,[null,state,numberKey(query)]);
 }
 
-export async function history(accountId: string, orderId: string | null) {
-  return (await (await db()).query<Submission>(`SELECT s.id,s.url,s.attachment_name,s.worker_note,s.review_note,s.created_at,
+export async function history(accountId: string, orderId: string | null, page:number) {
+  return queryHistory<Submission>(await db(),page,`SELECT s.id,s.url,s.attachment_name,s.worker_note,s.review_note,s.created_at,
     s.reviewed_at,s.revision_kind,s.training_scores,s.training_decision,s.course_version,a.username AS reviewer,
     ARRAY(SELECT r.id::text FROM review_screenshots r WHERE r.submission_id=s.id ORDER BY r.position) AS screenshots
     FROM submissions s LEFT JOIN accounts a ON a.id=s.reviewed_by
-    WHERE s.account_id=$1 AND s.order_id IS NOT DISTINCT FROM $2::uuid ORDER BY s.created_at DESC,s.id DESC`, [accountId, orderId])).rows;
+    WHERE s.account_id=$1 AND s.order_id IS NOT DISTINCT FROM $2::uuid ORDER BY s.created_at DESC,s.id DESC`, [accountId, orderId]);
 }
 
-export async function payoutList(accountId: string | null) {
-  return (await (await db()).query<Payout>(`SELECT p.*,CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until,o.code,o.title,
+export type SubmissionPage = Awaited<ReturnType<typeof history>>;
+
+export async function payoutList(accountId: string | null, page: number, showMoney = false, query = "") {
+  return queryPage<Payout>(await db(), page, `SELECT p.*,CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until,o.code,o.title,
     o.net_point_hundredths::double precision/10 AS point_tenths,
     o.point_tenths*10-o.net_point_hundredths AS deduction_hundredths,a.username,h.username AS handler FROM payouts p
     JOIN ledger_members a ON a.id=p.account_id LEFT JOIN accounts h ON h.id=p.handled_by
     LEFT JOIN ledger_orders o ON o.id=p.order_id
-    WHERE ($1::uuid IS NULL OR p.account_id=$1) AND ($1::uuid IS NOT NULL OR p.amount_cents>0)
-    ORDER BY p.status='paid',p.created_at DESC`, [accountId])).rows;
+    WHERE ($1::uuid IS NULL OR p.account_id=$1)
+      AND CASE WHEN $1 IS NULL THEN p.amount_cents>0 WHEN $2 THEN p.amount_cents>0 OR p.status<>'unpaid' ELSE o.point_tenths IS NOT NULL END
+      AND ($3='' OR position($3 IN o.code)>0 OR position($3 IN upper(left(p.order_id::text,8)))>0 OR position($3 IN upper(left(p.id::text,8)))>0)
+    ORDER BY p.status='paid',p.created_at DESC,p.id`, [accountId,showMoney,numberKey(query)]);
+}
+
+export async function earningsTotals(accountId: string) {
+  return (await first<{pendingPoints:number; convertedPoints:number; hasPending:boolean}>(await db(), `
+    SELECT coalesce(sum(o.net_point_hundredths) FILTER (WHERE p.status<>'paid'),0)::double precision/10 AS "pendingPoints",
+      coalesce(sum(o.net_point_hundredths) FILTER (WHERE p.status='paid'),0)::double precision/10 AS "convertedPoints",
+      coalesce(bool_or(p.status<>'paid' AND (p.amount_cents>0 OR p.status<>'unpaid')),false) AS "hasPending"
+    FROM payouts p LEFT JOIN ledger_orders o ON o.id=p.order_id WHERE p.account_id=$1`,[accountId]))!;
 }
 
 export const money = (value: number) => new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" }).format(value / 100);

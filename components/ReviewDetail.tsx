@@ -1,3 +1,4 @@
+import { Pagination } from "./Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -52,20 +53,20 @@ function ReviewDecision({ item, submission, score, source, remaining, revisionCo
   </section>;
 }
 
-export async function ReviewDetail({ item, order, source, channel }: { item: ReviewItem; order?: OrderReview; source?: string; channel?: string | null }) {
+export async function ReviewDetail({ item, order, source, channel,page }: { page:number; item: ReviewItem; order?: OrderReview; source?: string; channel?: string | null }) {
   const training = item.kind === "training";
   const [records, referral, config] = await Promise.all([
-    history(item.account_id, training ? null : item.id), training ? workerReferral(item.account_id) : undefined,
+    history(item.account_id, training ? null : item.id,page), training ? workerReferral(item.account_id) : undefined,
     training ? settings() : undefined,
   ]);
-  const latest = records[0];
+  const latest = records.latest;
   const netPoints = order?.net_point_hundredths != null ? order.net_point_hundredths / 10 : item.point_tenths;
   const original = order?.preview_url && isVideoUrl(order.preview_url) ? order.preview_url : undefined;
   const comparison = latest?.url && isVideoUrl(latest.url) ? latest.url :
     latest?.attachment_name && isVideoUrl(latest.attachment_name) ? `/files/${latest.id}?preview=1` : undefined;
   const pinned = latest?.course_version;
   const rubric = pinned ? (await courseVersion(pinned))?.content.rubric_url : config?.rubric_url;
-  const canReview = training ? item.status === "pending" && Boolean(records[0]) : Boolean(order?.pending);
+  const canReview = training ? item.status === "pending" && Boolean(records.latest) : Boolean(order?.pending);
   const kind = source && Object.hasOwn(queueTypes,source) ? queueTypes[source as QueueType] : training ? "培训试做" : "订单详情";
   const appeal = order?.appeal_note ?? (order?.status === "disputed" ? order.resolution : null);
   const status = canReview && order && overdueReview(item) ? "已超时" : order && item.status === "pending" ? "待验收" : undefined;
@@ -87,7 +88,7 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     <div className="review-detail">
       <section className="surface body-section" aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">{training ? "试做材料" : "本次审核材料"}</h2>
-        {latest && <p className="meta"><strong>最新提交 · 第 {records.length} 次</strong>{dateTime(latest.created_at)}</p>}
+        {latest && <p className="meta"><strong>最新提交 · 第 {records.pagination.total} 次</strong>{dateTime(latest.created_at)}</p>}
         <ReviewVideos key={latest?.id} rar={/\.rar$/i.test(latest?.attachment_name ?? "")} original={original} comparison={comparison}
           archive={latest?.attachment_name && /\.(zip|rar)$/i.test(latest.attachment_name) ? "/files/" + latest.id : undefined} />
         {item.requirements && <><h2>交付要求</h2><p className="verbatim">{item.requirements}</p></>}
@@ -120,10 +121,11 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     </div>
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>
-      {records.slice(1).map((record, index) => record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
+      {records.rows.map((record, index) => record.id !== latest?.id && record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
         <HistoryVideos key={record.id} original={original} rar={/\.rar$/i.test(record.attachment_name)} archive={"/files/" + record.id}
-          title={`查看第 ${records.length - index - 1} 次提交的视频 · ${dateTime(record.created_at)}`} />)}
-      {records.length ? <SubmissionHistory records={records} /> : <Empty>当前没有提交记录。</Empty>}
+          title={`查看第 ${records.firstVersion - index} 次提交的视频 · ${dateTime(record.created_at)}`} />)}
+      {records.pagination.total ? <SubmissionHistory records={records} /> : <Empty>当前没有提交记录。</Empty>}
+      <Pagination pagination={records.pagination} anchor="submissions-heading" />
     </section>
   </>;
 }

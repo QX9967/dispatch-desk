@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { db, first } from "@/lib/db";
 import { deletionCandidates, deletionKinds, isDeletionKind } from "@/lib/permanent-deletion";
 import { dateTime } from "@/lib/records";
-import { AdminFilters, AdminHeading, AdminPages, AdminTable, AdminTabs, type AdminArgs } from "./AdminPrimitives";
+import { AdminFilters, AdminHeading, AdminTable, AdminTabs, type AdminArgs } from "./AdminPrimitives";
 import { adminHref } from "./AdminShell";
 import { BatchSelection, RowCheck } from "./BatchSelection";
 
@@ -11,7 +11,7 @@ export async function DeletionDesk({ args,page }: { args: AdminArgs; page: numbe
   const kind = isDeletionKind(args.kind) ? args.kind : "customer";
   const q = args.q?.trim().slice(0,100) ?? "";
   const sql = await db();
-  const {rows,more} = await deletionCandidates(sql,kind,q,page);
+  const {rows,pagination} = await deletionCandidates(sql,kind,q,page);
   const queued = await first(sql,"SELECT 1 FROM pending_file_deletions LIMIT 1");
   const ids = rows.map(row => row.id);
   const labels = Object.fromEntries(rows.map(row => [row.id,row.label+" · "+row.detail]));
@@ -28,11 +28,10 @@ export async function DeletionDesk({ args,page }: { args: AdminArgs; page: numbe
       <label className="adm-member-search">搜索{deletionKinds[kind]}<input name="q" key={kind+q} defaultValue={q} maxLength={100} placeholder="名称、账号或编号" /></label>
     </AdminFilters>
     <BatchSelection key={[kind,q,page,...ids].join(":")} ids={ids} purge={{kind,labels}}>
-      <AdminTable label={deletionKinds[kind]+"列表"} empty="没有符合条件的记录。"
+      <AdminTable pagination={pagination} label={deletionKinds[kind]+"列表"} empty="没有符合条件的记录。"
         columns={["选择",deletionKinds[kind],"账号或编号","创建时间"]}
         rows={rows.map(row => ({id:row.id,cells:[<RowCheck id={row.id} label={labels[row.id]} />,
           <strong>{row.label}</strong>,row.detail,dateTime(row.created_at)]}))} />
     </BatchSelection>
-    <AdminPages view="deletion" params={{kind,q}} page={page} more={more} />
   </>;
 }

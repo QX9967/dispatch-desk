@@ -1,3 +1,4 @@
+import { Pagination } from "@/components/Pagination";
 import { RowAction } from "@/components/RowAction";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import { learningPath, referralLabel } from "@/lib/recruiting";
 import { trainingDecisionLabels } from "@/lib/training-scores";
 import { experienceLevel, levels, pointLabel } from "@/lib/workbench";
 import { FilterDates, FilterSelect, FilterTheme } from "./PartnerFilters";
-import { briefDate, PartnerPagination, PartnerTable, TrainingStatus, WindowError } from "./PartnerPrimitives";
+import { briefDate, PartnerTable, TrainingStatus, WindowError } from "./PartnerPrimitives";
 
 const membersPath = "/partner?view=members";
 const trainingPath = "/partner?view=training";
@@ -38,7 +39,7 @@ function DateColumn(member: ChannelMember, field: string) {
 }
 
 export async function PartnerMembers({ owner, args, page }: { owner: string; args: QueryArgs; page: number }) {
-  const { rows, filters: f, more } = await partnerMembers(owner, args, page);
+  const { rows, filters: f, pagination } = await partnerMembers(owner, args, page);
   return <>
     <PageHeading title="我的用户" description="查看通过本渠道注册的成员、培训进度和正式任务表现。" />
     <FilterTheme>
@@ -57,20 +58,19 @@ export async function PartnerMembers({ owner, args, page }: { owner: string; arg
       </form>
     </FilterTheme>
     <WindowError reversed={f.window.reversed} />
-    <PartnerTable label="渠道成员列表" columns={["学员", "账号状态", "等级", "培训进度", "首单", "正式任务达标率", "达标秒数", "贡献提成", memberDateFields[f.date as keyof typeof memberDateFields]]}
+    <PartnerTable pagination={pagination} label="渠道成员列表" columns={["学员", "账号状态", "等级", "培训进度", "首单", "正式任务达标率", "达标秒数", "贡献提成", memberDateFields[f.date as keyof typeof memberDateFields]]}
       rows={rows.map(member => ({ id: member.id, cells: [
         <MemberName member={member} />, member.enabled ? "已启用" : "已禁用", levels[experienceLevel(member.experience)].title,
         <TrainingStatus value={member.training_status} />, member.first_accepted_at ? "已完成" : "未完成", acceptanceRate(member),
         member.passed_seconds + " 秒", pointLabel(member.commission_tenths), DateColumn(member, f.date),
       ] }))} empty="没有符合当前条件的成员。" />
-    <PartnerPagination args={args} page={page} more={more} />
   </>;
 }
 
 export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: string; id: string; page: number; saved: boolean }) {
   const member = await partnerMember(owner, id);
   if (!member) notFound();
-  const { rows, more } = await memberOrders(member, page);
+  const { rows, pagination } = await memberOrders(member, page);
   const timeline = [
     ["通过「" + member.link_name + "」注册", member.joined_at],
     ["开始学习", member.learning_started_at], ["最近试做提交", member.submitted_at],
@@ -104,18 +104,17 @@ export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: s
     </div>
     <section className="wb-section">
       <div className="wb-section-head"><h2>正式验收记录</h2></div>
-      <PartnerTable label="正式验收记录" columns={["任务", "验收时间", "时长", "结果", "提成"]}
+      <PartnerTable pagination={pagination} label="正式验收记录" columns={["任务", "验收时间", "时长", "结果", "提成"]}
         rows={rows.map(order => ({ id: order.id, cells: [
           <div><strong>{order.title}</strong><p className="meta"><TaskNumbers code={order.code} orderId={order.id} /></p></div>, briefDate(order.date), order.seconds + " 秒",
           <Status value={order.status} />, order.has_commission ? <RowAction href={channelPointPath(order.id, 0)} label="查看计算明细" /> : "—",
         ] }))} empty="这个成员还没有带有效时长的正式任务验收记录。" />
-      <PartnerPagination args={{ view: "members", member: member.id }} page={page} more={more} />
     </section>
   </>;
 }
 
 export async function PartnerTraining({ owner, args, page }: { owner: string; args: QueryArgs; page: number }) {
-  const { totals, rows, more, q, status } = await partnerTraining(owner, args, page);
+  const { totals, rows, pagination, q, status } = await partnerTraining(owner, args, page);
   return <>
     <PageHeading title="新人培训" aside={<Link className="button secondary" href="/partner?view=course">预览完整课程</Link>} />
     <nav className="partner-metrics partner-training-counts" aria-label="按培训进度查看成员">
@@ -130,20 +129,19 @@ export async function PartnerTraining({ owner, args, page }: { owner: string; ar
         <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="button secondary" href={trainingPath}>清空筛选</Link></div>
       </form>
     </FilterTheme>
-    <PartnerTable label="成员培训进度" columns={["学员", "培训状态", "最近提交", "最近平台审核", "操作"]}
+    <PartnerTable pagination={pagination} label="成员培训进度" columns={["学员", "培训状态", "最近提交", "最近平台审核", "操作"]}
       rows={rows.map(member => ({ id: member.id, cells: [
         <MemberName member={member} />, <TrainingStatus value={member.training_status} />, briefDate(member.submitted_at), briefDate(member.reviewed_at),
         <div className="actions"><RowAction href={trainingPath + "&member=" + member.id} label={"查看记录 "+member.username} />
           <CopyInvite path={learningPath(member.id)} label="学习链接" /></div>,
       ] }))} empty="没有符合当前条件的培训成员。" />
-    <PartnerPagination args={args} page={page} more={more} />
   </>;
 }
 
-export async function PartnerTrainingRecord({ owner, id }: { owner: string; id: string }) {
+export async function PartnerTrainingRecord({ owner, id,page }: { owner: string; id: string; page:number }) {
   const member = await partnerMember(owner, id);
   if (!member) notFound();
-  const versions = await memberVersions(member);
+  const {rows:versions,pagination} = await memberVersions(member,page);
   return <>
     <BackLink href={trainingPath}>返回培训进度</BackLink>
     <PageHeading title={member.username + " · 培训记录"} description={referralLabel(member.id)}
@@ -152,12 +150,13 @@ export async function PartnerTrainingRecord({ owner, id }: { owner: string; id: 
     <section className="wb-panel">
       <div className="row-head"><h2>试做版本</h2><TrainingStatus value={member.training_status} /></div>
       {versions.length ? <ol className="partner-versions">{versions.map((version, index) => <li key={version.id}>
-        <h3>第 {versions.length - index} 版</h3>
+        <h3>第 {pagination.total - (pagination.page-1)*pagination.size - index} 版</h3>
         <p className="meta">提交 {briefDate(version.created_at)}{version.reviewed_at && <> · 审核 {briefDate(version.reviewed_at)}</>}
           {version.training_decision && <> · {trainingDecisionLabels[version.training_decision]}</>}</p>
         {version.training_scores && <TrainingScoreSummary scores={version.training_scores} />}
         {version.review_note && <p className="verbatim">{version.review_note}</p>}
       </li>)}</ol> : <Empty>成员还没有提交试做。</Empty>}
+      <Pagination pagination={pagination} />
     </section>
   </>;
 }

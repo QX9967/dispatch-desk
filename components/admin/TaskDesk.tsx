@@ -1,3 +1,4 @@
+import { queryPage } from "@/lib/pagination";
 import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import Link from "next/link";
@@ -12,14 +13,14 @@ import { durationLabel } from "@/lib/task-video";
 import { db } from "@/lib/db";
 import { platformCustomerOrder, taskOrderOptions } from "@/lib/customer-orders";
 import { uuid } from "@/lib/input";
-import { dateTime, money, platformTaskPage, taskList, type Task } from "@/lib/records";
+import { dateTime, money, platformTaskPage, taskById, type Task } from "@/lib/records";
 import { levels, orderNumber } from "@/lib/workbench";
 import { taskEligibleTiers, taskSettlement, taskTiers } from "@/lib/task-terms";
 import { TaskEditorPreview } from "./TaskEditorPreview";
 import { TaskOrderSelect } from "./TaskOrderSelect";
 import { TaskSettlementFields } from "./TaskSettlementFields";
 import { adminHref } from "./AdminShell";
-import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
+import { AdminFilters, AdminHeading, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
 
 const states = { draft:"草稿", live:"开放领取", claimed:"交付中", paused:"已下架", closed:"已结束", deleted:"已删除" } as const;
 function taskState(task: Task) {
@@ -84,12 +85,12 @@ async function TaskEditor({ task }: { task?: Task }) {
   </>;
 }
 
-async function TaskDetail({ task }: { task: Task }) {
+async function TaskDetail({ task, page }: { task: Task; page:number }) {
   const state = taskState(task);
   const order = task.customer_order_id ? await platformCustomerOrder(task.customer_order_id) : null;
-  const orders = (await (await db()).query<{ id:string; username:string; status:string; created_at:Date }>(
-    "SELECT o.id,a.username,o.status,o.created_at FROM orders o JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC LIMIT 100",
-    [task.id])).rows;
+  const {rows:orders,pagination} = await queryPage<{ id:string; username:string; status:string; created_at:Date }>(await db(), page,
+    "SELECT o.id,a.username,o.status,o.created_at FROM orders o JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC,o.id",
+    [task.id]);
   return <>
     <Back href={task.deleted_at ? adminHref("tasks",{status:"deleted"}) : taskPath()} />
     <AdminHeading title={task.title} summary={"任务编号 " + task.code}>
@@ -115,7 +116,7 @@ async function TaskDetail({ task }: { task: Task }) {
       </article>}
       <article className="surface adm-card"><h2>任务要求</h2><p className="verbatim">{task.requirements}</p></article>
       <section className="adm-section"><div className="adm-section-title"><h2>领取记录</h2></div>
-        <AdminTable label="领取记录" empty="当前无人领取。" columns={["领取编号","成员","状态","领取时间","操作"]}
+        <AdminTable pagination={pagination} label="领取记录" empty="当前无人领取。" columns={["领取编号","成员","状态","领取时间","操作"]}
           rows={orders.map(order => ({id:order.id,cells:[orderNumber(order.id),order.username,<Status value={order.status} />,dateTime(order.created_at),<RowAction href={"/admin/review/"+order.id} label={"查看领取记录 "+orderNumber(order.id)} />]}))} />
       </section>
     </div><div className="adm-column">
@@ -136,12 +137,12 @@ async function TaskDetail({ task }: { task: Task }) {
 export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }) {
   if (args.item === "new") return <TaskEditor />;
   if (uuid(args.item)) {
-    const [task] = await taskList(null,true,args.item);
+    const task = await taskById(args.item,null,true);
     if (!task) return <><Back href={taskPath()} /><Empty>任务不存在。</Empty></>;
-    return args.edit === "yes" && !task.deleted_at ? <TaskEditor task={task} /> : <TaskDetail task={task} />;
+    return args.edit === "yes" && !task.deleted_at ? <TaskEditor task={task} /> : <TaskDetail task={task} page={page} />;
   }
   const status = typeof args.status === "string" && Object.hasOwn(states,args.status) ? args.status : "";
-  const { rows:tasks, more } = await platformTaskPage(status,page, args.q);
+  const { rows:tasks, pagination } = await platformTaskPage(status,page, args.q);
   return <>
     <AdminHeading title={status === "deleted" ? "已删除任务" : "任务管理"}
       summary={status === "deleted" ? "恢复后不会自动开放领取，已有订单不受影响。" : "创建草稿、发布任务并查看交付进度。"}>
@@ -154,13 +155,12 @@ export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }
       <FilterSelect name="status" label="任务状态" initial={status} options={{"":"全部状态",...states}} />
     </AdminFilters></FilterTheme>
     <BatchSelection key={[status,page,args.q,...tasks.map(task => task.id)].join(":")} ids={tasks.map(task => task.id)} deleted={status === "deleted"}>
-      <AdminTable label="任务列表" empty="没有符合条件的任务。" columns={["选择","任务编号", "任务名称", "状态", "时长", "剩余名额", status === "deleted" ? "删除时间" : "领取截止", "操作"]}
+      <AdminTable pagination={pagination} label="任务列表" empty="没有符合条件的任务。" columns={["选择","任务编号", "任务名称", "状态", "时长", "剩余名额", status === "deleted" ? "删除时间" : "领取截止", "操作"]}
       rows={tasks.map(task => ({id:task.id,cells:[<RowCheck id={task.id} label={"任务 " + task.code + " " + task.title} />,task.code,<strong>{task.title}</strong>,
         <Status value={task.state === "live" ? "approved" : "pending"} label={states[task.state]} />,
         task.duration_seconds ? task.duration_seconds + " 秒" : "—", task.is_draft ? "—" : task.remaining + " / " + task.capacity,
         dateTime(task.deleted_at ?? task.claim_until),
         <RowAction href={taskPath(task.id)} label={"查看任务 " + task.title} />]}))} />
     </BatchSelection>
-    <AdminPages view="tasks" params={{q:args.q,status}} page={page} more={more} />
   </>;
 }

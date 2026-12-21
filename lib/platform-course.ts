@@ -1,3 +1,4 @@
+import { queryPage } from "./pagination";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { db, first, type Sql } from "./db";
@@ -17,9 +18,8 @@ export async function courseDraft(sql?: Sql) {
 }
 
 export async function courseVersions(page: number) {
-  const { rows } = await (await db()).query<CourseVersion>(`SELECT v.*,a.username AS publisher FROM course_versions v
-    LEFT JOIN accounts a ON a.id=v.published_by ORDER BY v.version DESC LIMIT 41 OFFSET $1`, [(page-1)*40]);
-  return { rows: rows.slice(0,40), more: rows.length > 40 };
+  return queryPage<CourseVersion>(await db(), page, `SELECT v.*,a.username AS publisher FROM course_versions v
+    LEFT JOIN accounts a ON a.id=v.published_by ORDER BY v.version DESC`);
 }
 
 export async function courseVersion(version: number) {

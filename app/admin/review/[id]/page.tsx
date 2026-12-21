@@ -1,3 +1,4 @@
+import { pageNumber } from "@/lib/pagination";
 import { notFound, redirect } from "next/navigation";
 import { accountHome, currentAccount } from "@/lib/auth";
 import { orderReview } from "@/lib/admin-review";
@@ -11,9 +12,9 @@ import { AdminShell } from "@/components/admin/AdminShell";
 export const metadata = { title: "审核详情" };
 
 export default async function ReviewPage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ source?: string; done?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; source?: string; done?: string }>;
 }) {
-  const [account, { id }, { source, done }] = await Promise.all([currentAccount(), params, searchParams]);
+  const [account, { id }, { source, done, page }] = await Promise.all([currentAccount(), params, searchParams]);
   if (!account) redirect("/login");
   if (account.role !== "admin") redirect(accountHome(account.role));
   if (!uuid(id)) notFound();
@@ -24,7 +25,7 @@ export default async function ReviewPage({ params, searchParams }: {
   const item = order ?? application;
   const kind = application ? "training" : source;
   return <AdminShell account={account} view="review" message={done === "reviewed" ? "处理结果已记录。" : null}>
-    {item ? <ReviewDetail item={item} order={order} source={kind} channel={application?.channel_name} /> :
+    {item ? <ReviewDetail page={pageNumber(page)} item={item} order={order} source={kind} channel={application?.channel_name} /> :
       <><ReviewBackLink source={kind} /><Empty>未找到审核记录。</Empty></>}
   </AdminShell>;
 }

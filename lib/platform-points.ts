@@ -1,3 +1,4 @@
+import { queryPage } from "./pagination";
 import { numberKey } from "./number-search";
 import { db, first } from "./db";
 import { channelPointDetail } from "./channel-points";
@@ -24,14 +25,13 @@ const ledger = `
 `;
 
 export async function platformPoints(kind:string, state:string, today:boolean, page:number, query="") {
-  const { rows } = await (await db()).query<PlatformPoint>(`SELECT * FROM (${ledger}) lines
+  return queryPage<PlatformPoint>(await db(), page, `SELECT * FROM (${ledger}) lines
     WHERE ($1='' OR kind=$1)
-      AND ($5='' OR position($5 IN code)>0 OR position($5 IN upper(left(order_id::text,8)))>0
-        OR (kind='member' AND position($5 IN upper(left(id::text,8)))>0))
+      AND ($4='' OR position($4 IN code)>0 OR position($4 IN upper(left(order_id::text,8)))>0
+        OR (kind='member' AND position($4 IN upper(left(id::text,8)))>0))
       AND CASE $2 WHEN 'pending' THEN status<>'paid' WHEN 'issued' THEN status='paid' ELSE true END
       AND (NOT $3::boolean OR date>=date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')
-    ORDER BY date DESC,id,kind,milestone LIMIT 41 OFFSET $4`,[kind,state,today,(page-1)*40,numberKey(query)]);
-  return {rows:rows.slice(0,40),more:rows.length>40};
+    ORDER BY date DESC,id,kind,milestone`,[kind,state,today,numberKey(query)]);
 }
 
 export async function platformCalculation(id: string) {

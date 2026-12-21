@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { saveSubLink } from "@/app/channel-actions";
-import { channelLinks, channelReferrals, type RecruitingLink } from "@/lib/recruiting";
+import { channelLink, channelLinks, recruitingTotals, channelReferrals, type RecruitingLink } from "@/lib/recruiting";
 import { amount, money } from "@/lib/records";
 import { ActionForm } from "./ActionForm";
 import { RefreshChannel } from "./ChannelControls";
@@ -24,19 +24,16 @@ function SubLinkForm({ link, back, cash }: { link?: RecruitingLink; back: string
   </section>;
 }
 
-export async function PartnerDesk({ owner, name, active, cash, linkId, edit, page, done }: {
-  owner: string; name: string; active: boolean; cash: boolean; linkId?: string; edit?: string; page: number; done?: string;
+export async function PartnerDesk({ owner, name, active, cash, linkId, edit, page, linksPage, done }: {
+  owner: string; name: string; active: boolean; cash: boolean; linkId?: string; edit?: string; page: number; linksPage:number; done?: string;
 }) {
-  const links = await channelLinks(owner);
-  const link = links.find(item => item.id === linkId);
+  const [{rows:links,pagination:linksPageInfo},link,totals] = await Promise.all([
+    channelLinks(owner,linksPage),linkId ? channelLink(owner,linkId) : undefined,recruitingTotals(owner),
+  ]);
   const editing = link && link.cost_cap_cents !== null && edit === "yes";
   const recruiting = "/partner?view=recruiting";
   const href = link ? `${recruiting}&link=${link.id}` : recruiting;
-  const { more, records } = await channelReferrals(owner, link?.id ?? null, page);
-  const totals = links.reduce((acc, item) => ({
-    registered: acc.registered + item.registered, approved: acc.approved + item.approved,
-    due: acc.due + Number(item.due_cents), paid: acc.paid + Number(item.paid_cents), overdue: acc.overdue + item.overdue,
-  }), { registered: 0, approved: 0, due: 0, paid: 0, overdue: 0 });
+  const { pagination, records } = await channelReferrals(owner, link?.id ?? null, page);
   return <>
     <div className="page-heading">
       <div><h1>渠道招募</h1><p>{name}</p></div>
@@ -59,7 +56,7 @@ export async function PartnerDesk({ owner, name, active, cash, linkId, edit, pag
       </section>
       <PartnerTable label="招募链接" columns={["链接名称", "注册", "试做通过", "操作"]} empty="暂无招募链接。"
         rows={links.map(item => {
-          const path = recruiting + "&link=" + item.id;
+          const path = recruiting + "&linksPage=" + linksPageInfo.page + "&link=" + item.id;
           return { id: item.id, cells: [
             <div><Link className="external" href={path + "#recruiting-records"} aria-current={link?.id === item.id ? "true" : undefined}>{item.name}</Link>
               {cash && item.cost_cap_cents !== null && <p className="meta">单人成本上限 {money(item.cost_cap_cents)}</p>}</div>,
@@ -70,7 +67,7 @@ export async function PartnerDesk({ owner, name, active, cash, linkId, edit, pag
         })} />
       <div id="recruiting-records">
         {link && <div className="row-head"><strong>{link.name}</strong><Link className="button secondary" href={recruiting + "#recruiting-records"}>清除链接筛选</Link></div>}
-        <ReferralList records={records} more={more} page={page} href={href} />
+        <ReferralList records={records} pagination={pagination} links={linksPageInfo} />
       </div>
     </div>
   </>;

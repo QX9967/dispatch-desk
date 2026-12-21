@@ -9,7 +9,7 @@ import { defaultSlides, defaultTools, missingCourseRequirements, operatingSystem
 import { courseAgreement, courseDraft, courseVersion, courseVersions, liveCourse, type CourseDraft } from "@/lib/platform-course";
 import { dateTime } from "@/lib/records";
 import { adminHref } from "./AdminShell";
-import { AdminHeading, AdminPages, AdminTable, Back } from "./AdminPrimitives";
+import { AdminHeading, AdminTable, Back } from "./AdminPrimitives";
 
 const coursePath = (item?: string) => adminHref("training", { item });
 const resourceFields = [
@@ -99,7 +99,7 @@ export async function CourseDesk({ item, page }: { item?: string; page: number }
       </>}
     </>;
   }
-  const { rows, more } = await courseVersions(page);
+  const { rows, pagination } = await courseVersions(page);
   const missingLive = missingCourseRequirements(live.content);
   return <>
     <AdminHeading title="培训资源" summary="管理新人课程、练习素材和验收文档。">
@@ -118,10 +118,9 @@ export async function CourseDesk({ item, page }: { item?: string; page: number }
       </> : <p className="meta">当前暂无草稿。</p>}</article>
     </div>
     <section className="adm-section"><div className="adm-section-title"><h2>版本记录</h2></div>
-      <AdminTable label="课程版本" empty="暂无课程版本。" columns={["版本","发布内容","发布人","发布时间","操作"]}
+      <AdminTable pagination={pagination} label="课程版本" empty="暂无课程版本。" columns={["版本","发布内容","发布人","发布时间","操作"]}
         rows={rows.map(row => ({id:String(row.version),cells:["V"+row.version,row.note,row.publisher ?? "系统",dateTime(row.published_at),
           <RowAction href={coursePath(String(row.version))} label={"预览课程 V"+row.version} />]}))} />
-      <AdminPages view="training" params={{}} page={page} more={more} />
     </section>
   </>;
 }

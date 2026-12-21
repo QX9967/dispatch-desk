@@ -1,3 +1,4 @@
+import { Pagination } from "@/components/Pagination";
 import Link from "next/link";
 import { confirmChannelBatch, startChannelBatch } from "@/app/channel-actions";
 import type { Account } from "@/lib/auth";
@@ -29,8 +30,8 @@ function BatchDetails({ batch, actor }: { batch: Batch; actor: Account }) {
   </section>;
 }
 
-export async function ChannelPayoutDesk({ actor, batchId, owner, page }: { actor: Account; batchId?: string; owner?: string; page: number }) {
-  const { pending, batches } = await channelLedger();
+export async function ChannelPayoutDesk({ actor, batchId, owner, page, batchesPage }: { actor: Account; batchId?: string; owner?: string; page: number; batchesPage:number }) {
+  const { pending, batches, pendingPages, batchPages } = await channelLedger(page,batchesPage,owner,batchId);
   const batch = batches.find(item => item.id === batchId);
   const channel = !batch && pending.find(item => item.owner_id === owner);
   return <>
@@ -40,7 +41,7 @@ export async function ChannelPayoutDesk({ actor, batchId, owner, page }: { actor
       : channel ? <PendingPanel owner={channel.owner_id} name={channel.name} page={page} />
         : <div className="channel-work">
           <section aria-label="待组批费用">
-            <div className="channel-subheading"><h2>待组批费用</h2><span className="meta">{pending.length} 个链主</span></div>
+            <div className="channel-subheading"><h2>待组批费用</h2><span className="meta">{pendingPages.total} 个链主</span></div>
             {!pending.length ? <Empty>没有待组批的招募费用。</Empty> : <div className="surface payout-list">{pending.map(row => <article className="ledger-row task-admin" key={row.owner_id}>
               <div><h2>{row.name}</h2><p className="meta">{row.count} 人　最晚先付 {dateTime(row.earliest_due)}</p>{row.overdue > 0 && <Status value="rejected" label={`${row.overdue} 笔逾期`} />}</div>
               <strong className="money">{money(Number(row.total_cents))}</strong>
@@ -61,21 +62,22 @@ export async function ChannelPayoutDesk({ actor, batchId, owner, page }: { actor
                 <Link href={batchPath(item.id)} className="button secondary">查看批次</Link></div>
             </article>)}</div>}
           </section>
+          <Pagination pagination={pendingPages} label="待组批" secondary={{pagination:batchPages,param:"batchesPage",label:"付款批次"}} />
         </div>}
   </>;
 }
 
 async function BatchPanel({ batch, actor, page }: { batch: Batch; actor: Account; page: number }) {
-  const { records, more } = await channelReferrals(batch.owner_id, null, page, batch.id);
+  const { records, pagination } = await channelReferrals(batch.owner_id, null, page, batch.id);
   return <div className="channel-work"><BatchDetails batch={batch} actor={actor} />
-    <ReferralList records={records} page={page} more={more} href={batchPath(batch.id)} />
+    <ReferralList records={records} pagination={pagination} />
   </div>;
 }
 
 async function PendingPanel({ owner, name, page }: { owner: string; name: string; page: number }) {
-  const { records, more } = await channelReferrals(owner, null, page, "unbatched");
+  const { records, pagination } = await channelReferrals(owner, null, page, "unbatched");
   const channel = await first<{ wechat: string }>(await db(), "SELECT wechat FROM ledger_channels WHERE owner_id=$1", [owner]);
   return <div className="channel-work"><section className="surface body-section"><h2>{name}待组批费用</h2><p className="meta">收款微信 {channel?.wechat}</p></section>
-    <ReferralList records={records} page={page} more={more} href={`${ledger}&owner=${owner}`} />
+    <ReferralList records={records} pagination={pagination} />
   </div>;
 }

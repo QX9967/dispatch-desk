@@ -8,7 +8,7 @@ import { dateTime } from "@/lib/records";
 import { supportQueue, supportReference, supportTicket, ticketCategories } from "@/lib/support-tickets";
 import { ActionForm } from "./ActionForm";
 import { Status } from "./Records";
-import { PartnerPagination, PartnerTable } from "./partner/PartnerPrimitives";
+import { PartnerTable } from "./partner/PartnerPrimitives";
 
 const desk = "/admin?view=support";
 const filters = [["open", "待处理"], ["resolved", "已处理"], ["all", "全部"]] as const;
@@ -55,20 +55,19 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
     </>;
   }
 
-  const { rows, more } = await supportQueue(active, page);
+  const { rows, pagination } = await supportQueue(active, page);
   return <>
     <div className="page-heading"><div><h1>工单管理</h1><p>处理用户求助和功能建议。</p></div></div>
     <nav className="actions ledger-nav" aria-label="工单状态">
       {filters.map(([key, title]) => <Link key={key} href={desk + "&status=" + key} className={key === active ? "button" : "button secondary"}
         aria-current={key === active ? "page" : undefined}>{title}</Link>)}
     </nav>
-    <PartnerTable label="帮助工单" columns={["工单编号", "类型", "问题", "提交人", "提交时间", "状态", "操作"]}
+    <PartnerTable pagination={pagination} label="帮助工单" columns={["工单编号", "类型", "问题", "提交人", "提交时间", "状态", "操作"]}
       rows={rows.map(row => ({ id: row.id, cells: [
         supportReference(row.id), ticketCategories[row.category],
         row.description.length > 76 ? row.description.slice(0, 76) + "…" : row.description, row.username ?? "游客",
         dateTime(row.created_at), <TicketStatus resolved={Boolean(row.resolved_at)} />,
         <RowAction action={row.resolved_at ? "view" : "review"} href={desk + "&status=" + active + "&item=" + row.id} label={(row.resolved_at ? "查看工单 " : "处理工单 ")+supportReference(row.id)} />,
       ] }))} empty="当前没有符合条件的工单。" />
-    <PartnerPagination href="/admin" args={{ view: "support", status: active }} page={page} more={more} />
   </>;
 }

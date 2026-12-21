@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft, ListFilter } from "lucide-react";
 import type { ReactNode } from "react";
-import { PartnerPagination, PartnerTable } from "@/components/partner/PartnerPrimitives";
 import { adminHref } from "./AdminShell";
 import type { AdminView } from "@/lib/admin-navigation";
 
-export { PartnerTable as AdminTable };
+export { ListTable as AdminTable } from "@/components/ListTable";
 
 export function AdminHeading({ title, summary, children }: { title: string; summary?: string; children?: ReactNode }) {
   return <div className="adm-heading"><div><h1>{title}</h1>{summary && <p>{summary}</p>}</div>{children && <div className="actions">{children}</div>}</div>;
@@ -29,12 +28,6 @@ export function AdminFilters({ view, params = {}, children }: {
     <button className="button"><ListFilter size={16} aria-hidden="true" /> 筛选</button>
     <a className="button secondary" href={adminHref(view, params)}>重置</a>
   </form>;
-}
-
-export function AdminPages({ view, params, page, more }: {
-  view: AdminView; params: Record<string, string | undefined>; page: number; more: boolean;
-}) {
-  return <PartnerPagination href="/admin" args={{ view, ...params }} page={page} more={more} />;
 }
 
 export type AdminArgs = Record<string, string | undefined>;

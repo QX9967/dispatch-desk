@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { saveChannel, toggleChannel } from "@/app/channel-actions";
 import { channels, registrationPath, type Channel } from "@/lib/recruiting";
 import { managedAccountPath } from "@/lib/managed-accounts";
-import { platformTeams } from "@/lib/platform-people";
+import { Pagination } from "@/components/Pagination";
 import { amount, money } from "@/lib/records";
 import { ActionForm } from "./ActionForm";
 import { CopyInvite } from "./ChannelControls";
@@ -29,21 +29,18 @@ function ChannelForm({ channel }: { channel?: Channel }) {
   </section>;
 }
 
-export async function ChannelAdmin({ item }: { item?: string }) {
-  const rows = await channels();
+export async function ChannelAdmin({ item,page }: { item?: string; page:number }) {
+  const {rows,pagination} = await channels(page,item);
   const selected = rows.find(row => row.owner_id === item);
-  const teams = selected || item === "new" || !rows.length ? [] : await platformTeams();
-  const teamStats = new Map(teams.map(team => [team.owner_id, team]));
   return <>
     <div className="page-heading"><div><h1>渠道管理</h1><p>开通链主账号并配置渠道结算方式。</p></div>
       {!selected && item !== "new" && <Link className="button" href="/admin?view=channels&item=new"><Plus size={16} aria-hidden="true" />开通渠道</Link>}</div>
     {selected || item === "new" ? <ChannelForm channel={selected} /> : !rows.length ? <Empty>尚未开通招募渠道。</Empty> :
       <section className="surface payout-list" aria-label="招募渠道">{rows.map(row => {
-        const stats = teamStats.get(row.owner_id);
         return <article className="payout-row" key={row.owner_id}>
         <div className="ledger-row">
           <div><h2>{row.name}</h2><p className="meta">渠道商账号 {row.username}{row.cash_enabled && ` · 收款微信 ${row.wechat}`}</p>
-            {stats && <p className="meta">{stats.count} 位成员 · 累计合格 {stats.total_seconds} 秒</p>}</div>
+            <p className="meta">{row.count} 位成员 · 累计合格 {row.total_seconds} 秒</p></div>
           <strong className="money">{row.cash_enabled ? money(row.rate_cents)+"/人" : "纯积分提成"}</strong>
           <Status value={row.active ? "approved" : "cancelled"} label={row.active ? "招募中" : "已暂停"} />
         </div>
@@ -59,5 +56,6 @@ export async function ChannelAdmin({ item }: { item?: string }) {
         </div>
         </article>;
       })}</section>}
+    {!selected && item !== "new" && <Pagination pagination={pagination} />}
   </>;
 }

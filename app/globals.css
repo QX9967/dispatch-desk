@@ -121,7 +121,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .referral-row { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.4fr); align-items: start; padding: 12px 0; }
 .referral-row + .referral-row { border-top: 1px solid var(--border-weak); }
 .referral-row .meta { margin-top: 6px; overflow-wrap: anywhere; }
-.channel-pagination { margin-top: 12px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 form fieldset > label, form fieldset > .form-grid { margin-bottom: 12px; }
@@ -178,3 +177,4 @@ form .notice { margin-top: 8px; margin-bottom: 0; }
 @media (pointer: coarse) {
   .partner-table .button.row-action { min-width: 44px; min-height: 44px; }
 }
+.partner-table .button.row-view { min-height: 38px; padding: 6px 14px; }

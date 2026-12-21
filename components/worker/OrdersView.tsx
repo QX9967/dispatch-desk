@@ -1,13 +1,14 @@
 import { ReviewScreenshots } from "@/components/ReviewScreenshots";
 import { NumberSearch } from "@/components/NumberSearch";
-import { matchesNumber, numberKey } from "@/lib/number-search";
+import { Pagination } from "@/components/Pagination";
+import { uuid } from "@/lib/input";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { disputeOrder, submitOrder } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { dateTime, history, money, settings, type Order } from "@/lib/records";
-import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
+import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, workerOrder, workerOrders } from "@/lib/workbench";
 import { BackLink, Facts, FilterLinks, OrderLink, PageHeading } from "./Primitives";
 import { DeliveryForm, DeliveryHistory, DeliveryRules, SubmissionResult } from "./Delivery";
 import { MaterialHistory, MaterialPanel } from "./MaterialPanel";
@@ -26,17 +27,14 @@ const filters = [
 const working = (order: Order) => order.status === "rework" ? "待修改"
   : order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
 
-export async function OrdersView({ accountId, item, filter, query, justSubmitted }: { query: string; accountId: string; item?: string; filter?: string; justSubmitted?: boolean }) {
-  const orders = await workerOrders(accountId);
-  const selected = orders.find(order => order.id === item);
+export async function OrdersView({ page, reportsPage, accountId, item, filter, query, justSubmitted }: { page: number; reportsPage:number; query: string; accountId: string; item?: string; filter?: string; justSubmitted?: boolean }) {
   if (item !== undefined) {
-    return selected ? <OrderDetail order={selected} accountId={accountId} justSubmitted={justSubmitted} /> :
+    const selected = uuid(item) ? await workerOrder(accountId,item) : undefined;
+    return selected ? <OrderDetail page={page} reportsPage={reportsPage} order={selected} accountId={accountId} justSubmitted={justSubmitted} /> :
       <><BackLink href={home}>我的任务</BackLink><Empty>找不到该任务。</Empty></>;
   }
   const active = filters.find(group => group.id === filter) ?? filters[0];
-  const key = numberKey(query);
-  const visible = orders.filter(order => (!active.statuses || active.statuses.includes(order.status)) &&
-    matchesNumber(key, order.code, order.id));
+  const { rows: visible, pagination } = await workerOrders(accountId,page,active.statuses,query);
   return <>
     <PageHeading title="我的任务" description="查看素材状态、交付截止和审核结果。"
       aside={<Link className="button secondary" href="/?view=tasks">去任务大厅</Link>} />
@@ -52,13 +50,14 @@ export async function OrdersView({ accountId, item, filter, query, justSubmitted
             `${order.status === "rework" ? "修改" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
         <Status value={order.status} label={working(order)} />
-      </OrderLink>)}</section> : <Empty>{orders.length ? "当前没有符合条件的任务。" : "还没有领取任务。"}</Empty>}
+      </OrderLink>)}</section> : <Empty>{query || active.id ? "当前没有符合条件的任务。" : "还没有领取任务。"}</Empty>}
+    <Pagination pagination={pagination} />
   </>;
 }
 
-async function OrderDetail({ accountId, order, justSubmitted }: { accountId: string; order: Order; justSubmitted?: boolean }) {
+async function OrderDetail({ accountId, order, justSubmitted,page,reportsPage }: { page:number; reportsPage:number; accountId: string; order: Order; justSubmitted?: boolean }) {
   const [records, config, reports] = await Promise.all([
-    history(accountId, order.id), settings(), order.duration_seconds ? orderReports(order.id) : [],
+    history(accountId, order.id,page), settings(), orderReports(order.id,reportsPage),
   ]);
   const now = Date.now();
   const deadline = deliveryDeadline(order);
@@ -79,11 +78,11 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
             {open && <span>剩余时间 <Countdown key={String(deadline)} deadline={+new Date(deadline)} initial={+new Date(deadline) - now} /></span>}
           </div>}
           <p className="verbatim">{order.resolution}</p>
-          {order.status === "rework" && <ReviewScreenshots ids={records[0]?.screenshots} />}
+          {order.status === "rework" && <ReviewScreenshots ids={records.latest?.screenshots} />}
           {order.status === "rework" && <small>{deadlineLabel} {dateTime(deadline)}（北京时间）</small>}
         </div>}
         {order.appeal_note && <div className="notice info"><strong>申诉说明</strong><p className="verbatim">{order.appeal_note}</p></div>}
-        <MaterialPanel order={order} reports={reports} now={now} />
+        <MaterialPanel order={order} latestReport={reports.latest} now={now} />
         {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? "修改后重新提交" : "提交任务成果"} />
           : <p className="notice warning">{deadlineLabel}时间已过。</p>)}
         {order.status === "pending" && <p className="notice info">成果已提交。审核要求修改时，这里会显示具体意见和重新提交入口。</p>}
@@ -94,8 +93,10 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
             <button className="button secondary">提交复核申请</button>
           </ActionForm>
         </section>}
-        <DeliveryHistory records={records} />
-        <MaterialHistory reports={reports} />
+        <DeliveryHistory records={records} withPager={!reports.pagination.total} />
+        <MaterialHistory reports={reports.rows} />
+        {reports.pagination.total > 0 && <Pagination pagination={reports.pagination} param="reportsPage" label="素材复核"
+          secondary={records.pagination.total ? {pagination:records.pagination,label:"提交记录",anchor:"submission-history"} : undefined} />}
       </div>
       <aside className="wb-stack">
         <section className="wb-panel">

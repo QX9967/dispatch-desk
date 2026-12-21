@@ -8,8 +8,8 @@ import { AvatarMenu } from "@/components/AvatarMenu";
 import { CustomerOrderFields } from "@/components/CustomerOrderFields";
 import { CustomerOrderStatus } from "@/components/CustomerOrderStatus";
 import { Empty, External } from "@/components/Records";
-import { PartnerPagination, PartnerTable } from "@/components/partner/PartnerPrimitives";
-import { referralPage } from "@/components/ReferralList";
+import { PartnerTable } from "@/components/partner/PartnerPrimitives";
+import { pageNumber } from "@/lib/pagination";
 import { BackLink, PageHeading } from "@/components/worker/Primitives";
 import { accountHome, currentAccount } from "@/lib/auth";
 import { customerOrder, customerOrders, linkedTasks } from "@/lib/customer-orders";
@@ -23,26 +23,25 @@ import "./customer.css";
 export const metadata = { title: "委托方订单" };
 
 async function OrderList({ customer, page }: { customer: string; page: number }) {
-  const { rows, more } = await customerOrders(customer, page);
+  const { rows, pagination } = await customerOrders(customer, page);
   return <>
     <PageHeading title="我的订单" aside={<Link className="button" href="/customer?item=new">
       <Plus size={16} aria-hidden="true" />发布订单
     </Link>} />
-    <PartnerTable label="我的订单" columns={["订单", "发布时间（北京时间）", "制作任务", "完成状态", "操作"]} empty="暂无订单。"
+    <PartnerTable pagination={pagination} label="我的订单" columns={["订单", "发布时间（北京时间）", "制作任务", "完成状态", "操作"]} empty="暂无订单。"
       rows={rows.map(order => ({ id: order.id, cells: [
         <div><strong>{order.title}</strong><p className="meta">{order.reference ?? orderNumber(order.id)}</p></div>,
         dateTime(order.created_at), order.task_count ? order.task_count + " 项" : "—",
         <CustomerOrderStatus status={order.status} />,
-        <Link className="wb-text-link" href={`/customer?item=${order.id}&page=${page}`}>查看详情</Link>,
+        <Link className="button secondary row-view" href={`/customer?item=${order.id}&page=${page}`}>查看</Link>,
       ] }))} />
-    <PartnerPagination href="/customer" args={{}} page={page} more={more} />
   </>;
 }
 
-async function OrderDetail({ customer, item, published }: { customer: string; item: string; published: boolean }) {
+async function OrderDetail({ customer, item, published, page }: { page:number; customer: string; item: string; published: boolean }) {
   const order = uuid(item) ? await customerOrder(customer, item) : undefined;
   if (!order) return <Empty>找不到该订单。</Empty>;
-  const tasks = await linkedTasks(order.id, customer);
+  const {rows:tasks, pagination} = await linkedTasks(order.id, customer, page);
   return <>
     {published && <p className="notice success" role="status">订单已发布，平台可安排制作任务。</p>}
     <PageHeading title={order.title} description={`订单编号 ${order.reference ?? orderNumber(order.id)} · ${dateTime(order.created_at)} 发布`}
@@ -54,21 +53,21 @@ async function OrderDetail({ customer, item, published }: { customer: string; it
     </section>}
     <section className="wb-section">
       <div className="wb-section-head"><h2>制作任务</h2></div>
-      <PartnerTable label="制作任务" columns={["任务编号", "任务名称", "制作进度"]} empty="暂无已发布的制作任务。"
+      <PartnerTable pagination={pagination} pageParam="tasksPage" label="制作任务" columns={["任务编号", "任务名称", "制作进度"]} empty="暂无已发布的制作任务。"
         rows={tasks.map(task => ({ id: task.id, cells: [task.code, task.title, task.progress] }))} />
     </section>
   </>;
 }
 
 export default async function CustomerPage({ searchParams }: {
-  searchParams: Promise<{ page?: string | string[]; view?: string; item?: string; done?: string }>;
+  searchParams: Promise<{ tasksPage?:string; page?: string | string[]; view?: string; item?: string; done?: string }>;
 }) {
   const [account, args] = await Promise.all([currentAccount(), searchParams]);
   if (!account) redirect("/login");
   if (account.role !== "customer") redirect(accountHome(account.role));
   if (args.view === "account") redirect("/customer");
 
-  const page = referralPage(args.page);
+  const page = pageNumber(args.page);
   const back = page > 1 ? "/customer?page=" + page : "/customer";
   const name = account.display_name ?? account.username;
   return <div className="workbench customer-workbench">
@@ -91,7 +90,7 @@ export default async function CustomerPage({ searchParams }: {
             </div>
           </ActionForm>
         </section>
-      </> : args.item ? <OrderDetail customer={account.id} item={args.item} published={args.done === "published"} />
+      </> : args.item ? <OrderDetail page={pageNumber(args.tasksPage)} customer={account.id} item={args.item} published={args.done === "published"} />
         : <OrderList customer={account.id} page={page} />}
     </main>
   </div>;

@@ -1,7 +1,7 @@
+import { queryPage } from "./pagination";
 import { taskCodeSql } from "./records";
 import { db, first, type Sql } from "./db";
 import { InputError, uuid } from "./input";
-import { referralsPageSize } from "./recruiting";
 
 export const customerOrderStatuses = {
   incomplete: "未完成", completed: "已完成",
@@ -21,10 +21,9 @@ const orders = `SELECT ${fields},o.updated_at,o.self_submitted,a.id AS customer_
   FROM customer_orders o JOIN accounts a ON a.id=o.customer_id`;
 
 export async function customerOrders(customer: string, page: number) {
-  const { rows } = await (await db()).query<CustomerOrder>(`SELECT ${customerFields} FROM customer_orders o
-    WHERE o.customer_id=$1 ORDER BY o.created_at DESC,o.id LIMIT $2 OFFSET $3`,
-  [customer, referralsPageSize + 1, (page - 1) * referralsPageSize]);
-  return { rows: rows.slice(0, referralsPageSize), more: rows.length > referralsPageSize };
+  return queryPage<CustomerOrder>(await db(), page, `SELECT ${customerFields} FROM customer_orders o
+    WHERE o.customer_id=$1 ORDER BY o.created_at DESC,o.id`,
+  [customer]);
 }
 
 export async function customerOrder(customer: string, order: string) {
@@ -34,8 +33,8 @@ export async function customerOrder(customer: string, order: string) {
 
 type TaskSummary = { id: string; title: string; code: string };
 
-export async function linkedTasks(order: string, customer: string | null) {
-  return (await (await db()).query<TaskSummary & { progress: string }>(`
+export async function linkedTasks(order: string, customer: string | null, page: number) {
+  return queryPage<TaskSummary & { progress: string }>(await db(),page,`
     SELECT t.id,t.title,${taskCodeSql} AS code,CASE
       WHEN t.deleted_at IS NOT NULL THEN '已删除'
       WHEN t.is_draft THEN '草稿'
@@ -56,7 +55,7 @@ export async function linkedTasks(order: string, customer: string | null) {
         AND NOT (duration_seconds IS NOT NULL AND status IN ('inspection','claimed') AND due_at<=now())
     ) stats
     WHERE c.id=$1 AND ($2::uuid IS NULL OR (c.customer_id=$2 AND NOT t.is_draft AND t.deleted_at IS NULL))
-    ORDER BY t.created_at DESC,t.id`, [order, customer])).rows;
+    ORDER BY t.created_at DESC,t.id`, [order, customer]);
 }
 
 export async function taskOrderOptions() {
@@ -75,10 +74,9 @@ export async function lockCustomerOrder(tx: Sql, order: unknown) {
 }
 
 export async function platformCustomerOrders(status: string, page: number) {
-  const { rows } = await (await db()).query<PlatformOrder>(`SELECT * FROM (${orders}) o
+  return queryPage<PlatformOrder>(await db(), page, `SELECT * FROM (${orders}) o
     WHERE ($1='' OR status=$1)
-    ORDER BY created_at DESC,id LIMIT $2 OFFSET $3`, [status, referralsPageSize + 1, (page - 1) * referralsPageSize]);
-  return { rows: rows.slice(0, referralsPageSize), more: rows.length > referralsPageSize };
+    ORDER BY created_at DESC,id`, [status]);
 }
 
 export async function platformCustomerOrder(id: string) {

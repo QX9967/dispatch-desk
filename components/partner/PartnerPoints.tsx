@@ -10,14 +10,14 @@ import { channelMilestone, channelPointDetail, channelPointPath, channelPoints, 
 import type { QueryArgs } from "@/lib/partner-members";
 import { orderNumber, pointLabel, pointRate } from "@/lib/workbench";
 import { FilterDates, FilterSelect, FilterTheme } from "./PartnerFilters";
-import { briefDate, PartnerPagination, PartnerTable, WindowError } from "./PartnerPrimitives";
+import { briefDate, PartnerTable, WindowError } from "./PartnerPrimitives";
 
 const pointsPath = "/partner?view=points";
 
 export const channelPointType = (milestone: number) => milestone ? "达标奖励" : "任务提成";
 
 export async function PartnerPoints({ owner, args, page }: { owner: string; args: QueryArgs; page: number }) {
-  const [totals, { rows, more, window, kind, status }] = await Promise.all([
+  const [totals, { rows, pagination, window, kind, status }] = await Promise.all([
     channelPointSummary(owner), channelPoints(owner, args, page),
   ]);
   return <>
@@ -38,7 +38,7 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
       </form>
     </FilterTheme>
     <WindowError reversed={window.reversed} />
-    <PartnerTable label="渠道积分流水" columns={["验收时间", "类型", "来源", "有效秒数", "积分", "兑换状态", "明细"]}
+    <PartnerTable pagination={pagination} label="渠道积分流水" columns={["验收时间", "类型", "来源", "有效秒数", "积分", "兑换状态", "明细"]}
       rows={rows.map(line => ({ id: line.order_id + ":" + line.milestone, cells: [
         briefDate(line.accepted_at), channelPointType(line.milestone),
         <div>{line.milestone ? "团队满 " + line.milestone + " 秒" :
@@ -47,7 +47,6 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
         line.milestone ? "—" : line.seconds + " 秒", <strong className="partner-number">+{pointLabel(line.point_tenths)}</strong>,
         <Status value={line.issued_at ? "paid" : "unpaid"} />, <RowAction href={channelPointPath(line.order_id, line.milestone)} label={"查看明细 "+line.code} />,
       ] }))} empty="没有符合当前条件的积分流水。" />
-    <PartnerPagination args={args} page={page} more={more} />
   </>;
 }
 

@@ -1,3 +1,4 @@
+import { Pagination } from "@/components/Pagination";
 import { ArrowRight } from "lucide-react";
 import { handlePayout } from "@/app/actions";
 import type { Account } from "@/lib/auth";
@@ -6,8 +7,8 @@ import { pointLabel } from "@/lib/workbench";
 import { ActionForm } from "./ActionForm";
 import { Empty, Status } from "./Records";
 
-export async function PayoutDesk({ actor }: { actor: Account }) {
-  const rows = await payoutList(null);
+export async function PayoutDesk({ actor,page }: { actor: Account; page:number }) {
+  const { rows, pagination } = await payoutList(null,page);
   return <>
     <div className="page-heading"><div><h1>兑换台账</h1><p>认领待办，核实外部转账成功后登记流水。</p></div></div>
     {!rows.length ? <Empty>当前没有兑换记录。</Empty> :
@@ -30,5 +31,6 @@ export async function PayoutDesk({ actor }: { actor: Account }) {
                 <button className="button">确认已兑换</button>
               </ActionForm>}
       </article>)}</section>}
+    <Pagination pagination={pagination} />
   </>;
 }

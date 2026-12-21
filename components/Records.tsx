@@ -1,6 +1,6 @@
 import { ReviewScreenshots } from "@/components/ReviewScreenshots";
 import { FileDown, ExternalLink, Inbox } from "lucide-react";
-import { dateTime, type Submission } from "@/lib/records";
+import { dateTime, type SubmissionPage } from "@/lib/records";
 import { trainingDecisionLabels, trainingScoreFields } from "@/lib/training-scores";
 
 const labels: Record<string, string> = {
@@ -26,11 +26,11 @@ export function External({ url, children }: { url: string; children: React.React
   return <a className="external" href={url} target="_blank" rel="noreferrer">{children}<ExternalLink size={14} aria-hidden="true" /></a>;
 }
 
-export function SubmissionHistory({ records }: { records: Submission[] }) {
-  if (!records.length) return null;
+export function SubmissionHistory({ records }: { records: SubmissionPage }) {
+  if (!records.rows.length) return null;
   return <div className="history" aria-label="提交记录">
-    {records.map((record, index) => <div className="history-line" key={record.id}>
-      <div className="meta"><strong>第 {records.length - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
+    {records.rows.map((record, index) => <div className="history-line" key={record.id}>
+      <div className="meta"><strong>第 {records.firstVersion - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
         {record.course_version && <span>课程 V{record.course_version}</span>}
         {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}
         {record.revision_kind && <span>打回修改</span>}</div>

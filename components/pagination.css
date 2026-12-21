@@ -1,0 +1,37 @@
+.list-pager-space { height: calc(60px + env(safe-area-inset-bottom)); }
+.list-pager-space:has(nav + nav) { height: calc(112px + env(safe-area-inset-bottom)); }
+.list-pager-dock {
+  position: fixed; z-index: 2; inset: auto 0 0 210px; padding: 4px var(--wb-gutter, 16px) calc(4px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -4px 14px #102e2c08;
+}
+.customer-workbench .list-pager-dock { left: 0; }
+.list-pager, .list-steps, .list-numbers, .list-numbers > span { display: flex; align-items: center; gap: 5px; }
+.list-pager { margin: auto; max-width: 1440px; justify-content: space-between; min-height: 50px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.list-pager + .list-pager { border-top: 1px solid var(--border-weak); }
+.list-total { color: var(--text-secondary); }
+.list-steps :is(a, button, strong) { display: inline-flex; align-items: center; justify-content: center; gap: 3px; background: var(--surface);
+  min-width: 36px; height: 36px; padding: 0 8px; font-weight: 600; color: var(--brand); border: 1px solid var(--border); border-radius: var(--radius); }
+.list-steps a:hover { background: var(--brand-weak); border-color: var(--border-strong); }
+.list-steps button:disabled { color: var(--text-secondary); opacity: .5; }
+.list-steps strong { color: var(--on-brand); background: var(--brand); border-color: var(--brand); }
+.list-current { display: none; }
+@media (max-width: 1120px) {
+  .workbench:not(.adm-app, .customer-workbench) .list-pager-dock { left: 172px; }
+}
+@media (max-width: 1000px) {
+  .list-numbers { display: none; }
+  .list-current { display: block; margin: 0 7px; }
+}
+@media (max-width: 780px) {
+  .workbench:not(.adm-app, .customer-workbench) .list-pager-dock { left: 0; bottom: calc(56px + env(safe-area-inset-bottom)); padding-bottom: 4px; }
+}
+@media (max-width: 760px) { .adm-app .list-pager-dock { left: 0; } }
+@media (max-width: 540px) {
+  .list-total > span, .list-steps :is(button,a) span { display: none; }
+  .list-steps :is(a,button) { width: 40px; height: 40px; }
+  .list-pager { font-size: 12px; }
+}
+.wb-dialog .list-pager-space { height: auto; position: sticky; bottom: 0; }
+.wb-dialog .list-pager-dock { position: static; padding: 0; box-shadow: none; }
+.wb-dialog .list-numbers { display: none; }
+.wb-dialog .list-current { display: block; }

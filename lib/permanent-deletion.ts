@@ -1,3 +1,4 @@
+import { queryPage } from "./pagination.ts";
 import type { Sql } from "./db";
 
 export const deletionKinds = { customer:"委托方", "customer-order":"委托方订单", task:"任务", partner:"渠道", worker:"普通用户" } as const;
@@ -13,13 +14,12 @@ export async function deletionCandidates(sql: Sql, kind: DeletionKind, query: st
     : kind === "customer-order" ? `SELECT o.id,o.title AS label,a.username||' · '||coalesce(o.reference,upper(left(o.id::text,8))) AS detail,
         o.created_at FROM customer_orders o JOIN accounts a ON a.id=o.customer_id`
     : `SELECT a.id,coalesce(c.name,a.display_name,a.username) AS label,a.username AS detail,a.created_at
-       FROM accounts a LEFT JOIN recruiting_channels c ON a.id=c.owner_id WHERE a.role=$4`;
-  const params = [query,41,(page-1)*40];
+       FROM accounts a LEFT JOIN recruiting_channels c ON a.id=c.owner_id WHERE a.role=$2`;
+  const params = [query];
   if (kind !== "task" && kind !== "customer-order") params.push(kind);
-  const {rows} = await sql.query<Candidate>(`SELECT * FROM (${source}) data
+  return queryPage<Candidate>(sql, page, `SELECT * FROM (${source}) data
     WHERE position(lower($1) IN lower(label||' '||detail||' '||id::text))>0
-    ORDER BY created_at DESC,id LIMIT $2 OFFSET $3`,params);
-  return { rows:rows.slice(0,40), more:rows.length>40 };
+    ORDER BY created_at DESC,id`,params);
 }
 
 export class DeletionConflict extends Error {}
