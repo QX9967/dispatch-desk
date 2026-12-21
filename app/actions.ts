@@ -14,7 +14,8 @@ import { liveCourse } from "@/lib/platform-course";
 import { activeReferral, learningPath, registrationPath } from "@/lib/recruiting";
 import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
 import { archiveIssue, archiveError } from "@/lib/delivery-archive";
-import { applyOrderDecision, isOrderDecision } from "@/lib/order-decision";
+import { dateTime } from "@/lib/records";
+import { applyOrderDecision, isOrderDecision, lockClaimMember } from "@/lib/order-decision";
 import { taskSeconds, videoDurationMs } from "@/lib/task-video";
 import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers, type TaskTerms, type TaskTier } from "@/lib/task-terms";
 
@@ -269,13 +270,14 @@ export async function claimTask(_: Result, data: FormData) {
     const task = id(data);
     await recoverExpiredOrders();
     const order = await (await db()).transaction(async (tx) => {
-      const member = await first<{ tier: TaskTier | null }>(tx,"SELECT tier FROM accounts WHERE id=$1 FOR UPDATE", [account.id]);
+      const member = await lockClaimMember(tx, account.id);
       if (!member?.tier) throw new InputError("通过试做审核后即可接单");
       const row = await first<TaskTerms & { active: boolean; is_draft: boolean; open: boolean; capacity: number }>(
         tx, "SELECT *,claim_until>clock_timestamp() AS open FROM tasks WHERE id=$1 FOR UPDATE", [task]);
       if (!row) throw new InputError("任务不存在");
       const existing = await first<{ id: string }>(tx, "SELECT id FROM orders WHERE task_id=$1 AND account_id=$2 AND status<>'expired'", [task, account.id]);
       if (existing) return existing;
+      if (member.blocked_until) throw new InputError(`连续 3 个任务均被打回至少 3 次，已暂停接单 48 小时。北京时间 ${dateTime(member.blocked_until)} 恢复接单，已领取的任务仍可交付。`);
       const mode = taskSettlement(row);
       const amount = mode === "points" ? 0 : taskPrice(row,member.tier);
       if (!row.active || row.is_draft || !row.open || amount === null || !taskEligibleTiers(row).includes(member.tier)) throw new InputError("此任务当前不可领取");
@@ -375,7 +377,13 @@ export async function reviewOrder(_: Result, data: FormData) {
         await tx.query("UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),revision_kind=$3 WHERE id=$4",
           [note || null, actor.id, revision, latest.id]);
       }
-      await applyOrderDecision(tx, order, actor.id, decision, note, submission);
+      const penalty = await applyOrderDecision(tx, order, actor.id, decision, note, submission);
+      if (penalty?.deductionHundredths) {
+        await auditPlatform(tx,actor.id,"第三次打回扣分",order,`扣除本单 10%，共 ${penalty.deductionHundredths / 100} 积分`);
+      }
+      if (penalty?.blockedUntil) {
+        await auditPlatform(tx,actor.id,"连续三单打回，暂停接单",row.account_id,`触发订单 ${order}，恢复时间 ${dateTime(penalty.blockedUntil)}`);
+      }
       await finishNotices(tx, order, "delivery", "appeal");
       await auditPlatform(tx,actor.id,row.status === "disputed" ? "处理申诉" : "处理订单审核",order,note);
       if (decision === "approved") {

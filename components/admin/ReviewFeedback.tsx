@@ -10,8 +10,8 @@ const templates = [
 ] as const;
 const limit = 1000;
 
-export function ReviewFeedback({ scored, training, overdue, disputed, points, remaining }: {
-  scored: boolean; training: boolean; overdue: boolean; disputed: boolean; points: boolean; remaining: number;
+export function ReviewFeedback({ revisionImpact, scored, training, overdue, disputed, points, remaining }: {
+  revisionImpact: string; scored: boolean; training: boolean; overdue: boolean; disputed: boolean; points: boolean; remaining: number;
 }) {
   const [decision, setDecision] = useState(overdue ? "cancelled" : "approved");
   const [notes, setNotes] = useState<Record<string,string>>({});
@@ -33,6 +33,7 @@ export function ReviewFeedback({ scored, training, overdue, disputed, points, re
         onClick={() => setDecision(value)}>{label}</button>)}
     </div>}
     {modify && <>
+      {revisionImpact && <p className="notice warning" role="status">{revisionImpact}</p>}
       <p className="notice info">{training ? "打回后，新人奖励的重新提交时限为 48 小时。" :
         <>可用修改时间 <strong className="mono">{clock}</strong><br />从打回时恢复计时，审核用时不计入交付时限。</>}</p>
       <Select aria-label="修改原因模板" placeholder="选择常用修改意见" value={null} virtual={false}

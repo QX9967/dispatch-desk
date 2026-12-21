@@ -27,6 +27,8 @@ export function LevelCard({ progress, full = false }: { progress?: Progress; ful
         <li><strong>净经验</strong>等于验收通过的原视频总秒数，减去首次交付超时的原视频总秒数。每秒对应 1 经验，净经验减少后会重新定级。</li>
         <li><strong>在手额度</strong>按未完结任务的原视频时长合计。1 级最多同时占用 20 秒，验收通过或任务回收后释放对应额度。</li>
         <li><strong>任务积分</strong>按领取时的等级单价锁定，在验收通过后计入本单积分。之后升降级按新等级计算下一单。</li>
+        <li><strong>打回扣分</strong>同一任务前 2 次打回只警告，第 3 次扣除本单积分的 10%，后续不再扣分。</li>
+        <li><strong>暂停接单</strong>按领取顺序，连续 3 个任务各被打回至少 3 次，暂停接单 48 小时。已领取的任务仍可提交。</li>
         <li><strong>首次交付超时</strong>会回收任务并按原视频时长扣除经验。任务回收、释放额度和扣除经验同时生效。</li>
       </ul>
     </> : <Link className="wb-text-link" href="/?view=levels">查看等级、经验和在手额度规则</Link>}

@@ -43,9 +43,9 @@ export function DeliveryHistory({ records }: { records: Submission[] }) {
   </details>;
 }
 
-export function SubmissionResult({ kind, status, statusLabel, records, justSubmitted, resolution, deadline }: {
+export function SubmissionResult({ kind, status, statusLabel, records, justSubmitted, resolution, deadline, revision }: {
   kind: "training" | "order"; status: string; statusLabel?: string; records: Submission[];
-  justSubmitted?: boolean; resolution?: string | null; deadline?: Date | null;
+  revision?: React.ReactNode; justSubmitted?: boolean; resolution?: string | null; deadline?: Date | null;
 }) {
   const latest = records[0];
   if (!latest) return null;
@@ -54,6 +54,7 @@ export function SubmissionResult({ kind, status, statusLabel, records, justSubmi
       <Status value={status} label={statusLabel} />
       <p className="meta">第 {records.length} 次提交 · {dateTime(latest.created_at)}</p>
       {status === "pending" && <p>成果已提交，等待平台审核。</p>}
+      {revision}
       {resolution && resolution !== latest.review_note && <p className="verbatim">{resolution}</p>}
       {status === "rework" && deadline && <p className="meta">{kind === "training" ? "新人奖励提交截止" : "重新提交截止"} {dateTime(deadline)}（北京时间）</p>}
     </div>

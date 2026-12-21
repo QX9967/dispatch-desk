@@ -42,6 +42,7 @@ export async function EarningsView({ accountId, filter, query }: { query: string
         <div><h2>{row.title ?? "新人奖励"}</h2><p className="meta">
           {row.order_id && row.code && <TaskNumbers code={row.code} orderId={row.order_id} copy />}
           <time>入账 {dateTime(row.created_at)}</time>
+          {!!row.deduction_hundredths && <span className="wb-deduction">第 3 次打回已扣 {pointLabel(row.deduction_hundredths / 10)}（10%）</span>}
         </p><p className="meta">
           <span>内部编号 <CopyNumber value={orderNumber(row.id)} label="内部编号" /></span>
           <span>兑换流水 {row.status === "paid" && row.reference
@@ -60,7 +61,7 @@ export function AccountView({ account, progress }: { account: Account; progress?
   const facts: [string, ReactNode][] = [
     ["登录账号", account.username], ["显示名称", account.display_name ?? account.username], ["角色", admin ? "管理员" : "用户"],
   ];
-  if (!admin) facts.push(["接单资格", account.tier ? <Status value={account.tier} /> : "待通过培训"]);
+  if (!admin) facts.push(["接单资格", account.claim_blocked_until ? <Status value="warning" label="暂停接单" /> : account.tier ? <Status value={account.tier} /> : "待通过培训"]);
   return <>
     <PageHeading title="个人中心" />
     <div className="wb-dashboard">

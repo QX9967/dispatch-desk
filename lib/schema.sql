@@ -530,3 +530,21 @@ BEGIN
   END IF;
 END
 $migration$;
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS claim_blocked_until timestamptz;
+-- Carry over warning counts without changing past awards or issuing retrospective bans.
+DO $migration$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='orders'::regclass AND attname='revision_count') THEN
+    ALTER TABLE orders ADD COLUMN revision_count integer NOT NULL DEFAULT 0 CHECK (revision_count>=0);
+    UPDATE orders o SET revision_count=r.n FROM (
+      SELECT order_id,count(*)::int AS n FROM submissions
+      WHERE order_id IS NOT NULL AND revision_kind='revise' GROUP BY order_id
+    ) r WHERE o.id=r.order_id;
+  END IF;
+END
+$migration$;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS third_return_at timestamptz;
+-- Preserve the original locked rate. A 10% deduction can contain hundredths of a point.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS net_point_hundredths integer GENERATED ALWAYS AS
+  (point_tenths * CASE WHEN third_return_at IS NULL THEN 10 ELSE 9 END) STORED;

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { db, first, type Sql } from "./db";
 import { InputError, passwordField, usernameField, uuid } from "./input";
 import { learningPath } from "./recruiting";
-export type Account = { id: string; username: string; display_name: string | null; role: "worker" | "admin" | "partner" | "customer"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null };
+export type Account = { id: string; username: string; display_name: string | null; role: "worker" | "admin" | "partner" | "customer"; tier: "basic" | "pro" | null; bonus_cents: number; bonus_until: Date | null; claim_blocked_until: Date | null };
 const derive = promisify(scrypt);
 const sessionKey = "dispatch_session";
 export const authHash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -61,7 +61,8 @@ export async function replaceAccountPassword(tx: Sql, account: Pick<Account, "id
 export async function currentAccount() {
   const token = (await cookies()).get(sessionKey)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
-  return first<Account>(await db(), `SELECT a.id,a.username,a.display_name,a.role,a.tier,a.bonus_cents,a.bonus_until
+  return first<Account>(await db(), `SELECT a.id,a.username,a.display_name,a.role,a.tier,a.bonus_cents,a.bonus_until,
+      CASE WHEN a.claim_blocked_until>clock_timestamp() THEN a.claim_blocked_until END AS claim_blocked_until
     FROM sessions s JOIN accounts a ON a.id=s.account_id
     WHERE s.token_hash=$1 AND s.expires_at>now() AND a.enabled`, [authHash(token)]);
 }

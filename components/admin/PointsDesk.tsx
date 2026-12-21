@@ -48,7 +48,11 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
         <div><dt>验收日期</dt><dd>{order.resolved_at ? dateTime(order.resolved_at) : "—"}</dd></div>
         {order.point_tenths !== null && order.duration_seconds && <>
           <div><dt>领取时锁定单价</dt><dd>{pointRate(order.point_tenths / order.duration_seconds)}</dd></div>
-          <div><dt>成员任务积分</dt><dd>{pointLabel(order.point_tenths)}</dd></div>
+          {order.net_point_hundredths !== order.point_tenths * 10 && <>
+            <div><dt>原任务积分</dt><dd>{pointLabel(order.point_tenths)}</dd></div>
+            <div><dt>第三次打回扣分（10%）</dt><dd>−{pointLabel(order.point_tenths / 10)}</dd></div>
+          </>}
+          <div><dt>成员任务积分</dt><dd>{pointLabel(order.net_point_hundredths! / 10)}</dd></div>
         </>}
       </dl></section>
       {channels && <section className="adm-section">

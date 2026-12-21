@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## 项目交付
+
+每次完成项目修改并验证通过后，提交本次相关改动并推送到 GitHub 仓库 `QX9967/dispatch-desk`。核对远端提交后，在回复中附上提交链接。

@@ -10,6 +10,7 @@ import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, wor
 import { BackLink, Facts, FilterLinks, OrderLink, PageHeading } from "./Primitives";
 import { DeliveryForm, DeliveryHistory, DeliveryRules, SubmissionResult } from "./Delivery";
 import { MaterialHistory, MaterialPanel } from "./MaterialPanel";
+import { RevisionNotice, revisionSummary } from "./RevisionNotice";
 import { Countdown } from "./Countdown";
 import { CopyNumber } from "./CopyNumber";
 
@@ -45,6 +46,7 @@ export async function OrdersView({ accountId, item, filter, query, justSubmitted
     {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map(order =>
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
         <div><small className="mono"><TaskNumbers code={order.code} orderId={order.id} /></small><h2>{order.title}</h2>
+          {(order.status === "rework" || order.third_return_at) && <p className={order.third_return_at ? "wb-deduction" : "wb-warning"}>{revisionSummary(order)}</p>}
           <p className="meta">{["material_review", "pending"].includes(order.status) ? "审核中 · 交付计时已暂停" :
             `${order.status === "rework" ? "修改" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
@@ -61,6 +63,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
   const deadline = deliveryDeadline(order);
   const open = now < +new Date(deadline);
   const submit = ["claimed", "rework"].includes(order.status);
+  const showRules = submit || order.status === "inspection" || Boolean(order.third_return_at);
   const deadlineLabel = order.status === "rework" ? "修改截止" : "交付截止";
   return <>
     <BackLink href={home}>我的任务</BackLink>
@@ -68,6 +71,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
       aside={<Status value={order.status} label={working(order)} />} />
     <div className="wb-columns">
       <div className="wb-stack">
+        {showRules && <RevisionNotice order={order} />}
         {(order.resolution || order.status === "rework") && <div className="notice warning">
           {order.status === "rework" && <div className="row-head wb-revision">
             <strong>修改要求</strong>
@@ -101,7 +105,11 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
             ...(order.duration_seconds && order.point_tenths !== null ? [
               ["视频时长", `${order.duration_seconds} 秒`],
               ["积分单价", pointRate(order.point_tenths / order.duration_seconds)],
-              ["本单积分", pointLabel(order.point_tenths)],
+              ...(order.third_return_at ? [
+                ["原任务积分", pointLabel(order.point_tenths)],
+                ["打回扣分（10%）", "−" + pointLabel(order.point_tenths / 10)],
+              ] : []),
+              ["本单积分", pointLabel(order.net_point_hundredths! / 10)],
             ] as [string, string][] : []),
             ...(order.point_tenths === null ? [["兑换金额", money(order.amount_cents)] as [string, string]] : []),
             [deadlineLabel, ["material_review", "pending"].includes(order.status) ? "计时已暂停" : dateTime(deadline)],
@@ -114,6 +122,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
       </aside>
     </div>
     <SubmissionResult kind="order" status={order.status} statusLabel={working(order)} records={records}
+      revision={order.revision_count > 0 && <RevisionNotice order={order} />}
       justSubmitted={justSubmitted} resolution={order.status !== "pending" ? order.resolution : null} deadline={deadline} />
   </>;
 }

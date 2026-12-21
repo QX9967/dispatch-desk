@@ -22,16 +22,20 @@ export function ReviewBackLink({ source }: { source?: string }) {
   return <Link className="external review-back" href={"/admin?view=review"+filter}><ArrowLeft size={16} aria-hidden="true" />返回审核列表</Link>;
 }
 
-function ReviewDecision({ item, submission, score, source, remaining }: {
-  item: ReviewItem; remaining: number; submission?: string; score: boolean; source?: string;
+function ReviewDecision({ item, submission, score, source, remaining, revisionCount }: {
+  item: ReviewItem; remaining: number; revisionCount: number; submission?: string; score: boolean; source?: string;
 }) {
   const training = item.kind === "training";
+  const revisionImpact = training ? "" : revisionCount < 2 ? `这是第 ${revisionCount + 1} 次打回，只警告，不扣分。` :
+    revisionCount === 2 && item.point_tenths !== null ?
+      `这是第 3 次打回，将扣除本单 10%（${pointLabel(item.point_tenths / 10)}）。连续 3 个任务均达到 3 次打回，将暂停接单 48 小时。` :
+      `这是第 ${revisionCount + 1} 次打回，本次不扣分。`;
   const confirmation = {
     basic: "确认通过试做并将成员定为基础资格？",
     pro: "确认通过试做并将成员定为进阶资格？",
     approved: item.status === "disputed" ? "确认申诉复核通过？" : "确认通过本次交付验收？",
     rejected: item.status === "disputed" ? "确认维持不通过的复核结果？" : "确认将本次交付标记为不通过？",
-    revise: "确认退回修改？成员将收到处理说明和修改时限。",
+    revise: "确认退回修改？" + revisionImpact,
     cancelled: "确认关闭该逾期订单？",
   };
   return <section className="surface body-section" aria-labelledby="decision-heading">
@@ -41,7 +45,7 @@ function ReviewDecision({ item, submission, score, source, remaining }: {
       {submission && <input name="submission" type="hidden" value={submission} />}
       {source && <input name="source" type="hidden" value={source} />}
       {score && <TrainingScoreInput />}
-      <ReviewFeedback scored={score} training={training} overdue={overdueReview(item)} disputed={item.status === "disputed"}
+      <ReviewFeedback revisionImpact={revisionImpact} scored={score} training={training} overdue={overdueReview(item)} disputed={item.status === "disputed"}
         points={item.point_tenths !== null} remaining={remaining} />
     </ActionForm>
   </section>;
@@ -54,6 +58,7 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     training ? settings() : undefined,
   ]);
   const latest = records[0];
+  const netPoints = order?.net_point_hundredths != null ? order.net_point_hundredths / 10 : item.point_tenths;
   const original = order?.preview_url && isVideoUrl(order.preview_url) ? order.preview_url : undefined;
   const comparison = latest?.url && isVideoUrl(latest.url) ? latest.url :
     latest?.attachment_name && isVideoUrl(latest.attachment_name) ? `/files/${latest.id}?preview=1` : undefined;
@@ -73,7 +78,7 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     <div className="page-heading">
       <div><h1>{item.title}</h1><p className="meta">{kind} · {item.username} · {order?.team ?? channel ?? "直属成员"} · {order ? <TaskNumbers code={order.code} orderId={order.id} copy /> : <span className="mono">{item.id.slice(0,8).toUpperCase()}</span>}</p></div>
       <div className="actions">
-        {item.point_tenths !== null ? <strong className="money">{pointLabel(item.point_tenths)}</strong> :
+        {netPoints !== null ? <strong className="money">{pointLabel(netPoints)}</strong> :
           item.amount_cents !== null && <span className="meta">兑换金额 {money(item.amount_cents)}</span>}
         <Status value={item.status} label={status} />
       </div>
@@ -94,7 +99,11 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
           {latest.url && <External url={latest.url}>打开成果链接</External>}
         </div>}
         {latest?.worker_note && <p className="verbatim">成员说明 · {latest.worker_note}</p>}
-        {order?.duration_seconds && order.point_tenths !== null && <p className="meta">锁定时长 {order.duration_seconds} 秒 · 本单 {pointLabel(order.point_tenths)}</p>}
+        {order?.duration_seconds && netPoints !== null && <p className="meta">锁定时长 {order.duration_seconds} 秒 · 本单 {pointLabel(netPoints)}</p>}
+        {order && order.revision_count > 0 && <p className="notice warning">本单已打回 {order.revision_count} 次。
+          {order.third_return_at && order.point_tenths !== null && <>第 3 次已扣 {pointLabel(order.point_tenths / 10)}（10%），后续不再扣分。</>}
+          {order.blocked_until && <>该成员已暂停接单至 {dateTime(order.blocked_until)}（北京时间）。</>}
+        </p>}
         {(source === "appeal" || appeal) && <div className="surface adm-card">
           <h2>申诉信息</h2>
           {order?.appealed_at && <p className="meta">申请时间 {dateTime(order.appealed_at)}</p>}
@@ -104,7 +113,7 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
         </div>}
         {item.resolution && item.resolution !== appeal && <p className="notice warning">{item.resolution}</p>}
       </section>
-      {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
+      {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
     </div>
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>

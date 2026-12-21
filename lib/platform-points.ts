@@ -9,7 +9,7 @@ export type PlatformPoint = { id:string; order_id:string; kind:PointKind; milest
   status:string; issued_at:Date|null; handled_by:string|null; handler:string|null; date:Date; code:string };
 
 const ledger = `
-  SELECT p.id,o.id AS order_id,'member'::text AS kind,0 AS milestone,a.username AS recipient,o.point_tenths,p.reference,p.status,
+  SELECT p.id,o.id AS order_id,'member'::text AS kind,0 AS milestone,a.username AS recipient,o.net_point_hundredths::double precision/10 AS point_tenths,p.reference,p.status,
     p.paid_at AS issued_at,p.handled_by,h.username AS handler,p.created_at AS date,${taskCodeSql} AS code
   FROM payouts p JOIN orders o ON o.id=p.order_id JOIN tasks t ON t.id=o.task_id JOIN accounts a ON a.id=p.account_id
   LEFT JOIN accounts h ON h.id=p.handled_by
@@ -36,8 +36,8 @@ export async function platformPoints(kind:string, state:string, today:boolean, p
 
 export async function platformCalculation(id: string) {
   const sql = await db();
-  const order = await first<{ id:string; title:string; username:string; duration_seconds:number|null; point_tenths:number|null;
-    resolved_at:Date|null; code:string; owner_id:string|null }>(sql,`SELECT o.id,o.title,o.duration_seconds,o.point_tenths,o.resolved_at,a.username,
+  const order = await first<{ id:string; title:string; username:string; duration_seconds:number|null; point_tenths:number|null; net_point_hundredths:number|null;
+    resolved_at:Date|null; code:string; owner_id:string|null }>(sql,`SELECT o.id,o.title,o.duration_seconds,o.point_tenths,o.net_point_hundredths,o.resolved_at,a.username,
     ${taskCodeSql} AS code,ch.owner_id
     FROM orders o JOIN accounts a ON a.id=o.account_id JOIN tasks t ON t.id=o.task_id
     LEFT JOIN channel_acceptances ch ON ch.order_id=o.id WHERE o.id=$1 AND o.status='approved'`,[id]);

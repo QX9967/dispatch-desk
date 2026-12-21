@@ -78,13 +78,14 @@ export async function operationsStats() {
       (SELECT count(*)::int FROM orders WHERE status IN ('inspection','claimed','material_review','pending','rework','disputed')) AS in_flight,
       (SELECT coalesce(sum(duration_seconds),0)::double precision FROM orders WHERE status='approved'
         AND resolved_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai') AS today,
-      ((SELECT coalesce(sum(o.point_tenths),0) FROM payouts p JOIN orders o ON o.id=p.order_id WHERE p.status<>'paid')
+      ((SELECT coalesce(sum(o.net_point_hundredths),0)::double precision/10 FROM payouts p JOIN orders o ON o.id=p.order_id WHERE p.status<>'paid')
       + (SELECT coalesce(sum(point_tenths),0) FROM channel_point_entries WHERE issued_at IS NULL))::double precision AS points`))!;
 }
 
 export type OrderReview = ReviewItem & {
   preview_url: string | null; material_url: string | null; duration_seconds: number | null;
   appeal_note: string | null; appealed_at: Date | null; appeal_resolved_at: Date | null; team: string; code: string;
+  revision_count: number; third_return_at: Date | null; net_point_hundredths: number | null; blocked_until: Date | null;
   remaining_seconds: number | null; pending: boolean; original_note: string | null;
 };
 
@@ -92,6 +93,7 @@ export async function orderReview(id: string, source?: string) {
   return first<OrderReview>(await db(), `
     SELECT o.*,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
       s.review_note AS original_note,
+      CASE WHEN a.claim_blocked_until>clock_timestamp() THEN a.claim_blocked_until END AS blocked_until,
       ceil(extract(epoch FROM (coalesce(o.rework_until,o.due_at)-s.created_at)))::int AS remaining_seconds,
       CASE WHEN $2='appeal' THEN o.status='disputed'
         WHEN $2='overdue' THEN o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now()

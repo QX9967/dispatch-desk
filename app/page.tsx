@@ -7,6 +7,7 @@ import { PageHeading } from "@/components/worker/Primitives";
 import { LevelCard } from "@/components/worker/LevelCard";
 import { TaskMarket } from "@/components/worker/TaskMarket";
 import { TrainingView } from "@/components/worker/TrainingView";
+import { ClaimRestriction } from "@/components/worker/RevisionNotice";
 import { OrdersView } from "@/components/worker/OrdersView";
 import { AccountView, EarningsView } from "@/components/worker/AccountViews";
 import { HelpView } from "@/components/worker/HelpView";
@@ -45,6 +46,7 @@ export default async function Home({ searchParams }: {
   };
   return <Workspace account={account} level={admin ? undefined : progress?.level.title} active={view} title={title} pageKey={pageKey}>
     {message && <p key={args.done} className="notice success wb-notification wb-enter" role="status">{message}</p>}
+    {account?.role === "worker" && account.claim_blocked_until && <ClaimRestriction until={account.claim_blocked_until} />}
     {views[view]()}
   </Workspace>;
 }
