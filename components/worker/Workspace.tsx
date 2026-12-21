@@ -14,7 +14,6 @@ const navigation = [
   { id: "training", title: "新人培训", icon: Clapperboard, requiresAccount: false },
   { id: "orders", title: "我的任务", icon: ListOrdered, requiresAccount: true },
   { id: "earnings", title: "我的积分", icon: Coins, requiresAccount: true },
-  { id: "manual", title: "规章手册", icon: BookOpenText, requiresAccount: false },
 ] as const;
 
 export const workspaceTitles = {
@@ -28,6 +27,9 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
   const admin = account?.role === "admin";
   const name = account?.display_name ?? account?.username;
   const items = account ? navigation : navigation.filter(item => !item.requiresAccount);
+  const manual = <Link className="wb-manual-link" href="/?view=manual" aria-current={active === "manual" ? "page" : undefined}>
+    <BookOpenText size={18} aria-hidden="true" /><span>{workspaceTitles.manual}</span><ArrowUpRight size={14} aria-hidden="true" />
+  </Link>;
   return <div className="workbench">
     <a className="skip" href="#content">跳到正文</a>
     <aside className="wb-rail">
@@ -37,8 +39,11 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
       <nav className={account ? "wb-nav" : "wb-nav wb-nav-guest"} aria-label="接单工作台">{items.map(({ id, title, icon: Icon }) =>
         <Link key={id} href={`/?view=${id}`} aria-current={active === id ? "page" : undefined}>
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
-        </Link>)}</nav>
+        </Link>)}
+        {manual}
+      </nav>
       <nav className="wb-rail-end" aria-label="帮助">
+        {manual}
         <Link href="/support?type=feedback"><MessageSquarePlus size={16} />功能反馈 <ArrowUpRight size={14} /></Link>
         <Link href="/?view=help"><CircleHelp size={16} />使用帮助 <ArrowUpRight size={14} /></Link>
       </nav>

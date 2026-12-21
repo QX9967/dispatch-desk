@@ -22,7 +22,9 @@
 .wb-nav, .wb-rail-end { display: grid; gap: 4px; }
 .wb-nav a, .wb-rail-end a { display: flex; min-height: 44px; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius); color: inherit; }
 .wb-nav a { font-weight: 650; }
-.wb-nav a[aria-current] { color: var(--text-strong); background: var(--lime); }
+.wb-nav .wb-manual-link, .wb-nav .wb-manual-link svg:last-child { display: none; }
+.wb-rail-end .wb-manual-link svg:first-child { width: 16px; height: 16px; }
+.wb-rail a[aria-current] { color: var(--text-strong); background: var(--lime); }
 .wb-rail :focus-visible { outline-color: var(--lime); }
 .wb-rail-end { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(220 234 225 / 24%); font-size: 13px; }
 .wb-rail-end a svg:last-child { margin-left: auto; }
@@ -178,7 +180,7 @@
 .wb-tool-copy > :not(strong) { color: var(--text-secondary); font-size: 12px; }
 .wb-tool-action { display: inline-flex; align-items: center; gap: 4px; color: var(--brand); font-size: 13px; font-weight: 650; }
 @media (hover: hover) and (pointer: fine) {
-  .wb-nav a:not([aria-current]):hover, .wb-rail-end a:hover { background: var(--brand); }
+  .wb-nav a:not([aria-current]):hover, .wb-rail-end a:not([aria-current]):hover { background: var(--brand); }
   .wb-task-card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
   .wb-tool-action:hover { text-decoration: underline; }
   .wb-frame:hover .wb-frame-handle { box-shadow: 0 0 0 6px rgb(16 46 44 / 32%); }
@@ -201,6 +203,7 @@
   .wb-crumb img { display: block; object-fit: contain; }
   .wb-nav { position: fixed; z-index: 5; inset: auto 0 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px 5px calc(4px + env(safe-area-inset-bottom)); background: var(--rail); }
   .wb-nav-guest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wb-nav .wb-manual-link { display: flex; }
   .wb-nav a { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 2px; min-height: 48px; font-size: 12px; }
   .wb-top { min-height: 49px; }
   .wb-content { padding-top: 20px; padding-bottom: calc(77px + env(safe-area-inset-bottom)); }
