@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { enqueueNotice, finishNotices, recipients } from "../lib/operations-mail.ts";
+import { enqueueNotice, finishNotices, recipients, scheduleUnclaimed } from "../lib/operations-mail.ts";
 import { compose, deliverOne, mailSettings } from "../scripts/operations-mail.mjs";
 
 const to = "one@example.com; two@example.com，One@example.com";
@@ -70,4 +70,39 @@ test("send only committed events, deduplicate, retry one recipient and allow res
   await drain();
   assert.equal(sent.length,4);
   assert.equal((await pending()).length,0);
+});
+
+test("unclaimed reminders wait for the deadline and skip drafts, paused and claimed tasks", async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(await readFile(new URL("../lib/schema.sql",import.meta.url),"utf8"));
+  const {rows:[task]} = await db.query(`INSERT INTO tasks(title,requirements,capacity,claim_until,due_at,basic_cents,is_draft)
+    VALUES('task','-',1,now()+interval '6 hours',now()+interval '18 hours',100,true) RETURNING *`);
+  const schedule = () => scheduleUnclaimed(db,task.id,to);
+  const count = async () => (await db.query("SELECT count(*)::int AS n FROM operations_mail WHERE sent_at IS NULL")).rows[0].n;
+  const sent = [];
+  const smtp = {async sendMail(mail) {sent.push(mail); return {accepted:[mail.to]};}};
+  await schedule();
+  assert.equal(await count(),0);
+  await db.exec("UPDATE tasks SET is_draft=false");
+  await schedule();
+  await schedule();
+  assert.equal(await count(),2);
+  assert.equal(await deliverOne(db,smtp,settings),false);
+  await db.exec("UPDATE tasks SET active=false");
+  await schedule();
+  assert.equal(await count(),0);
+  await db.exec("UPDATE tasks SET active=true");
+  await schedule();
+  await db.exec("UPDATE tasks SET claim_until=now()-interval '1 minute'; UPDATE operations_mail SET next_attempt_at=now()");
+  assert.equal(await deliverOne(db,smtp,settings),true);
+  assert.equal(sent.length,1);
+  assert.ok(sent[0].text.includes("/admin?view=tasks&item="+task.id));
+  assert.ok(sent[0].subject.includes(task.display_number));
+  await db.exec(`INSERT INTO accounts(username,password_hash) VALUES ('worker','-');
+    INSERT INTO orders(task_id,account_id,title,requirements,amount_cents,due_at)
+    SELECT t.id,a.id,t.title,t.requirements,100,t.due_at FROM tasks t CROSS JOIN accounts a`);
+  await deliverOne(db,smtp,settings);
+  assert.equal(sent.length,1);
+  assert.equal(await count(),0);
 });

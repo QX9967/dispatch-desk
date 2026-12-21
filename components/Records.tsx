@@ -1,7 +1,6 @@
 import { FileDown, ExternalLink, Inbox } from "lucide-react";
 import { dateTime, type Submission } from "@/lib/records";
 import { trainingDecisionLabels, trainingScoreFields } from "@/lib/training-scores";
-import { revisionAction } from "@/lib/revisions";
 
 const labels: Record<string, string> = {
   pending: "待审核", rework: "待修改", approved: "已通过", claimed: "待交付",
@@ -33,7 +32,7 @@ export function SubmissionHistory({ records }: { records: Submission[] }) {
       <div className="meta"><strong>第 {records.length - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
         {record.course_version && <span>课程 V{record.course_version}</span>}
         {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}
-        {record.revision_kind && <span>打回{revisionAction(record.revision_kind)}</span>}</div>
+        {record.revision_kind && <span>打回修改</span>}</div>
       <div className="links">{record.url && <External url={record.url}>打开成果链接</External>}
         {record.attachment_name && <a className="external" href={`/files/${record.id}`}><FileDown size={15} />{record.attachment_name}</a>}</div>
       {record.worker_note && <p className="verbatim">{record.worker_note}</p>}

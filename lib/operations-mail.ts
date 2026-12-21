@@ -32,7 +32,19 @@ export async function enqueueNotice(tx: Sql, notice: Notice, to = process.env.OP
 }
 
 // A completed item should not generate a delayed reminder after an SMTP outage.
-export async function finishNotices(tx: Sql, target: string, ...kinds: Notice["kind"][]) {
+export async function finishNotices(tx: Sql, target: string, ...kinds: (Notice["kind"] | "unclaimed")[]) {
   await tx.query(`DELETE FROM operations_mail
     WHERE target_id=$1 AND kind=ANY($2::text[]) AND sent_at IS NULL`, [target, kinds]);
+}
+
+// The same transaction that publishes, reschedules or pauses a task owns its reminder.
+export async function scheduleUnclaimed(tx: Sql, taskId: string, to = process.env.OPS_MAIL_TO) {
+  await finishNotices(tx, taskId, "unclaimed");
+  const addresses = recipients(to ?? "");
+  if (!addresses.length) return;
+  await tx.query(`INSERT INTO operations_mail(kind,event_id,target_id,recipient,next_attempt_at)
+    SELECT 'unclaimed',gen_random_uuid(),t.id,address,t.claim_until
+    FROM tasks t CROSS JOIN unnest($2::text[]) AS address
+    WHERE t.id=$1 AND t.active AND NOT t.is_draft AND t.claim_until>now()
+      AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.task_id=t.id)`, [taskId, addresses]);
 }

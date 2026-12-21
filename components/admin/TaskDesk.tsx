@@ -6,11 +6,11 @@ import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { TaskScheduleFields } from "@/components/TaskDeadlineFields";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
+import { durationLabel } from "@/lib/task-video";
 import { db } from "@/lib/db";
 import { platformCustomerOrder, taskOrderOptions } from "@/lib/customer-orders";
 import { uuid } from "@/lib/input";
-import { liveCourse } from "@/lib/platform-course";
-import { amount, dateTime, money, platformTaskPage, taskList, type Task } from "@/lib/records";
+import { dateTime, money, platformTaskPage, taskList, type Task } from "@/lib/records";
 import { levels, orderNumber } from "@/lib/workbench";
 import { taskEligibleTiers, taskSettlement, taskTiers } from "@/lib/task-terms";
 import { TaskEditorPreview } from "./TaskEditorPreview";
@@ -46,42 +46,28 @@ function TaskMedia({ url, title }: { url: string | null; title: string }) {
 }
 
 async function TaskEditor({ task }: { task?: Task }) {
-  const [published, orders] = await Promise.all([liveCourse(), taskOrderOptions()]);
-  const course = published?.content.tutorial_url && published.content.practice_url;
-  const fromNow = (hours: number) => dateTime(new Date(Date.now() + hours * 3600000));
-  const storedVideo = task?.preview_url?.startsWith("/media/");
-  const storedMaterial = task?.material_url?.startsWith("/media/");
+  const orders = await taskOrderOptions();
   return <>
     <Back href={taskPath(task?.id)}>{task ? "返回任务详情" : "返回任务列表"}</Back>
     <AdminHeading title={task ? "编辑任务" : "新建任务"}>{task?.is_draft && <DeleteDraft task={task} />}</AdminHeading>
-    <TaskEditorPreview initial={{title:task?.title ?? "",reference:task?.display_number ?? "",seconds:task?.duration_seconds?.toString() ?? "",
-      video:task?.preview_url ?? null,archive:task?.material_url ?? null}} courseVideo={published?.content.tutorial_url} courseArchive={published?.content.practice_url}>
-        <ActionForm key={task?.id ?? "new"} action={saveTask} className="work-form">
+    <TaskEditorPreview key={task?.id ?? "new"} initial={{title:task?.title ?? "",videoMs:task?.video_duration_ms ?? (task?.duration_seconds ? task.duration_seconds * 1000 : null),
+      video:task?.preview_url ?? null,archive:task?.material_url ?? null}}>
+        <ActionForm key={task?.id ?? "new"} action={saveTask} className="work-form adm-task-form">
           {task && <input type="hidden" name="id" value={task.id} />}
           <h2>任务基本信息</h2>
-          <div className="form-grid">
-            <label>任务标题<input name="title" required maxLength={100} defaultValue={task?.title} /></label>
-            <label>任务编号<input name="display_number" inputMode="numeric" pattern="[0-9]{3,12}" maxLength={12} placeholder="3 至 12 位数字，可留空" defaultValue={task?.display_number ?? ""} /></label>
-          </div>
+          <label>任务标题<input name="title" required maxLength={100} defaultValue={task?.title} /></label>
           <TaskOrderSelect orders={orders} initial={task?.customer_order_id ?? ""} />
-          <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={5} defaultValue={task?.requirements} /></label>
-          <TaskSettlementFields initial={task ? taskSettlement(task) : "points"} initialTiers={task ? taskEligibleTiers(task) : []}
-            prices={{ basic: amount(task?.basic_cents ?? null), pro: amount(task?.pro_cents ?? null) }}>
-            <TaskScheduleFields initialDuration={task?.duration_seconds?.toString() ?? ""} initialCapacity={task?.capacity ?? 5}
-              claimUntil={task ? dateTime(task.claim_until) : fromNow(24)} dueAt={task ? dateTime(task.due_at) : fromNow(72)}
-              newcomerLimit={levels[0].cap} />
-          </TaskSettlementFields>
+          <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={4} defaultValue={task?.requirements} /></label>
+          <TaskSettlementFields initialTiers={task ? taskEligibleTiers(task) : []} />
+          {task && taskSettlement(task) !== "points" && <p className="notice warning">保存后，新领取的订单将按纯积分结算，已领取订单不变。</p>}
+          <TaskScheduleFields capacity={task?.capacity ?? 1} claimHours={task?.claim_hours ?? 6}
+            claimUntil={task && !task.is_draft ? dateTime(task.claim_until) : undefined} deliveryHours={task?.delivery_hours ?? 12} />
           <h2>任务素材</h2>
-          {course && <FilterTheme><FilterSelect name="material_source" label="素材来源" initial="upload" options={{upload:"上传文件或填写链接",course:"使用已发布课程资源"}} /></FilterTheme>}
           <div className="form-grid">
             <label>原片视频（MP4）<input name="task_video" type="file" accept=".mp4" /></label>
             <label>任务素材（ZIP）<input name="task_archive" type="file" accept=".zip" /></label>
-            <label>原片或封面链接<input name="preview_url" type="url" maxLength={2000} defaultValue={storedVideo ? "" : task?.preview_url ?? ""} /></label>
-            <label>任务素材链接<input name="material_url" type="url" maxLength={2000} defaultValue={storedMaterial ? "" : task?.material_url ?? ""} /></label>
           </div>
-          {storedVideo && <input type="hidden" name="keep_preview" value="yes" />}
-          {storedMaterial && <input type="hidden" name="keep_material" value="yes" />}
-          <p className="form-note">新上传文件优先使用。此表单的文件总大小上限为 100 MB。</p>
+          <p className="form-note">原片时长自动读取，计分时四舍五入到整秒，最少 1 秒。新人可领 {levels[0].cap} 秒以内的任务。文件合计不超过 100 MB。</p>
           <div className="actions">
             {(!task || task.is_draft) && <button className="button secondary" name="intent" value="draft">保存草稿</button>}
             <button className="button" name="intent" value="publish">{task && !task.is_draft ? "保存更改" : "发布任务"}</button>
@@ -124,10 +110,10 @@ async function TaskDetail({ task }: { task: Task }) {
     </div><div className="adm-column">
       <section className="surface adm-card"><h2>任务素材</h2><TaskMedia url={task.preview_url} title={task.title} />{task.material_url && <External url={task.material_url}>获取任务素材</External>}</section>
       <section className="surface adm-card"><h2>发布信息</h2><dl className="wb-facts">
-        <div><dt>原视频时长</dt><dd>{task.duration_seconds ? task.duration_seconds + " 秒" : "—"}</dd></div>
+        <div><dt>原视频时长</dt><dd>{task.video_duration_ms ? durationLabel(task.video_duration_ms) : task.duration_seconds ? task.duration_seconds + " 秒" : "—"}</dd></div>
         <div><dt>剩余名额</dt><dd>{task.remaining} / {task.capacity}</dd></div>
         <div><dt>领取截止</dt><dd>{dateTime(task.claim_until)}</dd></div>
-        <div><dt>交付截止</dt><dd>{task.duration_seconds ? "领取后 24 小时" : dateTime(task.due_at)}</dd></div>
+        <div><dt>交付截止</dt><dd>{task.duration_seconds ? `领取后 ${task.delivery_hours} 小时` : dateTime(task.due_at)}</dd></div>
         <div><dt>允许领取的资格</dt><dd>{taskEligibleTiers(task).map(tier => taskTiers[tier]).join("、") || "未设置"}</dd></div>
         <div><dt>结算方式</dt><dd>{{points:"纯积分",cash:"现金",legacy:"积分与现金"}[taskSettlement(task)]}</dd></div>
         {taskSettlement(task) !== "points" && <div><dt>基础 / 进阶现金金额</dt><dd>{task.basic_cents ? money(task.basic_cents) : "—"} / {task.pro_cents ? money(task.pro_cents) : "—"}</dd></div>}

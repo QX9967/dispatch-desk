@@ -17,7 +17,7 @@
 .wb-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 30px; padding: 25px 14px 20px; color: var(--rail-text); background: var(--rail); }
 .wb-wordmark { display: flex; align-items: center; gap: 10px; min-height: 52px; padding-inline: 10px; color: inherit; font-size: 14px; font-weight: 650; }
 .wb-wordmark img { border-radius: var(--radius); }
-.wb-worker-brand { font-size: 24px; font-weight: 750; letter-spacing: .09em; color: var(--on-brand); }
+.wb-worker-brand { font-size: var(--title-size); font-weight: 750; letter-spacing: .09em; color: var(--on-brand); }
 .wb-worker-brand img { height: auto; }
 .wb-nav, .wb-rail-end { display: grid; gap: 4px; }
 .wb-nav a, .wb-rail-end a { display: flex; min-height: 44px; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius); color: inherit; }
@@ -44,6 +44,7 @@
 .wb-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .wb-stack { display: grid; align-content: start; gap: 16px; min-width: 0; }
 .wb-panel { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--surface); }
+.wb-revision { flex-wrap: wrap; gap: 4px 8px; margin-bottom: 6px; }
 .wb-panel .notice, .wb-stack > .notice { margin-bottom: 0; }
 .wb-panel .empty { min-height: 76px; padding: 4px 0; }
 .wb-panel .empty svg { display: none; }
@@ -74,10 +75,12 @@
 .wb-task-card { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--surface); transition: transform 180ms var(--entry-ease), border-color 180ms ease, box-shadow 180ms ease; }
 .wb-task-image { position: relative; display: block; }
 .wb-task-image:focus-visible { outline-offset: -4px; }
-.wb-task-preview { display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; background: var(--surface-2); color: var(--brand); border-radius: var(--radius); }
-.wb-task-preview img, .wb-task-preview video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.wb-task-preview video { object-fit: contain; }
-.wb-task-image .wb-task-preview { border-radius: 0; }
+.wb-task-preview { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-width: 0; overflow: hidden; background: var(--surface-2); color: var(--brand); border-radius: var(--radius); }
+.wb-task-preview img, .wb-task-preview video { display: block; width: auto; height: auto; max-width: 100%; max-height: min(52dvh, 460px); object-fit: contain; }
+.wb-task-preview:has(video) { background: var(--studio); }
+.wb-task-preview > svg { margin-block: 32px; }
+.wb-task-image .wb-task-preview { height: clamp(118px, 12vw, 176px); border-radius: 0; }
+.wb-task-image .wb-task-preview :is(img,video) { width: 100%; height: 100%; min-height: 0; pointer-events: none; }
 .wb-timecode, .wb-frame-label { position: absolute; bottom: 8px; padding: 2px 5px; border-radius: 4px; color: var(--on-brand); background: var(--studio); font: 12px/1.5 ui-monospace, monospace; }
 .wb-timecode { right: 8px; }
 .wb-task-body { padding: 12px; min-width: 0; }
@@ -110,8 +113,6 @@
 .attachment-picker input[type=file] { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
 .wb-upload small, .workbench label small { color: var(--text-secondary); font-weight: 400; }
 .workbench .attachment-error { color: var(--danger); }
-.wb-delivery-link { margin-bottom: 12px; color: var(--brand); font-size: 13px; }
-.wb-delivery-link label { margin-top: 6px; }
 .wb-dialog { width: min(92vw, 490px); max-height: 88dvh; padding: 0; overflow: auto; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--surface); color: var(--text-primary); opacity: 0; transform: translateY(8px); transition: opacity 170ms ease, transform 170ms ease, display 170ms allow-discrete, overlay 170ms allow-discrete; }
 .wb-dialog[open] { opacity: 1; transform: translateY(0); transition-duration: 220ms; }
 .wb-dialog::backdrop { background: transparent; transition: background 170ms ease, display 170ms allow-discrete, overlay 170ms allow-discrete; }
@@ -214,7 +215,7 @@
   .wb-panel { padding: 16px; }
   .wb-task-card { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: auto auto; }
   .wb-task-image { grid-row: 1 / -1; }
-  .wb-task-image .wb-task-preview { height: 100%; aspect-ratio: auto; }
+  .wb-task-image .wb-task-preview { position: absolute; inset: 0; height: 100%; }
   .wb-task-foot { grid-column: 2; }
   .wb-slide { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .wb-slide > div:first-child { max-height: 164px; }

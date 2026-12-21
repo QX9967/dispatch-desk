@@ -4,12 +4,13 @@ import { ActionForm } from "@/components/ActionForm";
 import { AttachmentInput } from "@/components/AttachmentInput";
 import { Empty, External, Status, SubmissionHistory } from "@/components/Records";
 import { dateTime, type Submission } from "@/lib/records";
+import { archiveAccept, deliveryChecklist } from "@/lib/delivery-archive";
 import { SubmissionResultDialog } from "./SubmissionResultDialog";
 import "./delivery.css";
 
 export function DeliveryRules({ rubric }: { rubric?: string | null }) {
   return <>
-    <p>交付包包含白模视频、原视频、对比视频和可编辑的动画工程。正式任务请用领取编号开头命名文件。</p>
+    <p>请提交 ZIP 或 RAR。{deliveryChecklist}正式任务请用领取编号开头命名文件。</p>
     <p>对比视频上方放原片、下方放白模。两段等长，并从第 0 帧逐帧对齐。</p>
     {rubric && <External url={rubric}>查看完整验收原则</External>}
   </>;
@@ -23,12 +24,8 @@ export function DeliveryForm({ action, orderId, label, learning, courseVersion }
       {orderId && <input type="hidden" name="id" value={orderId} />}
       {learning && <input type="hidden" name="learning" value="yes" />}
       {courseVersion && <input type="hidden" name="course_version" value={courseVersion} />}
-      <AttachmentInput label="上传附件" dropzone />
-      <details className="wb-delivery-link">
-        <summary>使用成果链接交付</summary>
-        <label>成果链接<input name="url" type="url" maxLength={2000} placeholder="https://" />
-          <small>支持网盘或文件链接，请确认运营可打开。</small></label>
-      </details>
+      <p className="form-note">{deliveryChecklist}视频支持 MP4、MOV、M4V、WebM、OGV。</p>
+      <AttachmentInput label="上传交付包（ZIP / RAR）" dropzone accept={archiveAccept} required />
       <label>交付说明（选填）<textarea name="worker_note" maxLength={500} rows={3} placeholder="可以注明修改内容和时间点" /></label>
       <button className="button">提交人工审核 <ArrowRight size={16} aria-hidden="true" /></button>
     </ActionForm>

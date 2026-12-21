@@ -1,30 +1,55 @@
 "use client";
 
+import { Select } from "antd";
 import { useState } from "react";
 
 const templates = [
   ["交付文件缺失", "请核对交付清单，补齐缺少的文件后重新提交。缺少的文件："],
   ["动作与原片不一致", "请逐帧对照原片并修正有偏差的动作。需修改的时间点和动作："],
   ["工程文件无法打开", "请检查工程文件能否在指定软件中打开，补齐依赖并重新打包。问题说明："],
-  ["链接权限受限", "请开放成果链接的查看和下载权限，验证链接后重新提交。"],
 ] as const;
 const limit = 1000;
 
-export function ReviewFeedback({ scored }: { scored: boolean }) {
-  const [note, setNote] = useState("");
+export function ReviewFeedback({ scored, training, overdue, disputed, points, remaining }: {
+  scored: boolean; training: boolean; overdue: boolean; disputed: boolean; points: boolean; remaining: number;
+}) {
+  const [decision, setDecision] = useState(overdue ? "cancelled" : "approved");
+  const [notes, setNotes] = useState<Record<string,string>>({});
+  const note = notes[decision] ?? "";
+  const setNote = (text: string) => setNotes({...notes,[decision]:text});
   const prefix = note.trimEnd() ? note.trimEnd() + "\n" : "";
-  return <>
-    <label>退回原因模板
-      <select value="" onChange={event => {
-        if (event.target.value) setNote(prefix + event.target.value);
-      }}>
-        <option value="">选择模板并填写具体问题</option>
-        {templates.map(([label, text]) => <option key={label} value={text} disabled={prefix.length + text.length > limit}>{label}</option>)}
-      </select>
+  const approve = decision === "approved";
+  const modify = decision === "revise";
+  const choices = [
+    ["approved", disputed ? "改判通过" : "通过"],
+    ...(!disputed ? [["revise","需要修改"]] : []),
+    ...(!training ? [["rejected",disputed ? "维持不通过" : "不通过"]] : []),
+  ];
+  const clock = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
+  return <div className="adm-stack">
+    {!overdue && <div className="review-choices" role="group" aria-label="审核结果">
+      {choices.map(([value,label]) => <button type="button" key={value} aria-pressed={decision === value}
+        onClick={() => setDecision(value)}>{label}</button>)}
+    </div>}
+    {modify && <>
+      <p className="notice info">{training ? "打回后，新人奖励的重新提交时限为 48 小时。" :
+        <>可用修改时间 <strong className="mono">{clock}</strong><br />从打回时恢复计时，审核用时不计入交付时限。</>}</p>
+      <Select aria-label="修改原因模板" placeholder="选择常用修改意见" value={null} virtual={false}
+        onChange={(text: string) => setNote(prefix + text)}
+        options={templates.map(([label,value]) => ({label,value,disabled:prefix.length + value.length > limit}))} />
+    </>}
+    <label>{approve ? scored ? "通过依据" : "审核意见（选填）" : modify ? "修改要求" : overdue ? "关闭说明" : "不通过原因"}
+      <textarea name="note" maxLength={limit} rows={3} required={!approve || scored}
+        value={note} onChange={event => setNote(event.target.value)}
+        placeholder={modify ? "指出需要修改的时间点、问题和验收要求" : approve ? "填写审核反馈" : "请说明原因"} />
     </label>
-    <label>{scored ? "给成员的反馈" : "处理说明"}
-      <textarea name="note" maxLength={limit} rows={3} required={scored} value={note} onChange={event => setNote(event.target.value)}
-        placeholder={scored ? "填写通过依据、重做要求或修改意见" : "填写打回重做、修改、不通过或关闭的原因"} />
-    </label>
-  </>;
+    <div className="actions">{training && approve ? <>
+      <button className="button" name="decision" value="basic">通过并定为基础</button>
+      <button className="button secondary" name="decision" value="pro">通过并定为进阶</button>
+    </> : <button className="button" name="decision" value={decision}>
+      {overdue ? "关闭逾期订单" : modify ? "打回修改" : approve ? disputed ? "改判通过" : points ? "通过并计入积分" : "通过验收" :
+        disputed ? "维持不通过" : "确认不通过"}
+    </button>}</div>
+  </div>;
 }

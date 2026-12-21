@@ -33,7 +33,7 @@ export async function saveAttachment(file: File) {
   if (client) {
     await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: Buffer.from(await file.arrayBuffer()), ContentType: "application/octet-stream" }));
   } else {
-    if (!localEnabled) throw new InputError("服务尚未配置附件存储，请提交成果链接");
+    if (!localEnabled) throw new InputError("服务尚未配置附件存储，请联系运营");
     await mkdir(folder, { recursive: true, mode: 0o700 });
     const path = join(folder, key);
     const output = await open(path, "wx", 0o600);

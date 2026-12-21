@@ -6,7 +6,6 @@ import zhCN from "antd/locale/zh_CN";
 import dayjs from "dayjs";
 import "dayjs/locale/zh-cn";
 import utc from "dayjs/plugin/utc";
-import { useState } from "react";
 import "./TaskDeadlineFields.css";
 
 dayjs.extend(utc);
@@ -36,30 +35,19 @@ export function DateTimeField({ name, label, initial, required, disabled, allowC
   </div>;
 }
 
-export function TaskScheduleFields({ claimUntil, dueAt, initialDuration, initialCapacity, newcomerLimit }: {
-  claimUntil: string; dueAt: string; initialDuration: string; initialCapacity: number; newcomerLimit: number;
+export function TaskScheduleFields({ claimUntil, claimHours, deliveryHours, capacity }: {
+  claimUntil?: string; claimHours: number; deliveryHours: number; capacity: number;
 }) {
-  const [duration, setDuration] = useState(initialDuration);
-  const [capacity, setCapacity] = useState(String(initialCapacity));
-  const timed = duration !== "";
   return <>
-    <div className="form-grid">
-      <label>原视频时长（秒）<input name="duration_seconds" type="number" min={1} max={1000} value={duration}
-        onChange={event => setDuration(event.target.value)} aria-describedby="task-duration-help" /></label>
-      <label>领取名额<input name="capacity" type="number" min={1} max={10000} value={timed ? "1" : capacity}
-        onChange={event => setCapacity(event.target.value)} disabled={timed} required /></label>
-    </div>
-    <p className="form-note" id="task-duration-help">填写时长后自动设为单人领取，首次交付按领取后 24 小时计算。面向新人的任务时长应在 {newcomerLimit} 秒以内。</p>
-    <AntdRegistry>
-      <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: "#285d67" } }}>
-        <div className="form-grid">
+    <div className="form-grid task-schedule">
+      <label>领取名额<input name="capacity" type="number" min={1} max={10000} defaultValue={capacity} required /></label>
+      {claimUntil ? <AntdRegistry>
+        <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: "#174039" } }}>
           <DateTimeField name="claim_until" label="领取截止（北京时间）" initial={claimUntil} required />
-          <div hidden={timed}>
-            <DateTimeField name="due_at" label="固定交付截止（北京时间）" initial={dueAt} required={!timed} disabled={timed} />
-          </div>
-          {timed && <label>交付截止<input readOnly value="领取后 24 小时" /></label>}
-        </div>
-      </ConfigProvider>
-    </AntdRegistry>
+        </ConfigProvider>
+      </AntdRegistry> : <label>领取时限（发布后，小时）<input name="claim_hours" type="number" min={1} max={720} defaultValue={claimHours} required /></label>}
+      <label>交付时限（领取后，小时）<input name="delivery_hours" type="number" min={1} max={720} defaultValue={deliveryHours} required /></label>
+    </div>
+    <p className="form-note">领取截止时仍无人领取，将邮件通知运营。审核期间暂停交付计时。</p>
   </>;
 }

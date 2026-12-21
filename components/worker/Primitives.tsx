@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TaskThumbnail } from "./TaskThumbnail";
 import { ArrowLeft, ChevronRight, Film } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -30,8 +31,9 @@ export function isVideoUrl(url: string) {
 
 export function TaskPreview({ url, compact = false }: { url: string | null; compact?: boolean }) {
   return <div className="wb-task-preview">
-    {url && !compact && isVideoUrl(url) ? <video src={url} controls preload="metadata" playsInline aria-label="任务原片" />
-      : url && !isVideoUrl(url) ? <img src={url} alt="任务视频预览" loading="lazy" referrerPolicy="no-referrer" />
+    {url && isVideoUrl(url) ? compact ? <TaskThumbnail url={url} /> :
+      <video src={url} controls preload="metadata" playsInline aria-label="任务原片" />
+      : url ? <img src={url} alt="任务视频预览" loading="lazy" referrerPolicy="no-referrer" />
         : <Film size={compact ? 28 : 44} aria-hidden="true" />}
   </div>;
 }

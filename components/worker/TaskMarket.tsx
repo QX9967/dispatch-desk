@@ -50,7 +50,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
       : `当前开放的任务都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的任务。`
     : "当前暂无可领取的任务。";
   const current = orders.find(order => ["rework", "inspection", "claimed"].includes(order.status));
-  const activeTitle = current?.status === "rework" ? "有任务需要重做或修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
+  const activeTitle = current?.status === "rework" ? "有任务需要修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
   const perPage = sizes.find(value => String(value) === size) ?? 20;
   const pageCount = Math.max(1, Math.ceil(visible.length / perPage));
   const index = /^\d{1,8}$/.test(page ?? "") ? Math.min(pageCount, Math.max(1, Number(page))) : 1;
@@ -124,7 +124,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
   const points = seconds && progress && mode !== "cash" ? seconds * progress.level.rate : null;
   const problem = task.remaining < 1 ? (seconds ? "任务已被领取。" : "名额已领完。") : !eligible(task,account) ? "当前资格无法领取此任务。"
     : progress ? claimDurationIssue(seconds, progress.remaining) : null;
-  const deadline = seconds ? "领取后 24 小时" : dateTime(task.due_at);
+  const deadline = seconds ? `领取后 ${task.delivery_hours} 小时` : dateTime(task.due_at);
   const terms: [string, string][] = mode === "points" ? [] : admin ? [
     ["基础兑换金额", task.basic_cents === null ? "未设置" : money(task.basic_cents)],
     ["进阶兑换金额", task.pro_cents === null ? "未设置" : money(task.pro_cents)],

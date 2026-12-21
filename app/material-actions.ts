@@ -36,7 +36,7 @@ export async function reportMaterial(_: Result, data: FormData) {
         WHERE id=$1 AND account_id=$2 AND duration_seconds IS NOT NULL
         AND status IN ('inspection','claimed') FOR UPDATE`, [order, account.id]);
       if (!current) throw new InputError("当前订单无法申请打回");
-      const remaining = await first<{ ms: number }>(tx, `SELECT greatest(0,ceil(extract(epoch FROM (due_at-clock_timestamp()))*1000))::int AS ms FROM orders WHERE id=$1`, [order]);
+      const remaining = await first<{ ms: number }>(tx, `SELECT greatest(0,ceil(extract(epoch FROM (due_at-clock_timestamp()))*1000))::double precision AS ms FROM orders WHERE id=$1`, [order]);
       if (!remaining?.ms) {
         await tx.query("UPDATE orders SET status='expired' WHERE id=$1", [order]);
         return false;
@@ -70,7 +70,7 @@ export async function reviewMaterial(_: Result, data: FormData) {
         RETURNING previous_status,remaining_ms`, [reportId, verdict, reply, actor.id]);
       if (!report) throw new InputError("申请已处理");
       await tx.query(`UPDATE orders SET status=$2,
-        due_at=CASE WHEN $2='material_void' THEN due_at ELSE clock_timestamp()+$3::int*interval '1 millisecond' END
+        due_at=CASE WHEN $2='material_void' THEN due_at ELSE clock_timestamp()+$3::double precision*interval '1 millisecond' END
         WHERE id=$1`, [current.id, verdict === "void" ? "material_void" : report.previous_status, report.remaining_ms]);
       await finishNotices(tx, reportId, "materials");
       await auditPlatform(tx,actor.id,"处理素材异常",reportId,reply);

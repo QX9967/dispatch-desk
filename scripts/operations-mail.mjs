@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import nodemailer from "nodemailer";
 
 const subjects = {
+  unclaimed: "任务已到领取截止时间，仍无人领取",
   delivery: "任务成果待审核",
   training: "培训试做待审核",
   materials: "素材异常待复核",
@@ -36,18 +37,19 @@ export function mailSettings(env) {
 export function compose(job, settings) {
   const { kind, target_id: target, created_at: created } = job;
   const ticket = kind === "support" || kind === "feedback";
-  const path = ticket ? "/admin?view=support&item=" + target
+  const unclaimed = kind === "unclaimed";
+  const path = unclaimed ? "/admin?view=tasks&item=" + target : ticket ? "/admin?view=support&item=" + target
     : kind === "materials" ? "/admin?view=materials&item=" + target
     : "/admin/review/" + target + "?source=" + kind;
   const ref = ticket ? "工单编号 TK-" : kind === "training" ? "成员编号 " : kind === "materials" ? "申请编号 " : "领取编号 ";
-  const number = ref + target.slice(0, 8).toUpperCase();
+  const number = unclaimed ? "任务编号 WM–" + job.task_number : ref + target.slice(0, 8).toUpperCase();
   const title = subjects[kind];
   if (!title) throw new Error("Unknown notification");
   return {
     from: settings.from, to: job.recipient,
     messageId: "<" + job.id + "@" + new URL(settings.base).hostname + ">",
     subject: "【数渡】" + title + " · " + number,
-    text: [title, number, "提交时间 " + time.format(created) + "（北京时间）", "",
+    text: [title, number, (unclaimed ? "领取截止 " : "提交时间 ") + time.format(unclaimed ? job.claim_until : created) + "（北京时间）", "",
       "请使用管理员账号打开以下页面查看详情并处理。", new URL(path, settings.base).href,
       "", "本邮件由数渡系统自动发送。若已处理，可忽略本次提醒。"].join("\n"),
   };
@@ -70,6 +72,18 @@ export async function deliverOne(db, smtp, settings) {
     RETURNING *`);
   if (!job) return false;
   try {
+    if (job.kind === "unclaimed") {
+      const { rows: [task] } = await db.query(`SELECT claim_until,coalesce(display_number,upper(left(id::text,8))) AS number
+        FROM tasks t WHERE t.id=$1 AND active AND NOT is_draft AND claim_until<=now()
+          AND NOT EXISTS (SELECT 1 FROM orders WHERE task_id=t.id)
+          AND EXISTS (SELECT 1 FROM operations_mail WHERE id=$2)`, [job.target_id,job.id]);
+      if (!task) {
+        await db.query("DELETE FROM operations_mail WHERE id=$1", [job.id]);
+        return true;
+      }
+      job.task_number = task.number;
+      job.claim_until = task.claim_until;
+    }
     const outcome = await smtp.sendMail(compose(job, settings));
     if (!outcome.accepted?.length) throw new Error("Recipient rejected");
   } catch (error) {

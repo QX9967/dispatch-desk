@@ -1,18 +1,16 @@
 "use client";
 
+import { durationLabel, videoDurationMs } from "@/lib/task-video";
 import { Film } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Preview = {
-  title: string; reference: string; seconds: string;
+  title: string; videoMs: number | null;
   video: string | null; archive: string | null; localVideo?: boolean;
 };
 
-const webUrl = (value: string) => /^https?:\/\/\S+$/i.test(value) ? value : null;
-
-export function TaskEditorPreview({ children, initial, courseVideo, courseArchive }: {
-  children: ReactNode; initial: Preview; courseVideo?: string | null; courseArchive?: string | null;
-}) {
+export function TaskEditorPreview({ children, initial }: { children: ReactNode; initial: Preview }) {
+  const [error, setError] = useState("");
   const root = useRef<HTMLElement>(null);
   const [preview, setPreview] = useState(initial);
 
@@ -36,28 +34,32 @@ export function TaskEditorPreview({ children, initial, courseVideo, courseArchiv
         objectUrls.set(name, {file,url});
         return url;
       }
-      const course = text("material_source") === "course";
+      const previous = objectUrls.get("task_video")?.url;
       const uploadedVideo = local("task_video");
-      setPreview({
-        title: text("title"), reference: text("display_number"), seconds: text("duration_seconds"), localVideo: Boolean(uploadedVideo),
-        video: uploadedVideo ?? (course ? courseVideo : null) ?? webUrl(text("preview_url")) ?? (text("keep_preview") === "yes" ? initial.video : null),
-        archive: local("task_archive") ?? (course ? courseArchive : null) ?? webUrl(text("material_url")) ?? (text("keep_material") === "yes" ? initial.archive : null),
+      const archive = local("task_archive") ?? initial.archive;
+      const title = text("title");
+      setPreview(current => ({
+        title, archive, localVideo: Boolean(uploadedVideo), video: uploadedVideo ?? initial.video,
+        videoMs: uploadedVideo ? previous === uploadedVideo ? current.videoMs : null : initial.videoMs,
+      }));
+      if (uploadedVideo === previous) return;
+      setError("");
+      const asset = objectUrls.get("task_video");
+      if (asset) videoDurationMs(asset.file).then(videoMs => {
+        if (asset === objectUrls.get("task_video")) setPreview(current => ({...current,videoMs}));
+      }).catch(error => {
+        if (asset === objectUrls.get("task_video")) setError(error instanceof RangeError ? "原片文件不完整，请重新上传。" : error.message);
       });
     }
-
     form.addEventListener("input",update);
     form.addEventListener("change",update);
-    // The custom material source select updates a hidden field instead of emitting a native change event.
-    const source = form.querySelector('[name="material_source"]');
-    const observer = source ? new MutationObserver(update) : null;
-    if (source) observer?.observe(source,{attributes:true,attributeFilter:["value"]});
     return () => {
       form.removeEventListener("input",update);
       form.removeEventListener("change",update);
-      observer?.disconnect();
       for (const asset of objectUrls.values()) URL.revokeObjectURL(asset.url);
+      objectUrls.clear();
     };
-  }, [initial,courseVideo,courseArchive]);
+  }, [initial]);
 
   return <div className="adm-grid">
     <section ref={root} className="surface adm-card">{children}</section>
@@ -69,7 +71,8 @@ export function TaskEditorPreview({ children, initial, courseVideo, courseArchiv
           <img className="adm-asset" src={preview.video} alt="任务封面预览" /> :
           <div className="wb-task-preview"><Film size={27} aria-hidden="true" />{preview.video ? <a className="external" href={preview.video} target="_blank" rel="noreferrer">打开原片预览</a> : <span>暂无原片预览</span>}</div>}
       <div><h3>{preview.title || "任务标题"}</h3>
-        <p className="meta">{preview.reference && <span>WM–{preview.reference}</span>}{preview.seconds && <span>{preview.seconds} 秒 · 单人领取（1 个名额）</span>}</p>
+        {error ? <p className="notice warning" role="alert">{error}</p> :
+          <p className="meta" role="status">{preview.videoMs ? `原片时长 ${durationLabel(preview.videoMs)}` : preview.localVideo ? "正在读取时长…" : "上传 MP4 后自动读取时长"}</p>}
       </div>
       {preview.archive && (preview.archive.startsWith("blob:") ?
         <a className="external" href={preview.archive} download="任务素材.zip">检查已选素材包</a> : <a className="external" href={preview.archive} target="_blank" rel="noreferrer">检查任务素材包</a>)}

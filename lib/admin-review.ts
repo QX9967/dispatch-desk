@@ -85,19 +85,20 @@ export async function operationsStats() {
 export type OrderReview = ReviewItem & {
   preview_url: string | null; material_url: string | null; duration_seconds: number | null;
   appeal_note: string | null; appealed_at: Date | null; appeal_resolved_at: Date | null; team: string; code: string;
-  pending: boolean; original_note: string | null;
+  remaining_seconds: number | null; pending: boolean; original_note: string | null;
 };
 
 export async function orderReview(id: string, source?: string) {
   return first<OrderReview>(await db(), `
     SELECT o.*,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
       s.review_note AS original_note,
+      ceil(extract(epoch FROM (coalesce(o.rework_until,o.due_at)-s.created_at)))::int AS remaining_seconds,
       CASE WHEN $2='appeal' THEN o.status='disputed'
         WHEN $2='overdue' THEN o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now()
         WHEN $2='delivery' THEN o.status='pending'
         ELSE o.status IN ('pending','disputed') OR (o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now())
       END AS pending
     FROM orders o JOIN accounts a ON a.id=o.account_id JOIN tasks t ON t.id=o.task_id ${channel}
-    LEFT JOIN LATERAL (SELECT review_note FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
+    LEFT JOIN LATERAL (SELECT review_note,created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
     WHERE o.id=$1`,[id,source??""]);
 }

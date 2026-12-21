@@ -10,11 +10,17 @@ export function AttachmentInput({ label, dropzone = false, accept, required }: {
   const input = useRef<HTMLInputElement>(null);
   const hint = useId();
   const [selected, setSelected] = useState<File | null>(null);
-  const error = selected && selected.size > attachmentLimitBytes ? attachmentSizeError : "";
+  function issue(file: File | null) {
+    if (!file) return "";
+    if (file.size > attachmentLimitBytes) return attachmentSizeError;
+    if (accept && !accept.split(",").some(ext => file.name.toLowerCase().endsWith(ext))) return "仅支持 ZIP 或 RAR 压缩包。";
+    return file.size ? "" : "不能上传空文件。";
+  }
+  const error = issue(selected);
 
   function update(field: HTMLInputElement) {
     const file = field.files?.[0] ?? null;
-    field.setCustomValidity(file && file.size > attachmentLimitBytes ? attachmentSizeError : "");
+    field.setCustomValidity(issue(file));
     setSelected(file);
   }
 

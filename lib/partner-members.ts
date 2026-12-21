@@ -8,7 +8,7 @@ export const trainingStates = {
   new: "待学习",
   learning: "学习中",
   pending: "待审核",
-  rework: "待重做或修改",
+  rework: "待修改",
   approved: "已通过",
 } as const;
 export type TrainingState = keyof typeof trainingStates;

@@ -6,11 +6,11 @@ import { disputeOrder, submitOrder } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { dateTime, history, money, settings, type Order } from "@/lib/records";
-import { revisionAction } from "@/lib/revisions";
 import { deliveryDeadline, orderNumber, orderReports, pointLabel, pointRate, workerOrders } from "@/lib/workbench";
 import { BackLink, Facts, FilterLinks, OrderLink, PageHeading } from "./Primitives";
 import { DeliveryForm, DeliveryHistory, DeliveryRules, SubmissionResult } from "./Delivery";
 import { MaterialHistory, MaterialPanel } from "./MaterialPanel";
+import { Countdown } from "./Countdown";
 import { CopyNumber } from "./CopyNumber";
 
 const home = "/?view=orders";
@@ -21,7 +21,7 @@ const filters = [
   { id: "approved", title: "已通过", statuses: ["approved"] },
   { id: "closed", title: "其他", statuses: ["rejected", "cancelled", "material_void", "expired"] },
 ];
-const working = (order: Order) => order.status === "rework" ? "待" + revisionAction(order.revision_kind)
+const working = (order: Order) => order.status === "rework" ? "待修改"
   : order.duration_seconds && order.status === "claimed" ? "制作中" : undefined;
 
 export async function OrdersView({ accountId, item, filter, query, justSubmitted }: { query: string; accountId: string; item?: string; filter?: string; justSubmitted?: boolean }) {
@@ -45,8 +45,8 @@ export async function OrdersView({ accountId, item, filter, query, justSubmitted
     {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map(order =>
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
         <div><small className="mono"><TaskNumbers code={order.code} orderId={order.id} /></small><h2>{order.title}</h2>
-          <p className="meta">{order.status === "material_review" ? "交付计时已暂停" :
-            `${order.status === "rework" ? revisionAction(order.revision_kind) : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
+          <p className="meta">{["material_review", "pending"].includes(order.status) ? "审核中 · 交付计时已暂停" :
+            `${order.status === "rework" ? "修改" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
         <Status value={order.status} label={working(order)} />
       </OrderLink>)}</section> : <Empty>{orders.length ? "当前没有符合条件的任务。" : "还没有领取任务。"}</Empty>}
@@ -61,24 +61,26 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
   const deadline = deliveryDeadline(order);
   const open = now < +new Date(deadline);
   const submit = ["claimed", "rework"].includes(order.status);
-  const revision = revisionAction(order.revision_kind);
-  const deadlineLabel = order.status === "rework" ? revision + "截止" : "交付截止";
+  const deadlineLabel = order.status === "rework" ? "修改截止" : "交付截止";
   return <>
     <BackLink href={home}>我的任务</BackLink>
     <PageHeading title={order.title} description={`领取编号 ${orderNumber(order.id)} · 交付详情`}
       aside={<Status value={order.status} label={working(order)} />} />
     <div className="wb-columns">
       <div className="wb-stack">
-        {order.resolution && <div className="notice warning">
-          {order.status === "rework" && <strong>打回{revision} · 审核意见</strong>}
+        {(order.resolution || order.status === "rework") && <div className="notice warning">
+          {order.status === "rework" && <div className="row-head wb-revision">
+            <strong>修改要求</strong>
+            {open && <span>剩余时间 <Countdown key={String(deadline)} deadline={+new Date(deadline)} initial={+new Date(deadline) - now} /></span>}
+          </div>}
           <p className="verbatim">{order.resolution}</p>
           {order.status === "rework" && <small>{deadlineLabel} {dateTime(deadline)}（北京时间）</small>}
         </div>}
         {order.appeal_note && <div className="notice info"><strong>申诉说明</strong><p className="verbatim">{order.appeal_note}</p></div>}
         <MaterialPanel order={order} reports={reports} now={now} />
-        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? revision + "后重新提交" : "提交任务成果"} />
+        {submit && (open ? <DeliveryForm action={submitOrder} orderId={order.id} label={order.status === "rework" ? "修改后重新提交" : "提交任务成果"} />
           : <p className="notice warning">{deadlineLabel}时间已过。</p>)}
-        {order.status === "pending" && <p className="notice info">成果已提交。审核要求重做或修改时，这里会显示具体意见和重新提交入口。</p>}
+        {order.status === "pending" && <p className="notice info">成果已提交。审核要求修改时，这里会显示具体意见和重新提交入口。</p>}
         {order.status === "rejected" && <section className="wb-panel"><h2>申请交付复核</h2>
           <ActionForm action={disputeOrder} className="work-form">
             <input type="hidden" name="id" value={order.id} />
@@ -102,7 +104,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
               ["本单积分", pointLabel(order.point_tenths)],
             ] as [string, string][] : []),
             ...(order.point_tenths === null ? [["兑换金额", money(order.amount_cents)] as [string, string]] : []),
-            [deadlineLabel, order.status === "material_review" ? "计时已暂停" : dateTime(deadline)],
+            [deadlineLabel, ["material_review", "pending"].includes(order.status) ? "计时已暂停" : dateTime(deadline)],
           ]} />
           <p className="verbatim">{order.requirements}</p>
           {order.material_url && <External url={order.material_url}>打开项目素材</External>}

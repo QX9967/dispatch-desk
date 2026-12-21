@@ -192,6 +192,7 @@ WHERE id=1 AND tutorial='查看试做要求，提交一份包含标题、正文�
 
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS duration_seconds integer CHECK (duration_seconds BETWEEN 1 AND 1000);
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS preview_url text;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS video_duration_ms integer CHECK (video_duration_ms BETWEEN 1 AND 1000000);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS duration_seconds integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS point_tenths integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS preview_url text;
@@ -219,7 +220,7 @@ CREATE TABLE IF NOT EXISTS material_reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id uuid NOT NULL REFERENCES orders(id),
   previous_status text NOT NULL CHECK (previous_status IN ('inspection','claimed')),
-  remaining_ms integer NOT NULL CHECK (remaining_ms > 0),
+  remaining_ms bigint NOT NULL CHECK (remaining_ms > 0),
   location text,
   note text NOT NULL,
   attachment_key text UNIQUE,
@@ -236,8 +237,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS material_reports_pending_idx ON material_repor
 ALTER TABLE recruiting_referrals ADD COLUMN IF NOT EXISTS learning_started_at timestamptz;
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS training_scores smallint[];
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS training_decision text;
-ALTER TABLE orders ADD COLUMN IF NOT EXISTS revision_kind text CHECK (revision_kind IN ('redo','revise'));
-ALTER TABLE submissions ADD COLUMN IF NOT EXISTS revision_kind text CHECK (revision_kind IN ('redo','revise'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS revision_kind text CHECK (revision_kind='revise');
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS revision_kind text CHECK (revision_kind='revise');
 
 UPDATE settings SET tutorial='对照原片校正白模人物的动作、比例和画面，提交原片、白模视频、对比视频和可编辑工程。请使用有权使用的素材。'
 WHERE id=1 AND tutorial='对照原片校正白模人物的动作、比例和镜头，提交原片、白模视频、对比视频和可编辑工程。请使用有权使用的素材。';
@@ -373,8 +374,6 @@ BEGIN
       WHEN 'points' THEN duration_seconds IS NOT NULL AND coalesce(cardinality(eligible_tiers),0)>0
         AND material_url IS NOT NULL AND preview_url IS NOT NULL AND basic_cents IS NULL AND pro_cents IS NULL
       ELSE basic_cents IS NOT NULL OR pro_cents IS NOT NULL END);
-    UPDATE tasks SET capacity=1 WHERE duration_seconds IS NOT NULL AND capacity<>1;
-    ALTER TABLE tasks ADD CONSTRAINT tasks_video_capacity_check CHECK (duration_seconds IS NULL OR capacity=1);
     ALTER TABLE orders DROP CONSTRAINT orders_amount_cents_check;
     ALTER TABLE orders ADD CONSTRAINT orders_amount_cents_check CHECK (amount_cents>0 OR (amount_cents=0 AND point_tenths IS NOT NULL));
     ALTER TABLE payouts DROP CONSTRAINT payouts_amount_cents_check;
@@ -475,7 +474,7 @@ ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS category text NOT NULL DEFA
 
 CREATE TABLE IF NOT EXISTS operations_mail (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind text NOT NULL CHECK (kind IN ('training','delivery','appeal','materials','support','feedback')),
+  kind text NOT NULL CHECK (kind IN ('training','delivery','appeal','materials','support','feedback','unclaimed')),
   event_id uuid NOT NULL,
   target_id uuid NOT NULL,
   recipient text NOT NULL,
@@ -489,3 +488,45 @@ CREATE TABLE IF NOT EXISTS operations_mail (
 );
 CREATE INDEX IF NOT EXISTS operations_mail_due ON operations_mail(next_attempt_at,id)
   WHERE sent_at IS NULL AND failed_at IS NULL;
+
+-- Keep previously published time-based tasks on their original 24-hour terms.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS delivery_hours integer NOT NULL DEFAULT 24 CHECK (delivery_hours BETWEEN 1 AND 720);
+ALTER TABLE tasks ALTER COLUMN delivery_hours SET DEFAULT 12;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS claim_hours integer NOT NULL DEFAULT 6 CHECK (claim_hours BETWEEN 1 AND 720);
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_video_capacity_check;
+CREATE SEQUENCE IF NOT EXISTS task_numbers START WITH 10000001;
+CREATE OR REPLACE FUNCTION next_task_number() RETURNS text LANGUAGE plpgsql AS $$
+DECLARE candidate text;
+BEGIN
+  LOOP
+    candidate := nextval('task_numbers')::text;
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM tasks WHERE display_number=candidate);
+  END LOOP;
+  RETURN candidate;
+END $$;
+ALTER TABLE tasks ALTER COLUMN display_number SET DEFAULT next_task_number();
+
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='material_reports'::regclass
+      AND attname='remaining_ms' AND atttypid='integer'::regtype) THEN
+    ALTER TABLE material_reports ALTER COLUMN remaining_ms TYPE bigint;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='orders'::regclass
+      AND conname='orders_revision_kind_check' AND pg_get_constraintdef(oid) LIKE '%redo%') THEN
+    UPDATE orders SET revision_kind='revise' WHERE revision_kind='redo';
+    UPDATE submissions SET revision_kind='revise' WHERE revision_kind='redo';
+    UPDATE submissions SET training_decision='revise' WHERE training_decision='redo';
+    ALTER TABLE orders DROP CONSTRAINT orders_revision_kind_check;
+    ALTER TABLE submissions DROP CONSTRAINT submissions_revision_kind_check;
+    ALTER TABLE orders ADD CONSTRAINT orders_revision_kind_check CHECK (revision_kind='revise');
+    ALTER TABLE submissions ADD CONSTRAINT submissions_revision_kind_check CHECK (revision_kind='revise');
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='operations_mail'::regclass
+      AND conname='operations_mail_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%unclaimed%') THEN
+    ALTER TABLE operations_mail DROP CONSTRAINT operations_mail_kind_check;
+    ALTER TABLE operations_mail ADD CONSTRAINT operations_mail_kind_check
+      CHECK (kind IN ('training','delivery','appeal','materials','support','feedback','unclaimed'));
+  END IF;
+END
+$migration$;

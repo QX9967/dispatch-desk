@@ -79,13 +79,51 @@
   .adm-kpi { padding: 10px; }
   .adm-filters .partner-filter-field { flex: 1 1 42%; }
 }
-.adm-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
-.adm-clip-list { display: grid; gap: 6px; min-width: 0; }
-.adm-clip-list label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; margin: 0; }
-.adm-evidence figcaption { overflow-wrap: anywhere; }
+.adm-evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .adm-evidence figure { margin: 0; min-width: 0; }
-.adm-evidence video { aspect-ratio: 16 / 9; background: var(--studio); }
-.adm-evidence figcaption { margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
-.adm-app .review-detail { grid-template-columns: minmax(0, 1.7fr) minmax(245px, 1fr); }
+.adm-evidence figure:only-child { grid-column: 1 / -1; }
+.adm-evidence video { height: clamp(160px, 25dvh, 290px); background: var(--studio); }
+.adm-evidence figure:only-child video { height: auto; max-height: min(48dvh, 380px); }
+.adm-evidence figcaption { overflow-wrap: anywhere; margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
+.adm-clip-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.adm-clip-list legend { font-size: var(--meta-size); color: var(--text-secondary); margin-bottom: 6px; }
+.adm-clip-list label { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; overflow-wrap: anywhere; margin: 0;
+  border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: background-color 180ms, border-color 180ms; }
+.adm-clip-list label:has(:checked) { background: var(--brand-weak); color: var(--brand); border-color: var(--border-strong); }
+.adm-clip-list label:has(:disabled) { opacity: .6; cursor: default; }
+.adm-app input.adm-check { appearance: none; display: grid; place-items: center; margin: 0; width: 16px; height: 16px; flex: none;
+  border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; }
+.adm-app input.adm-check:checked { background: var(--brand); border-color: var(--brand); }
+.adm-check::after { content: ""; width: 4px; height: 8px; border: solid var(--on-brand); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg); opacity: 0; transition: opacity 160ms; }
+.adm-check:checked::after { opacity: 1; }
+.review-choices { display: flex; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: var(--radius); }
+.review-choices button { flex: 1; padding: 8px 2px; color: var(--text-secondary); font-weight: 600; font-size: var(--meta-size);
+  border: 0; border-radius: var(--radius); cursor: pointer; background: transparent; }
+.review-choices button[aria-pressed=true] { background: var(--surface); box-shadow: var(--shadow-sm); color: var(--brand); }
+.adm-app .review-detail { grid-template-columns: minmax(0, 1fr) minmax(285px, 30%); }
+.review-detail > :only-child { grid-column: 1 / -1; }
 .adm-app .review-history { margin-top: 14px; }
-@media (max-width: 840px) { .adm-app .review-detail { grid-template-columns: 1fr; } }
+.adm-app .review-detail .notice { margin: 0; }
+.adm-app .review-detail .ant-select { min-width: 96px; }
+.adm-app .review-detail .body-section { grid-template-columns: minmax(0,1fr); align-content: start; }
+.adm-app .review-detail .links a { overflow-wrap: anywhere; min-width: 0; }
+.adm-task-form > fieldset { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.adm-task-form :is(.task-qualifications, fieldset > label, fieldset > .form-grid) { margin: 0; }
+.adm-task-form .partner-filter-field { width: 100%; gap: 4px; }
+.adm-task-form .ant-select { width: 100%; }
+.adm-task-form .task-schedule { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.adm-main:has(.adm-task-form) .adm-heading h1 { font-size: var(--title-size); }
+@media (hover:hover) and (pointer:fine) {
+  .adm-clip-list label:not(:has(:disabled)):hover { border-color: var(--brand); }
+  .review-choices button[aria-pressed=false]:hover { background: var(--surface-hover); color: var(--brand); }
+}
+@media (max-width: 1080px) { .adm-app .review-detail { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 620px) {
+  .adm-task-form .task-schedule { grid-template-columns: minmax(0,1fr); }
+  .adm-evidence { gap: 8px; }
+  .adm-evidence video { height: clamp(120px, 36vw, 195px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .adm-clip-list label, .adm-check::after, .review-choices button { transition: none; }
+}

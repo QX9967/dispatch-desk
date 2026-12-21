@@ -49,12 +49,12 @@ export type MaterialReport = {
 
 export async function orderReports(orderId: string) {
   return (await (await db()).query<MaterialReport>(
-    "SELECT * FROM material_reports WHERE order_id=$1 ORDER BY created_at DESC", [orderId])).rows;
+    "SELECT *,remaining_ms::double precision AS remaining_ms FROM material_reports WHERE order_id=$1 ORDER BY created_at DESC", [orderId])).rows;
 }
 
 export async function materialQueue(id?: string) {
   return (await (await db()).query<MaterialReport & { code: string; title: string; username: string; material_url: string | null; preview_url: string | null; reviewer: string | null; created_at: Date; reviewed_at: Date | null }>(
-    `SELECT r.*,${taskCodeSql} AS code,o.title,o.material_url,o.preview_url,a.username,reviewer.username AS reviewer FROM material_reports r
+    `SELECT r.*,r.remaining_ms::double precision AS remaining_ms,${taskCodeSql} AS code,o.title,o.material_url,o.preview_url,a.username,reviewer.username AS reviewer FROM material_reports r
     JOIN orders o ON o.id=r.order_id JOIN tasks t ON t.id=o.task_id JOIN accounts a ON a.id=o.account_id
     LEFT JOIN accounts reviewer ON reviewer.id=r.reviewed_by
     WHERE ($1::uuid IS NULL AND r.verdict IS NULL) OR r.id=$1 ORDER BY r.created_at`,[id??null])).rows;

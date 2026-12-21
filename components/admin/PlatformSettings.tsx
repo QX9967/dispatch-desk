@@ -16,9 +16,9 @@ async function Rules() {
     <div className="adm-grid">
       <section className="surface adm-card"><h2>任务规则</h2>
         <ul><li>新人须通过试做才可领取任务，初始在手额度为 20 秒。</li>
-          <li>按时长发布的任务由一人领取，须在领取后 24 小时内首次交付。素材复核期间暂停计时。</li>
+          <li>任务默认开放领取 6 小时，名额 1 人。领取后默认有 12 小时交付，素材复核与交付审核期间暂停计时。</li>
           <li>首次交付逾期时回收任务，并按任务时长扣除经验。</li>
-          <li>验收通过后释放额度并计入积分。打回后按审核意见重做或修改，再提交新版本。</li></ul>
+          <li>验收通过后释放额度并计入积分。打回后按审核意见修改，再提交新版本。</li></ul>
       </section>
       <section className="surface adm-card"><h2>客服与新人奖励</h2>
         <ActionForm action={updateSettings} className="work-form">

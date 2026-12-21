@@ -8,13 +8,13 @@ import { acceptedAgreement, courseAgreement, liveCourse } from "@/lib/platform-c
 import { db, first } from "@/lib/db";
 import { dateTime, history, money, settings, type Settings } from "@/lib/records";
 import { referralLabel, workerReferral } from "@/lib/recruiting";
-import { revisionAction } from "@/lib/revisions";
 import { DeliveryForm, DeliveryHistory, DeliveryRules, SubmissionResult } from "./Delivery";
 import { ConceptGallery, FrameCompare } from "./CourseMedia";
 import { CourseTools } from "./CourseTools";
 import { isVideoUrl, PageHeading } from "./Primitives";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { PracticeDownloads } from "./PracticeDownloads";
+import { Countdown } from "./Countdown";
 import { TrackLearning } from "./TrackLearning";
 
 function Tutorial({ url }: { url: string }) {
@@ -68,13 +68,14 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
   const courseVersion = version ?? published?.version;
   const config = { ...settingsRow, ...course };
   const fullCourse = account || preview;
-  const revision = revisionAction(records[0]?.training_decision);
+  const rewardDeadline = training?.rework_until ? +new Date(training.rework_until) : 0;
+  const now = Date.now();
   return <>
     {referral && !referral.learning_started_at && !training && <TrackLearning />}
     <PageHeading title={preview ? "课程预览" : learning ? `${account?.username}的新人培训` : "新人培训"}
       description={preview ? "成员通过自己的学习链接提交试做，由平台审核。" : "学习白模制作、查看课程资源，完成试做后开通接单资格。"}
       aside={!preview && <Status value={training?.status ?? "info"} label={account?.role === "admin" ? "管理员浏览" :
-        training?.status === "rework" ? "待" + revision : training ? undefined : "待通过培训"} />} />
+        training?.status === "rework" ? "待修改" : training ? undefined : "待通过培训"} />} />
     <section className="wb-course">
       <div className="wb-course-copy">
         <span><Boxes size={17} aria-hidden="true" />新人培训{courseVersion ? ` · 已发布 V${courseVersion}` : " · 课程草稿"}</span>
@@ -96,11 +97,13 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
             {referral && worker && <p className="meta">招募核对编号 <span className="mono">{referralLabel(worker.id)}</span></p>}
             <p className="verbatim">{config.tutorial}</p>
             {account?.bonus_until && <p className="notice info">新人奖励 {money(account.bonus_cents)}，首次有效提交截止 {dateTime(account.bonus_until)}（北京时间）。</p>}
-            {training?.status === "rework" && training.rework_until && <p className="notice warning">试做已打回{revision}。新人奖励的版本提交截止为 {dateTime(training.rework_until)}，超过时限仍可重新提交试做。</p>}
+            {training?.status === "rework" && training.rework_until && <p className="notice warning">试做已打回修改。{records[0]?.review_note}
+              {rewardDeadline > now && <span> 新人奖励剩余时间 <Countdown key={rewardDeadline} deadline={rewardDeadline} initial={rewardDeadline - now} /></span>}
+              <br />新人奖励的版本提交截止为 {dateTime(training.rework_until)}，超过时限仍可重新提交试做。</p>}
             {training?.status === "approved" && <Link className="button" href="/?view=tasks">去任务大厅 <ArrowRight size={16} /></Link>}
             {training?.status === "pending" && <p className="notice info">试做已提交，请等待人工审核。</p>}
           </section>
-          {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} learning={learning} courseVersion={published?.version} label={training ? `${revision}后重新提交试做` : "提交试做"} />}
+          {worker && (!training || training.status === "rework") && <DeliveryForm action={submitTraining} learning={learning} courseVersion={published?.version} label={training ? "修改后重新提交试做" : "提交试做"} />}
           {worker && <DeliveryHistory records={records} />}
         </div>
         <aside className="wb-stack">
@@ -115,7 +118,7 @@ export async function TrainingView({ account, preview, learning, justSubmitted, 
       </div>
     </>}
     {worker && training && <SubmissionResult kind="training" status={training.status}
-      statusLabel={training.status === "rework" ? "待" + revision : undefined}
+      statusLabel={training.status === "rework" ? "待修改" : undefined}
       records={records} justSubmitted={justSubmitted} deadline={training.rework_until} />}
   </>;
 }

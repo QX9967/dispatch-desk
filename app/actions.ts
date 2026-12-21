@@ -1,19 +1,21 @@
 "use server";
 
-import { enqueueNotice, finishNotices } from "@/lib/operations-mail";
+import { enqueueNotice, finishNotices, scheduleUnclaimed } from "@/lib/operations-mail";
 import { redirect } from "next/navigation";
 import { authenticate, clearSession, currentAccount, loginDestination, requireAccount, requireAdmin } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
 import { attachment, saveAttachment } from "@/lib/storage";
-import { cents, field, id, InputError, integer, optionalUrl, passwordField, shanghaiDate, usernameField, uuid } from "@/lib/input";
+import { cents, field, id, InputError, integer, passwordField, shanghaiDate, usernameField, uuid } from "@/lib/input";
 import { claimDurationIssue, recoverExpiredOrders, workerLevel } from "@/lib/workbench";
 import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
 import { auditPlatform } from "@/lib/platform-audit";
 import { liveCourse } from "@/lib/platform-course";
 import { activeReferral, learningPath, registrationPath } from "@/lib/recruiting";
 import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
-import { revisionKind } from "@/lib/revisions";
+import { archiveIssue, archiveError } from "@/lib/delivery-archive";
+import { applyOrderDecision, isOrderDecision } from "@/lib/order-decision";
+import { taskSeconds, videoDurationMs } from "@/lib/task-video";
 import { taskEligibleTiers, taskPrice, taskSettlement, taskTiers, type TaskTerms, type TaskTier } from "@/lib/task-terms";
 
 export type { Result } from "@/lib/action-result";
@@ -46,10 +48,11 @@ export async function switchForRegistration(_: Result, data: FormData) {
 }
 
 async function recordSubmission(tx: Sql, data: FormData, account: string, order: string | null) {
-  const url = optionalUrl(data, "url", "成果链接");
   const file = attachment(data);
   const note = field(data, "worker_note", "交付说明", 500, true);
-  if (!url && !file) throw new InputError("请上传附件或填写成果链接");
+  if (!file || data.getAll("file").length !== 1) throw new InputError(archiveError);
+  const issue = await archiveIssue(file);
+  if (issue) throw new InputError(issue);
   let version = null;
   if (order === null) {
     const selected = data.has("course_version") ? integer(data,"course_version","课程版本",1,99999999) : null;
@@ -58,9 +61,9 @@ async function recordSubmission(tx: Sql, data: FormData, account: string, order:
       throw new InputError("课程版本不存在，请刷新课程后提交");
     }
   }
-  const key = file ? await saveAttachment(file) : null;
-  const inserted = await first<{ id: string }>(tx, "INSERT INTO submissions(account_id,order_id,url,attachment_key,attachment_name,worker_note,course_version) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
-    [account, order, url, key, file?.name ?? null, note || null, version]);
+  const key = await saveAttachment(file);
+  const inserted = await first<{ id: string }>(tx, "INSERT INTO submissions(account_id,order_id,attachment_key,attachment_name,worker_note,course_version) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+    [account, order, key, file.name, note || null, version]);
   if (!inserted) throw new Error("Missing submission");
   await enqueueNotice(tx, { kind: order ? "delivery" : "training", submissionId: inserted.id, targetId: order ?? account });
 }
@@ -94,8 +97,7 @@ export async function reviewTraining(_: Result, data: FormData) {
     const actor = await requireAdmin();
     const accountId = id(data);
     const decision = data.get("decision");
-    const revision = revisionKind(decision);
-    if (!revision && !["basic", "pro", "invalid"].includes(String(decision))) throw new InputError("请选择审核结果");
+    if (!["basic", "pro", "revise", "invalid"].includes(String(decision))) throw new InputError("请选择审核结果");
     const approved = decision === "basic" || decision === "pro";
     await (await db()).transaction(async (tx) => {
       await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [accountId]);
@@ -112,7 +114,7 @@ export async function reviewTraining(_: Result, data: FormData) {
         throw new InputError(`总分须达到 ${trainingPassMark} 分才能通过培训`);
       }
       await tx.query(`UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),training_scores=$4,training_decision=$5
-        WHERE id=$3`, [note || null, actor.id, latest.id, scores, revision ?? decision]);
+        WHERE id=$3`, [note || null, actor.id, latest.id, scores, decision]);
       await finishNotices(tx, accountId, "training");
       await auditPlatform(tx,actor.id,approved ? "通过新人试做" : "打回新人试做",accountId,note);
       if (approved) {
@@ -123,10 +125,9 @@ export async function reviewTraining(_: Result, data: FormData) {
           SELECT a.id,a.bonus_cents FROM accounts a JOIN training t ON t.account_id=a.id
           WHERE a.id=$1 AND a.bonus_cents>0 AND t.first_submitted_at<=a.bonus_until ON CONFLICT DO NOTHING`, [accountId]);
       } else {
-        const hours = integer(data, "hours", "重做或修改时限", 1, 720);
-        await tx.query(`UPDATE training SET status='rework',rework_until=now()+$1::int*interval '1 hour',
-          first_submitted_at=CASE WHEN $3 AND first_submitted_at=(SELECT created_at FROM submissions WHERE id=$4)
-          THEN NULL ELSE first_submitted_at END WHERE account_id=$2`, [hours, accountId, decision === "invalid", latest.id]);
+        await tx.query(`UPDATE training SET status='rework',rework_until=now()+interval '48 hours',
+          first_submitted_at=CASE WHEN $2 AND first_submitted_at=(SELECT created_at FROM submissions WHERE id=$3)
+          THEN NULL ELSE first_submitted_at END WHERE account_id=$1`, [accountId, decision === "invalid", latest.id]);
       }
     });
     return `/admin/review/${accountId}?source=training&done=reviewed`;
@@ -153,27 +154,20 @@ export async function saveTask(_: Result, data: FormData) {
     const selectedOrder = data.get("customer_order_id");
     if (selectedOrder && !uuid(selectedOrder)) throw new InputError("请选择有效的委托方订单");
     const intent = data.get("intent");
-    const mode = data.get("settlement_mode");
-    if (mode !== "points" && mode !== "cash" && mode !== "legacy") throw new InputError("请选择结算方式");
     const tiers = (Object.keys(taskTiers) as TaskTier[]).filter(tier => data.getAll("eligible_tiers").includes(tier));
-    const basic = mode !== "points" && tiers.includes("basic") ? cents(data,"basic_price","基础资格现金金额") || null : null;
-    const pro = mode !== "points" && tiers.includes("pro") ? cents(data,"pro_price","进阶资格现金金额") || null : null;
     const title = field(data,"title","任务标题",100);
     const requirements = field(data,"requirements","任务要求",3000);
-    const display = field(data,"display_number","任务编号",12,true) || null;
-    if (display && !/^\d{3,12}$/.test(display)) throw new InputError("任务编号须为 3 至 12 位数字");
-    const claim = shanghaiDate(data,"claim_until","领取截止");
-    const duration = field(data,"duration_seconds","视频时长",4,true) ? integer(data,"duration_seconds","视频时长",1,1000) : null;
-    const due = duration ? new Date(new Date(claim).valueOf()+86400000).toISOString() : shanghaiDate(data,"due_at","交付截止");
-    const capacity = duration ? 1 : integer(data,"capacity","名额",1,10000);
-    if (new Date(claim) >= new Date(due)) throw new InputError("固定交付截止须晚于领取截止");
-    const material = optionalUrl(data,"material_url","物料链接");
-    const preview = optionalUrl(data,"preview_url","原片预览链接");
+    const capacity = integer(data,"capacity","名额",1,10000);
+    const deliveryHours = integer(data,"delivery_hours","交付时限",1,720);
     const assets = assetFiles(data,[["task_video",["mp4"]],["task_archive",["zip"]]]);
+    const video = assets.get("task_video");
+    const uploadedMs = video ? await videoDurationMs(video.file).catch(error => {
+      throw new InputError(error instanceof RangeError ? "原片文件不完整，请重新上传。" : error.message);
+    }) : null;
     const sql = await db();
     const stored: string[] = [];
     const result = await sql.transaction(async tx => {
-      const current = taskId ? await first<TaskTerms & { customer_order_id: string | null; is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; claim_until: Date; capacity: number }>(tx,
+      const current = taskId ? await first<TaskTerms & { customer_order_id: string | null; is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; video_duration_ms: number | null; claim_until: Date; claim_hours: number; capacity: number }>(tx,
         "SELECT * FROM tasks WHERE id=$1 FOR UPDATE",[taskId]) : undefined;
       if (taskId && !current) throw new InputError("任务不存在");
       const previousOrder = current?.customer_order_id ?? null;
@@ -188,44 +182,42 @@ export async function saveTask(_: Result, data: FormData) {
           throw new InputError("找不到订单或委托方已变更，请刷新后重试");
         }
       }
-      if (mode === "legacy" && (!current || taskSettlement(current) !== "legacy")) throw new InputError("请选择纯积分或现金结算");
       if (intent === "draft" && current && !current.is_draft) throw new InputError("已发布的任务请通过下架处理");
       const draft = (!current || current.is_draft) && intent === "draft";
       const active = !draft && (!current || current.is_draft || current.active);
       if (!draft && !tiers.length) throw new InputError("发布前至少选择一种领取资格");
-      if (!draft && mode === "points" && !duration) throw new InputError("纯积分任务须填写原视频时长");
-      if (!draft && mode !== "points" && ((tiers.includes("basic") && !basic) || (tiers.includes("pro") && !pro))) {
-        throw new InputError("请为每种允许领取的资格填写大于 0 的现金金额");
-      }
-      if (!draft && new Date(claim) <= new Date() && (!current || current.is_draft || new Date(current.claim_until) > new Date())) {
+      const published = current && !current.is_draft;
+      const claimHours = published ? current.claim_hours : integer(data, "claim_hours", "领取时限", 1, 720);
+      const editedClaim = published ? shanghaiDate(data,"claim_until","领取截止") : null;
+      // Editing the title should not truncate seconds or replace an existing reminder.
+      const unchanged = current && editedClaim && Date.parse(editedClaim) === Math.floor(+new Date(current.claim_until) / 60000) * 60000;
+      const videoMs = uploadedMs ?? current?.video_duration_ms ?? null;
+      const duration = videoMs ? taskSeconds(videoMs) : current?.duration_seconds ?? null;
+      if (editedClaim && !unchanged && Date.parse(editedClaim) <= Date.now()) {
         throw new InputError("领取截止须晚于当前时间");
       }
       if (taskId) {
         const used = await first<{ count: number }>(tx, "SELECT count(*)::int AS count FROM orders WHERE task_id=$1 AND status NOT IN ('cancelled','expired')",[taskId]);
-        if (used && used.count > capacity && !(duration && current?.duration_seconds && current.capacity === capacity)) throw new InputError("名额不能少于已领取数量");
+        if (used && used.count > capacity && current?.capacity !== capacity) throw new InputError("名额不能少于已领取数量");
       }
-      const courseSource = data.get("material_source") === "course";
-      const course = courseSource ? await liveCourse(tx) : null;
-      if (courseSource && (!course?.content.practice_url || !course.content.tutorial_url)) throw new InputError("当前课程还没有完整的视频和练习素材，请上传文件或填写链接");
-      const keepVideo = data.get("keep_preview") === "yes" ? current?.preview_url : null;
-      const keepArchive = data.get("keep_material") === "yes" ? current?.material_url : null;
-      if (!draft && mode === "points" && ((!assets.has("task_archive") && !course?.content.practice_url && !material && !keepArchive) ||
-        (!assets.has("task_video") && !course?.content.tutorial_url && !preview && !keepVideo))) {
-        throw new InputError("纯积分任务发布前请提供原片和任务素材");
+      if (!draft && (!duration || (!video && !current?.preview_url) || (!assets.has("task_archive") && !current?.material_url))) {
+        throw new InputError("发布前请上传原片 MP4 和任务素材 ZIP");
       }
       const files = await storeAssets(tx,assets,"task",stored);
-      const materialUrl = files.get("task_archive") ?? course?.content.practice_url ?? material ??
-        keepArchive ?? null;
-      const previewUrl = files.get("task_video") ?? course?.content.tutorial_url ?? preview ??
-        keepVideo ?? null;
-      const values = [taskId,title,requirements,materialUrl,basic,pro,capacity,claim,due,duration,previewUrl,active,draft,display,mode,tiers,customerOrder];
-      const saved = await first<{ id: string }>(tx, taskId ? `UPDATE tasks SET title=$2,requirements=$3,material_url=$4,basic_cents=$5,
-        pro_cents=$6,capacity=$7,claim_until=$8,due_at=$9,duration_seconds=$10,preview_url=$11,active=$12,is_draft=$13,display_number=$14,
-        settlement_mode=$15,eligible_tiers=$16,customer_order_id=$17
-        WHERE id=$1 RETURNING id` : `INSERT INTO tasks(id,title,requirements,material_url,basic_cents,pro_cents,capacity,claim_until,
-        due_at,duration_seconds,preview_url,active,is_draft,display_number,settlement_mode,eligible_tiers,customer_order_id)
-        VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`, values);
+      const materialUrl = files.get("task_archive") ?? current?.material_url ?? null;
+      const previewUrl = files.get("task_video") ?? current?.preview_url ?? null;
+      const claim = unchanged ? new Date(current.claim_until).toISOString() :
+        editedClaim ?? new Date(Date.now() + claimHours * 3600000).toISOString();
+      const due = new Date(Date.parse(claim) + deliveryHours * 3600000).toISOString();
+      const values = [taskId,title,requirements,materialUrl,capacity,claim,due,duration,previewUrl,active,draft,tiers,customerOrder,claimHours,deliveryHours,videoMs];
+      const saved = await first<{ id: string }>(tx, taskId ? `UPDATE tasks SET title=$2,requirements=$3,material_url=$4,
+        basic_cents=NULL,pro_cents=NULL,capacity=$5,claim_until=$6,due_at=$7,duration_seconds=$8,preview_url=$9,
+        active=$10,is_draft=$11,settlement_mode='points',eligible_tiers=$12,customer_order_id=$13,claim_hours=$14,delivery_hours=$15,video_duration_ms=$16
+        WHERE id=$1 RETURNING id` : `INSERT INTO tasks(id,title,requirements,material_url,capacity,claim_until,due_at,duration_seconds,
+        preview_url,active,is_draft,settlement_mode,eligible_tiers,customer_order_id,claim_hours,delivery_hours,video_duration_ms)
+        VALUES(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'points',$12,$13,$14,$15,$16) RETURNING id`, values);
       if (!saved) throw new InputError("任务不存在");
+      if (!unchanged && !draft) await scheduleUnclaimed(tx, saved.id);
       if (previousOrder !== customerOrder) {
         await tx.query("UPDATE customer_orders SET updated_at=clock_timestamp() WHERE id IN ($1,$2)", [previousOrder, customerOrder]);
         if (previousOrder) await auditPlatform(tx,actor.id,"解除任务关联",previousOrder,saved.id);
@@ -235,7 +227,6 @@ export async function saveTask(_: Result, data: FormData) {
       return saved.id;
     }).catch(async error => {
       await discardUnstoredAssets(sql,stored);
-      if (error?.code === "23505") throw new InputError("该任务编号已存在");
       throw error;
     });
     return "/admin?view=tasks&item=" + result + "&done=saved";
@@ -251,6 +242,7 @@ export async function setTaskAvailability(_: Result, data: FormData) {
       const row = await first<{ title: string }>(tx,`UPDATE tasks SET active=$1
         WHERE id=$2 AND NOT is_draft AND (NOT $1 OR claim_until>now()) RETURNING title`,[enable,task]);
       if (!row) throw new InputError("任务不存在、尚未发布或领取已截止");
+      await scheduleUnclaimed(tx, task);
       await auditPlatform(tx,actor.id,enable ? "上架任务" : "下架任务",task,row.title);
     });
     return "/admin?view=tasks&item=" + task + "&done=saved";
@@ -299,10 +291,11 @@ export async function claimTask(_: Result, data: FormData) {
       const created = await first<{ id: string }>(tx, `INSERT INTO orders
         (task_id,account_id,title,requirements,material_url,preview_url,amount_cents,due_at,status,duration_seconds,point_tenths)
         SELECT id,$2,title,requirements,material_url,preview_url,$3,
-          CASE WHEN duration_seconds IS NULL THEN due_at ELSE clock_timestamp()+interval '24 hours' END,
+          CASE WHEN duration_seconds IS NULL THEN due_at ELSE clock_timestamp()+delivery_hours*interval '1 hour' END,
           CASE WHEN duration_seconds IS NULL THEN 'claimed' ELSE 'inspection' END,duration_seconds,$4
         FROM tasks WHERE id=$1 RETURNING id`, [task, account.id, amount, points]);
       if (!created) throw new InputError("领取失败，请重试");
+      await finishNotices(tx,task,"unclaimed");
       return created;
     });
     return `/?view=orders&item=${order.id}&done=claimed`;
@@ -326,7 +319,7 @@ export async function submitOrder(_: Result, data: FormData) {
       if (row.status === "inspection") throw new InputError("请先确认素材");
       if (!row.open) throw new InputError("提交已截止，请联系运营");
       await recordSubmission(tx, data, account.id, order);
-      await tx.query("UPDATE orders SET status='pending',rework_until=NULL,revision_kind=NULL WHERE id=$1", [order]);
+      await tx.query("UPDATE orders SET status='pending',revision_kind=NULL,resolution=NULL WHERE id=$1", [order]);
       return true;
     });
     if (!submitted) return `/?view=orders&item=${order}`;
@@ -354,10 +347,9 @@ export async function reviewOrder(_: Result, data: FormData) {
     const actor = await requireAdmin();
     const order = id(data);
     const decision = String(data.get("decision"));
-    const revision = revisionKind(decision);
-    if (!revision && !["approved", "rejected", "cancelled"].includes(decision)) throw new InputError("审核结果无效");
+    const revision = decision === "revise" ? "revise" : null;
+    if (!isOrderDecision(decision)) throw new InputError("审核结果无效");
     const note = field(data, "note", "处理说明", 1000, decision === "approved");
-    const hours = revision ? integer(data, "hours", "重做或修改时限", 1, 720) : null;
     await (await db()).transaction(async (tx) => {
       const row = await first<{ status: string; resolved_by: string | null; account_id: string; amount_cents: number; duration_seconds: number | null; overdue: boolean }>(
         tx, `SELECT status,resolved_by,account_id,amount_cents,duration_seconds,coalesce(rework_until,due_at)<=clock_timestamp() AS overdue
@@ -375,16 +367,15 @@ export async function reviewOrder(_: Result, data: FormData) {
       if (row.status === "disputed" && (row.resolved_by === actor.id || revision)) {
         throw new InputError("请由另一名审核员确认最终复核结果");
       }
+      let submission = null;
       if (row.status === "pending") {
         const latest = await first<{ id: string }>(tx, "SELECT id FROM submissions WHERE order_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1", [order]);
         if (!latest || data.get("submission") !== latest.id) throw new InputError("提交版本已更新，请重新打开审核记录");
+        submission = latest.id;
         await tx.query("UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),revision_kind=$3 WHERE id=$4",
           [note || null, actor.id, revision, latest.id]);
       }
-      await tx.query(`UPDATE orders SET status=$1,resolution=$2,resolved_by=$3,resolved_at=now(),
-        rework_until=now()+$4::int*interval '1 hour',revision_kind=$6,
-        appeal_resolved_at=CASE WHEN status='disputed' THEN now() ELSE appeal_resolved_at END WHERE id=$5`,
-      [revision ? "rework" : decision, note || null, actor.id, hours, order, revision]);
+      await applyOrderDecision(tx, order, actor.id, decision, note, submission);
       await finishNotices(tx, order, "delivery", "appeal");
       await auditPlatform(tx,actor.id,row.status === "disputed" ? "处理申诉" : "处理订单审核",order,note);
       if (decision === "approved") {

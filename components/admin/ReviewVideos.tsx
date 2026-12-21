@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "./archive-videos";
 
@@ -64,9 +65,8 @@ function Timeline({ tracks }: { tracks: Clip[] }) {
       <button type="button" className="button secondary" onClick={pause}>暂停</button>
       <button type="button" className="button secondary" onClick={() => step(-1)}>上一帧</button>
       <button type="button" className="button secondary" onClick={() => step(1)}>下一帧</button>
-      <select aria-label="逐帧帧率" value={fps} style={{width:"auto"}} onChange={e => setFps(Number(e.target.value))}>
-        {[24,25,30,50,60].map(rate => <option key={rate} value={rate}>{rate} fps</option>)}
-      </select>
+      <Select aria-label="逐帧帧率" value={fps} onChange={setFps} virtual={false}
+        options={[24,25,30,50,60].map(value => ({value,label:value+" fps"}))} />
       <output>{time.toFixed(3)} 秒</output>
     </div>
     {tracks.length > 1 && <small>以第一段视频为准。暂停后拖动第一段进度条可同步定位，逐帧前请选好片源帧率。</small>}
@@ -74,38 +74,49 @@ function Timeline({ tracks }: { tracks: Clip[] }) {
   </div>;
 }
 
-export function ReviewVideos({ original, comparison, archive }: { original?: string; comparison?: string; archive?: string }) {
+export function HistoryVideos({ title, original, archive, rar }: {
+  title: string; original?: string; archive: string; rar: boolean;
+}) {
+  const [open,setOpen] = useState(false);
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{title}</summary>
+    {open && <ReviewVideos original={original} archive={archive} rar={rar} />}
+  </details>;
+}
+
+export function ReviewVideos({ original, comparison, archive, rar = false }: {
+  original?: string; comparison?: string; archive?: string; rar?: boolean;
+}) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(1);
   const [error, setError] = useState("");
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => {
-    controller.current?.abort();
-    for (const clip of clips) URL.revokeObjectURL(clip.url);
-  }, [clips]);
-
-  async function open(path: string) {
+  const loading = !error && !clips.length;
+  useEffect(() => {
+    if (!archive) return;
     const abort = new AbortController();
-    controller.current = abort;
-    setLoading(true);
-    setError("");
-    try {
-      const { archiveVideos } = await import("./archive-videos");
-      const files = await archiveVideos(path, abort.signal);
-      if (!files.length) {
-        setError("未找到可预览的视频，请检查 ZIP 内容或下载原包。");
-        return;
+    let urls: Clip[] = [];
+    async function open(path: string) {
+      try {
+        const { archiveVideos } = await import("./archive-videos");
+        urls = await archiveVideos(path, abort.signal, rar);
+        if (!urls.length) {
+          setError("未找到可预览的视频，请下载原包检查。");
+          return;
+        }
+        const ordered = urls.sort((a,b) => rank(a.name) - rank(b.name));
+        setClips(ordered);
+        setSelected(ordered.slice(0, 3).map(file => file.url));
+      } catch {
+        if (!abort.signal.aborted) setError("无法预览。请下载原包检查文件是否加密、损坏或超出预览上限。");
       }
-      const ordered = files.sort((a,b) => rank(a.name) - rank(b.name));
-      setClips(ordered);
-      setSelected(ordered.filter(file => !original || rank(file.name) !== 0).slice(0, original ? 2 : 3).map(file => file.url));
-    } catch {
-      if (!abort.signal.aborted) setError("无法预览。请下载原包检查文件是否加密、损坏或超出预览上限。");
-    } finally {
-      if (!abort.signal.aborted) setLoading(false);
     }
-  }
+    void open(archive);
+    return () => {
+      abort.abort();
+      for (const clip of urls) URL.revokeObjectURL(clip.url);
+    };
+  }, [archive,rar,attempt]);
 
   if (!original && !comparison && !archive) return null;
   const tracks = [
@@ -115,17 +126,17 @@ export function ReviewVideos({ original, comparison, archive }: { original?: str
   ];
   return <div className="adm-stack">
     {archive && !clips.length && <div>
-      <button className="button secondary" type="button" disabled={loading} onClick={() => open(archive)}>
-        {loading ? "正在读取视频…" : "预览 ZIP 内视频"}
+      <button className="button secondary" type="button" disabled={loading} onClick={() => {setError(""); setAttempt(value => value + 1);}}>
+        {loading ? `正在解压 ${rar ? "RAR" : "ZIP"}…` : `预览 ${rar ? "RAR" : "ZIP"} 内视频`}
       </button>
       <p className="meta" role="status">在本机浏览器解压，最多 12 段视频合计 200 MB。支持 MP4、WebM、OGV 及浏览器可播放的 MOV、M4V。</p>
     </div>}
     {error && <p className="notice warning" role="alert">{error}</p>}
-    {!!clips.length && <fieldset className="adm-clip-list"><legend>选择要对照的视频（最多 3 段包内视频）</legend>
+    {!!clips.length && <fieldset className="adm-clip-list"><legend>对照视频 · 已选 {selected.length} / 3</legend>
       {clips.map(({name,url}) => <label key={url}>
-        <input type="checkbox" checked={selected.includes(url)} disabled={selected.length >= 3 && !selected.includes(url)}
+        <input className="adm-check" type="checkbox" checked={selected.includes(url)} disabled={selected.length >= 3 && !selected.includes(url)}
           onChange={event => setSelected(event.target.checked ? [...selected,url] : selected.filter(item => item !== url))} />
-        {name}
+        <span>{name}</span>
       </label>)}
     </fieldset>}
     {!!tracks.length && <Timeline key={tracks.map(track => track.url).join("|")} tracks={tracks} />}
@@ -134,5 +145,5 @@ export function ReviewVideos({ original, comparison, archive }: { original?: str
 
 function rank(name: string) {
   const file = name.split("/").pop() ?? "";
-  return /对比|compare|comparison/i.test(file) ? 2 : /白模|white/i.test(file) ? 1 : /原片|原视频|original/i.test(file) ? 0 : 3;
+  return /对比|compare|comparison/i.test(file) ? 2 : /白模|white/i.test(file) ? 1 : /原片|原视频|源视频|original|source/i.test(file) ? 0 : 3;
 }

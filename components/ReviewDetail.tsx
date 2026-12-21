@@ -10,7 +10,7 @@ import { workerReferral } from "@/lib/recruiting";
 import { overdueReview, type ReviewItem } from "@/lib/review";
 import { ActionForm } from "./ActionForm";
 import { Empty, External, Status, SubmissionHistory } from "./Records";
-import { ReviewVideos } from "./admin/ReviewVideos";
+import { HistoryVideos, ReviewVideos } from "./admin/ReviewVideos";
 import { isVideoUrl } from "./worker/Primitives";
 import { TrainingScoreInput } from "./TrainingScoreInput";
 import { PendingReviewNav } from "./admin/PendingReviewNav";
@@ -22,8 +22,8 @@ export function ReviewBackLink({ source }: { source?: string }) {
   return <Link className="external review-back" href={"/admin?view=review"+filter}><ArrowLeft size={16} aria-hidden="true" />返回审核列表</Link>;
 }
 
-function ReviewDecision({ item, submission, score, source }: {
-  item: ReviewItem; submission?: string; score: boolean; source?: string;
+function ReviewDecision({ item, submission, score, source, remaining }: {
+  item: ReviewItem; remaining: number; submission?: string; score: boolean; source?: string;
 }) {
   const training = item.kind === "training";
   const confirmation = {
@@ -31,7 +31,6 @@ function ReviewDecision({ item, submission, score, source }: {
     pro: "确认通过试做并将成员定为进阶资格？",
     approved: item.status === "disputed" ? "确认申诉复核通过？" : "确认通过本次交付验收？",
     rejected: item.status === "disputed" ? "确认维持不通过的复核结果？" : "确认将本次交付标记为不通过？",
-    redo: "确认退回重做？成员将收到处理说明和重做时限。",
     revise: "确认退回修改？成员将收到处理说明和修改时限。",
     cancelled: "确认关闭该逾期订单？",
   };
@@ -42,21 +41,8 @@ function ReviewDecision({ item, submission, score, source }: {
       {submission && <input name="submission" type="hidden" value={submission} />}
       {source && <input name="source" type="hidden" value={source} />}
       {score && <TrainingScoreInput />}
-      <ReviewFeedback scored={score} />
-      {item.status === "pending" && <label className="short-field">重做或修改时限（小时）<input name="hours" type="number" min={1} max={720} defaultValue={48} /></label>}
-      <div className="actions">{training ? <>
-        <button className="button" name="decision" value="basic">通过并定为基础</button>
-        <button className="button secondary" name="decision" value="pro">通过并定为进阶</button>
-      </> : overdueReview(item) ?
-        <button className="button secondary" name="decision" value="cancelled">关闭逾期订单</button> : <>
-          <button className="button" name="decision" value="approved">{item.status === "disputed" ? "改判通过" : item.point_tenths !== null ? "通过并计入积分" : "通过验收"}</button>
-          <button className="button secondary" name="decision" value="rejected">{item.status === "disputed" ? "维持不通过" : "不通过"}</button>
-        </>}
-        {item.status === "pending" && <>
-          <button className="button secondary" name="decision" value="redo">打回重做</button>
-          <button className="button secondary" name="decision" value="revise">打回修改</button>
-        </>}
-      </div>
+      <ReviewFeedback scored={score} training={training} overdue={overdueReview(item)} disputed={item.status === "disputed"}
+        points={item.point_tenths !== null} remaining={remaining} />
     </ActionForm>
   </section>;
 }
@@ -95,8 +81,9 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
     <div className="review-detail">
       <section className="surface body-section" aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">{training ? "试做材料" : "本次审核材料"}</h2>
-        <ReviewVideos key={latest?.id} original={original} comparison={comparison}
-          archive={latest?.attachment_name && /\.zip$/i.test(latest.attachment_name) ? "/files/" + latest.id : undefined} />
+        {latest && <p className="meta"><strong>最新提交 · 第 {records.length} 次</strong>{dateTime(latest.created_at)}</p>}
+        <ReviewVideos key={latest?.id} rar={/\.rar$/i.test(latest?.attachment_name ?? "")} original={original} comparison={comparison}
+          archive={latest?.attachment_name && /\.(zip|rar)$/i.test(latest.attachment_name) ? "/files/" + latest.id : undefined} />
         {item.requirements && <><h2>交付要求</h2><p className="verbatim">{item.requirements}</p></>}
         {pinned && <p className="meta">提交使用课程 V{pinned}</p>}
         {rubric && <External url={rubric}>查看培训交付要求</External>}
@@ -117,15 +104,13 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
         </div>}
         {item.resolution && item.resolution !== appeal && <p className="notice warning">{item.resolution}</p>}
       </section>
-      {canReview && <ReviewDecision item={item} submission={latest?.id} score={Boolean(referral)} source={source} />}
+      {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
     </div>
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>
-      {records.slice(1).map((record, index) => record.attachment_name && /\.zip$/i.test(record.attachment_name) &&
-        <details key={record.id}>
-          <summary>查看第 {records.length - index - 1} 次提交的视频 · {dateTime(record.created_at)}</summary>
-          <ReviewVideos original={original} archive={"/files/" + record.id} />
-        </details>)}
+      {records.slice(1).map((record, index) => record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
+        <HistoryVideos key={record.id} original={original} rar={/\.rar$/i.test(record.attachment_name)} archive={"/files/" + record.id}
+          title={`查看第 ${records.length - index - 1} 次提交的视频 · ${dateTime(record.created_at)}`} />)}
       {records.length ? <SubmissionHistory records={records} /> : <Empty>当前没有提交记录。</Empty>}
     </section>
   </>;
