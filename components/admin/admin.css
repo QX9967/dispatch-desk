@@ -49,8 +49,6 @@
 .adm-spotlight p { margin: 0; color: #c2d6c8; }
 .adm-spotlight .button { width: fit-content; background: var(--lime); color: var(--text-strong); }
 .adm-app .partner-table :is(th, td) { padding-block: 10px; }
-.adm-link { font-weight: 700; text-underline-offset: .2em; }
-.adm-link:hover { text-decoration: underline; }
 .adm-order-status fieldset, .adm-order-status label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .adm-order-status label { margin: 0; cursor: pointer; white-space: nowrap; min-height: 36px; }
 .adm-order-status input { accent-color: var(--brand); width: 16px; height: 16px; margin: 0; }
@@ -127,3 +125,22 @@
 @media (prefers-reduced-motion:reduce) {
   .adm-clip-list label, .adm-check::after, .review-choices button { transition: none; }
 }
+
+.adm-batch-bar, .adm-batch-bar label { display: flex; align-items: center; gap: 9px; margin: 0; }
+.adm-batch-bar { margin-bottom: 10px; padding-left: 10px; flex-wrap: wrap; color: var(--text-secondary); font-size: var(--meta-size); }
+.adm-batch-bar label { cursor: pointer; min-height: 36px; }
+.adm-batch-bar .button { margin-left: auto; min-height: 38px; }
+.adm-batch .button:disabled { cursor: not-allowed; background: var(--surface-2); color: var(--text-secondary); border-color: var(--border); }
+.adm-batch .adm-delete:enabled { background: var(--danger); }
+.adm-batch .adm-delete:enabled:hover { filter: brightness(.9); }
+.adm-batch input.adm-check:indeterminate { background: var(--brand); border-color: var(--brand); }
+.adm-batch input.adm-check:indeterminate::after { opacity: 1; transform: none; width: 8px; height: 0; border-width: 0 0 2px; }
+.adm-batch .partner-table tr:has(.adm-check:checked) { background: var(--brand-weak); }
+@media (min-width: 781px) {
+  .adm-batch .partner-table td:first-child { width: 52px; min-width: 52px; }
+  form.adm-batch .partner-table td:nth-child(2) { white-space: nowrap; }
+}
+.adm-purge { padding: 22px; margin: auto; border-radius: var(--panel-radius); border: 1px solid var(--border); width: min(480px, 94vw); color: var(--text-primary); background: var(--surface); }
+.adm-purge::backdrop { background: #0f2527a8; }
+.adm-purge ul { max-height: 24dvh; overflow-y: auto; padding-left: 22px; overflow-wrap: anywhere; }
+.adm-purge .actions { justify-content: flex-end; }

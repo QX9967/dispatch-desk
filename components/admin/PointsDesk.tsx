@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
@@ -96,7 +97,7 @@ export async function PointsDesk({ args, account, page }: { args:AdminArgs; acco
     <AdminTable label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","入账时间","流水","操作"]}
       rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[<TaskNumbers code={row.code} orderId={row.order_id} />,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
         <Status value={row.status} label={stateLabel(row.status)} />,dateTime(row.date),row.reference ?? "—",
-        <Link className="adm-link" href={pointPath({item:row.order_id})}>查看明细</Link>]}))} />
+        <RowAction href={pointPath({item:row.order_id})} label={"查看积分明细 "+row.code} />]}))} />
     <AdminPages view="points" params={{q:args.q,type,state,period:today ? "today" : undefined}} page={page} more={more} />
   </>;
 }

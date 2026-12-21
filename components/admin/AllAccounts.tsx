@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
 import { openManagedAccount } from "@/app/account-actions";
 import { AccountManagement } from "@/components/AccountManagement";
@@ -49,8 +50,8 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
           <p className="meta">{accountRoles[account.role]} · {dateTime(account.created_at)} 开通</p>
           <AccountManagement id={account.id} username={account.username} displayName={account.display_name}
             enabled={account.enabled} self={self} requiredName={account.role === "customer"} canIssueCode />
-          {account.role === "customer" && <Link className="adm-link" href={adminHref("customer-orders", { item: "new", customer: account.id })}>为该委托方发布订单</Link>}
-          {self && <Link className="adm-link" href="/?view=account">进入个人中心修改密码</Link>}
+          {account.role === "customer" && <Link className="button secondary" href={adminHref("customer-orders", { item: "new", customer: account.id })}>为该委托方发布订单</Link>}
+          {self && <Link className="button secondary" href="/?view=account">进入个人中心修改密码</Link>}
         </section>
       </div>
     </>;
@@ -71,7 +72,7 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
       rows={rows.map(row => ({ id: row.id, cells: [
         row.username, row.display_name ?? "—", accountRoles[row.role],
         <Status value={row.enabled ? "approved" : "cancelled"} label={row.enabled ? "已启用" : "已禁用"} />, dateTime(row.created_at),
-        <Link className="adm-link" href={managedAccountPath(row.id)}>管理账号</Link>,
+        <RowAction action="manage" href={managedAccountPath(row.id)} label={"管理账号 "+row.username} />,
       ] }))} />
     <AdminPages view="accounts" params={{ role, status: state }} page={page} more={more} />
   </section>;

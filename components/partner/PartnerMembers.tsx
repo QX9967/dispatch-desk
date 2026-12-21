@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,7 +53,7 @@ export async function PartnerMembers({ owner, args, page }: { owner: string; arg
         <FilterSelect name="stage" label="跟进事项" initial={f.stage} options={{ "": "全部成员", ...memberStages }} />
         <FilterSelect name="date" label="时间类型" initial={f.date} options={memberDateFields} />
         <FilterDates from={f.window.from} to={f.window.to} />
-        <div className="actions partner-filter-actions"><button className="button">筛选</button><a className="external" href={membersPath}>清空筛选</a></div>
+        <div className="actions partner-filter-actions"><button className="button">筛选</button><a className="button secondary" href={membersPath}>清空筛选</a></div>
       </form>
     </FilterTheme>
     <WindowError reversed={f.window.reversed} />
@@ -106,7 +107,7 @@ export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: s
       <PartnerTable label="正式验收记录" columns={["任务", "验收时间", "时长", "结果", "提成"]}
         rows={rows.map(order => ({ id: order.id, cells: [
           <div><strong>{order.title}</strong><p className="meta"><TaskNumbers code={order.code} orderId={order.id} /></p></div>, briefDate(order.date), order.seconds + " 秒",
-          <Status value={order.status} />, order.has_commission ? <Link className="external" href={channelPointPath(order.id, 0)}>计算明细</Link> : "—",
+          <Status value={order.status} />, order.has_commission ? <RowAction href={channelPointPath(order.id, 0)} label="查看计算明细" /> : "—",
         ] }))} empty="这个成员还没有带有效时长的正式任务验收记录。" />
       <PartnerPagination args={{ view: "members", member: member.id }} page={page} more={more} />
     </section>
@@ -126,13 +127,13 @@ export async function PartnerTraining({ owner, args, page }: { owner: string; ar
         <input type="hidden" name="view" value="training" />
         <label>搜索成员<input type="search" name="q" defaultValue={q} maxLength={60} placeholder="账号、名称或招募编号" /></label>
         <FilterSelect name="status" label="培训状态" initial={status} options={{ "": "全部状态", ...trainingStates }} />
-        <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="external" href={trainingPath}>清空筛选</Link></div>
+        <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="button secondary" href={trainingPath}>清空筛选</Link></div>
       </form>
     </FilterTheme>
     <PartnerTable label="成员培训进度" columns={["学员", "培训状态", "最近提交", "最近平台审核", "操作"]}
       rows={rows.map(member => ({ id: member.id, cells: [
         <MemberName member={member} />, <TrainingStatus value={member.training_status} />, briefDate(member.submitted_at), briefDate(member.reviewed_at),
-        <div className="actions"><Link className="external" href={trainingPath + "&member=" + member.id}>查看记录</Link>
+        <div className="actions"><RowAction href={trainingPath + "&member=" + member.id} label={"查看记录 "+member.username} />
           <CopyInvite path={learningPath(member.id)} label="学习链接" /></div>,
       ] }))} empty="没有符合当前条件的培训成员。" />
     <PartnerPagination args={args} page={page} more={more} />

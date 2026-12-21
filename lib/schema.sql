@@ -552,3 +552,87 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS net_point_hundredths integer GENERAT
 -- A first-order freeze replaces the deduction. Keep the order's exemption after thawing.
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS frozen_until timestamptz;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS first_freeze_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS review_screenshots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id uuid NOT NULL REFERENCES submissions(id),
+  position smallint NOT NULL CHECK (position BETWEEN 1 AND 9),
+  attachment_key uuid NOT NULL UNIQUE,
+  image_type text NOT NULL CHECK (image_type IN ('image/png','image/jpeg','image/webp')),
+  UNIQUE (submission_id,position)
+);
+
+-- Archived tasks retain their orders, assets and task numbers. Restoring never reopens claims.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS deleted_at timestamptz CHECK (deleted_at IS NULL OR NOT active);
+
+-- Settlement references are independent of operational records. No passwords,
+-- submission content, file locations or task instructions are copied here.
+CREATE TABLE IF NOT EXISTS ledger_members (
+  id uuid PRIMARY KEY, username text NOT NULL, created_at timestamptz NOT NULL, frozen_until timestamptz
+);
+CREATE TABLE IF NOT EXISTS ledger_channels (
+  owner_id uuid PRIMARY KEY, name text NOT NULL, wechat text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ledger_orders (
+  id uuid PRIMARY KEY, code text NOT NULL, title text NOT NULL, account_id uuid NOT NULL REFERENCES ledger_members(id),
+  duration_seconds integer, point_tenths integer, net_point_hundredths integer, resolved_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS retired_referrals (
+  account_id uuid PRIMARY KEY, owner_id uuid NOT NULL REFERENCES ledger_channels(owner_id), link_id uuid NOT NULL,
+  link_name text NOT NULL, joined_at timestamptz NOT NULL, rate_cents integer NOT NULL, approved_at timestamptz NOT NULL,
+  batch_id uuid REFERENCES recruiting_batches(id)
+);
+CREATE OR REPLACE VIEW ledger_referrals AS
+  SELECT r.account_id,l.owner_id,r.link_id,l.name AS link_name,a.created_at AS joined_at,r.rate_cents,r.approved_at,r.batch_id
+  FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id JOIN accounts a ON a.id=r.account_id
+  UNION ALL SELECT * FROM retired_referrals;
+
+CREATE OR REPLACE VIEW settlement_source AS
+  SELECT o.id,'WM–' || coalesce(t.display_number,upper(left(t.id::text,8))) AS code,o.title,o.account_id,
+    o.duration_seconds,o.point_tenths,o.net_point_hundredths,o.resolved_at
+  FROM orders o JOIN tasks t ON t.id=o.task_id;
+
+CREATE OR REPLACE FUNCTION keep_ledger_identity() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_TABLE_NAME='accounts' THEN
+    INSERT INTO ledger_members VALUES (NEW.id,NEW.username,NEW.created_at,NEW.frozen_until)
+    ON CONFLICT(id) DO UPDATE SET username=excluded.username,frozen_until=excluded.frozen_until;
+  ELSE
+    INSERT INTO ledger_channels VALUES (NEW.owner_id,NEW.name,NEW.wechat)
+    ON CONFLICT(owner_id) DO UPDATE SET name=excluded.name,wechat=excluded.wechat;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION keep_settlement_order() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.order_id IS NOT NULL THEN
+    INSERT INTO ledger_orders SELECT * FROM settlement_source WHERE id=NEW.order_id ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN NEW;
+END $$;
+
+DO $migration$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='accounts'::regclass AND tgname='ledger_identity') THEN
+    CREATE TRIGGER ledger_identity AFTER INSERT OR UPDATE OF username,frozen_until ON accounts
+      FOR EACH ROW EXECUTE FUNCTION keep_ledger_identity();
+    CREATE TRIGGER ledger_identity AFTER INSERT OR UPDATE OF name,wechat ON recruiting_channels
+      FOR EACH ROW EXECUTE FUNCTION keep_ledger_identity();
+    CREATE TRIGGER ledger_order BEFORE INSERT ON payouts FOR EACH ROW EXECUTE FUNCTION keep_settlement_order();
+    CREATE TRIGGER ledger_order BEFORE INSERT ON channel_acceptances FOR EACH ROW EXECUTE FUNCTION keep_settlement_order();
+
+    INSERT INTO ledger_members SELECT id,username,created_at,frozen_until FROM accounts;
+    INSERT INTO ledger_channels SELECT owner_id,name,wechat FROM recruiting_channels;
+    INSERT INTO ledger_orders SELECT * FROM settlement_source WHERE id IN
+      (SELECT order_id FROM payouts UNION SELECT order_id FROM channel_acceptances);
+    ALTER TABLE payouts DROP CONSTRAINT payouts_account_id_fkey, DROP CONSTRAINT payouts_order_id_fkey,
+      ADD FOREIGN KEY (account_id) REFERENCES ledger_members(id), ADD FOREIGN KEY (order_id) REFERENCES ledger_orders(id);
+    ALTER TABLE channel_acceptances DROP CONSTRAINT channel_acceptances_order_id_fkey, DROP CONSTRAINT channel_acceptances_owner_id_fkey,
+      ADD FOREIGN KEY (order_id) REFERENCES ledger_orders(id), ADD FOREIGN KEY (owner_id) REFERENCES ledger_channels(owner_id);
+    ALTER TABLE recruiting_batches DROP CONSTRAINT recruiting_batches_owner_id_fkey,
+      ADD FOREIGN KEY (owner_id) REFERENCES ledger_channels(owner_id);
+  END IF;
+END $migration$;
+
+CREATE TABLE IF NOT EXISTS pending_file_deletions (attachment_key uuid PRIMARY KEY);

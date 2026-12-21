@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileDown } from "lucide-react";
@@ -24,7 +25,7 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
     if (!ticket) notFound();
     const attachment = "/files/" + ticket.id + "?support=1";
     return <>
-      <Link className="external review-back" href={desk + "&status=" + active}>返回工单列表</Link>
+      <Link className="button secondary review-back" href={desk + "&status=" + active}>返回工单列表</Link>
       <div className="page-heading">
         <div><h1>{supportReference(ticket.id)}</h1><p>{dateTime(ticket.created_at)} · {ticket.username ?? "游客"}</p></div>
         <TicketStatus resolved={Boolean(ticket.resolved_at)} />
@@ -35,8 +36,8 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
           <p className="meta">联系方式 <strong>{ticket.contact}</strong></p>
           <p className="verbatim">{ticket.description}</p>
           {ticket.attachment_name && <>
-            <a className="external" href={attachment + "&preview=1"} target="_blank" rel="noreferrer">打开问题图片</a>
-            <a className="external" href={attachment}><FileDown size={16} aria-hidden="true" />{ticket.attachment_name}</a>
+            <a className="button secondary" href={attachment + "&preview=1"} target="_blank" rel="noreferrer">打开问题图片</a>
+            <a className="button secondary" href={attachment}><FileDown size={16} aria-hidden="true" />{ticket.attachment_name}</a>
           </>}
         </section>
         <section className="surface body-section">
@@ -61,11 +62,12 @@ export async function SupportTicketDesk({ item, status, page }: { item?: string;
       {filters.map(([key, title]) => <Link key={key} href={desk + "&status=" + key} className={key === active ? "button" : "button secondary"}
         aria-current={key === active ? "page" : undefined}>{title}</Link>)}
     </nav>
-    <PartnerTable label="帮助工单" columns={["工单编号", "类型", "问题", "提交人", "提交时间", "状态"]}
+    <PartnerTable label="帮助工单" columns={["工单编号", "类型", "问题", "提交人", "提交时间", "状态", "操作"]}
       rows={rows.map(row => ({ id: row.id, cells: [
-        <Link href={desk + "&status=" + active + "&item=" + row.id}>{supportReference(row.id)}</Link>, ticketCategories[row.category],
+        supportReference(row.id), ticketCategories[row.category],
         row.description.length > 76 ? row.description.slice(0, 76) + "…" : row.description, row.username ?? "游客",
         dateTime(row.created_at), <TicketStatus resolved={Boolean(row.resolved_at)} />,
+        <RowAction action={row.resolved_at ? "view" : "review"} href={desk + "&status=" + active + "&item=" + row.id} label={(row.resolved_at ? "查看工单 " : "处理工单 ")+supportReference(row.id)} />,
       ] }))} empty="当前没有符合条件的工单。" />
     <PartnerPagination href="/admin" args={{ view: "support", status: active }} page={page} more={more} />
   </>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReviewUpload } from "./ReviewUpload";
 import { Select } from "antd";
 import { useState } from "react";
 
@@ -45,6 +46,7 @@ export function ReviewFeedback({ revisionImpact, scored, training, overdue, disp
         value={note} onChange={event => setNote(event.target.value)}
         placeholder={modify ? "指出需要修改的时间点、问题和验收要求" : approve ? "填写审核反馈" : "请说明原因"} />
     </label>
+    <ReviewUpload enabled={modify} />
     <div className="actions">{training && approve ? <>
       <button className="button" name="decision" value="basic">通过并定为基础</button>
       <button className="button secondary" name="decision" value="pro">通过并定为进阶</button>

@@ -89,7 +89,7 @@ export async function startChannelBatch(_: Result, data: FormData) {
     const actor = await requireAdmin();
     const owner = id(data);
     const batchId = await (await db()).transaction(async tx => {
-      const channel = await first<{ wechat: string }>(tx, "SELECT wechat FROM recruiting_channels WHERE owner_id=$1 FOR UPDATE", [owner]);
+      const channel = await first<{ wechat: string }>(tx, "SELECT wechat FROM ledger_channels WHERE owner_id=$1 FOR UPDATE", [owner]);
       if (!channel) throw new InputError("渠道不存在");
       if (await first(tx, "SELECT id FROM recruiting_batches WHERE owner_id=$1 AND paid_at IS NULL", [owner])) {
         throw new InputError("已有待确认的微信批次，请先查账并完成该批次");
@@ -99,7 +99,8 @@ export async function startChannelBatch(_: Result, data: FormData) {
       if (!batch) throw new Error("Channel batch insert returned no row");
       const assigned = await first(tx, `UPDATE recruiting_referrals r SET batch_id=$1 FROM recruiting_links l
         WHERE l.id=r.link_id AND l.owner_id=$2 AND r.rate_cents>0 AND r.approved_at IS NOT NULL AND r.batch_id IS NULL RETURNING r.account_id`, [batch.id, owner]);
-      if (!assigned) throw new InputError("当前没有可纳入批次的招募费用");
+      const archived = await first(tx, "UPDATE retired_referrals SET batch_id=$1 WHERE owner_id=$2 AND batch_id IS NULL RETURNING account_id", [batch.id,owner]);
+      if (!assigned && !archived) throw new InputError("当前没有可纳入批次的招募费用");
       return batch.id;
     });
     return `${channelLedger}&batch=${batchId}&done=started`;
@@ -114,7 +115,7 @@ export async function confirmChannelBatch(_: Result, data: FormData) {
     const paidAt = data.get("paid_at") ? shanghaiDate(data, "paid_at", "实际付款时间") : null;
     const status = await (await db()).transaction(async tx => {
       const row = await first<{ handled_by: string; paid_at: Date | null; earliest_paid_at: Date }>(tx, `SELECT b.handled_by,b.paid_at,
-        (SELECT date_trunc('minute',max(r.approved_at)) FROM recruiting_referrals r WHERE r.batch_id=b.id) AS earliest_paid_at
+        (SELECT date_trunc('minute',max(r.approved_at)) FROM ledger_referrals r WHERE r.batch_id=b.id) AS earliest_paid_at
         FROM recruiting_batches b WHERE b.id=$1 FOR UPDATE`, [batch]);
       if (!row || row.handled_by !== actor.id || row.paid_at) throw new InputError("请由该批次的经办人确认未结清的批次");
       if (paidAt && (new Date(paidAt) < new Date(row.earliest_paid_at) || new Date(paidAt) > new Date())) {

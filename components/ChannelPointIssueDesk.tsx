@@ -24,7 +24,7 @@ export async function ChannelPointIssueDesk({ args, page }: { args: QueryArgs; p
         <NumberField value={args.q} />
         <FilterSelect name="type" label="流水类型" initial={kind} options={{ "": "全部类型", commission: "任务提成", reward: "达标奖励" }} />
         <FilterDates from={window.from} to={window.to} />
-        <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="external" href={ledger}>清空筛选</Link></div>
+        <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="button secondary" href={ledger}>清空筛选</Link></div>
       </form>
     </FilterTheme>
     <WindowError reversed={window.reversed} />

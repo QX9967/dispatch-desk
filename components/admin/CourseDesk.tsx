@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
 import { BookOpen, FilePenLine } from "lucide-react";
 import { publishCourseDraft, saveCourseDraft } from "@/app/platform-course-actions";
@@ -119,7 +120,7 @@ export async function CourseDesk({ item, page }: { item?: string; page: number }
     <section className="adm-section"><div className="adm-section-title"><h2>版本记录</h2></div>
       <AdminTable label="课程版本" empty="暂无课程版本。" columns={["版本","发布内容","发布人","发布时间","操作"]}
         rows={rows.map(row => ({id:String(row.version),cells:["V"+row.version,row.note,row.publisher ?? "系统",dateTime(row.published_at),
-          <Link className="adm-link" href={coursePath(String(row.version))}>预览</Link>]}))} />
+          <RowAction href={coursePath(String(row.version))} label={"预览课程 V"+row.version} />]}))} />
       <AdminPages view="training" params={{}} page={page} more={more} />
     </section>
   </>;

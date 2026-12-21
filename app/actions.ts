@@ -14,6 +14,7 @@ import { liveCourse } from "@/lib/platform-course";
 import { activeReferral, learningPath, registrationPath } from "@/lib/recruiting";
 import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
 import { archiveIssue, archiveError } from "@/lib/delivery-archive";
+import { reviewWithScreenshots } from "@/lib/review-screenshots";
 import { dateTime } from "@/lib/records";
 import { applyOrderDecision, isOrderDecision, lockClaimMember } from "@/lib/order-decision";
 import { taskSeconds, videoDurationMs } from "@/lib/task-video";
@@ -100,7 +101,7 @@ export async function reviewTraining(_: Result, data: FormData) {
     const decision = data.get("decision");
     if (!["basic", "pro", "revise", "invalid"].includes(String(decision))) throw new InputError("请选择审核结果");
     const approved = decision === "basic" || decision === "pro";
-    await (await db()).transaction(async (tx) => {
+    await reviewWithScreenshots(data, decision, async (tx) => {
       await tx.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [accountId]);
       const training = await first<{ status: string }>(tx, "SELECT status FROM training WHERE account_id=$1", [accountId]);
       if (training?.status !== "pending") throw new InputError("这份试做已经处理");
@@ -130,6 +131,7 @@ export async function reviewTraining(_: Result, data: FormData) {
           first_submitted_at=CASE WHEN $2 AND first_submitted_at=(SELECT created_at FROM submissions WHERE id=$3)
           THEN NULL ELSE first_submitted_at END WHERE account_id=$1`, [accountId, decision === "invalid", latest.id]);
       }
+      return latest.id;
     });
     return `/admin/review/${accountId}?source=training&done=reviewed`;
   });
@@ -156,6 +158,7 @@ export async function saveTask(_: Result, data: FormData) {
     if (selectedOrder && !uuid(selectedOrder)) throw new InputError("请选择有效的委托方订单");
     const intent = data.get("intent");
     const tiers = (Object.keys(taskTiers) as TaskTier[]).filter(tier => data.getAll("eligible_tiers").includes(tier));
+    if (intent !== "draft" && !tiers.length) throw new InputError("发布前至少选择一种领取资格");
     const title = field(data,"title","任务标题",100);
     const requirements = field(data,"requirements","任务要求",3000);
     const capacity = integer(data,"capacity","名额",1,10000);
@@ -169,7 +172,7 @@ export async function saveTask(_: Result, data: FormData) {
     const stored: string[] = [];
     const result = await sql.transaction(async tx => {
       const current = taskId ? await first<TaskTerms & { customer_order_id: string | null; is_draft: boolean; active: boolean; preview_url: string | null; material_url: string | null; video_duration_ms: number | null; claim_until: Date; claim_hours: number; capacity: number }>(tx,
-        "SELECT * FROM tasks WHERE id=$1 FOR UPDATE",[taskId]) : undefined;
+        "SELECT * FROM tasks WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",[taskId]) : undefined;
       if (taskId && !current) throw new InputError("任务不存在");
       const previousOrder = current?.customer_order_id ?? null;
       const customerOrder = selectedOrder === null ? previousOrder : selectedOrder || null;
@@ -186,7 +189,6 @@ export async function saveTask(_: Result, data: FormData) {
       if (intent === "draft" && current && !current.is_draft) throw new InputError("已发布的任务请通过下架处理");
       const draft = (!current || current.is_draft) && intent === "draft";
       const active = !draft && (!current || current.is_draft || current.active);
-      if (!draft && !tiers.length) throw new InputError("发布前至少选择一种领取资格");
       const published = current && !current.is_draft;
       const claimHours = published ? current.claim_hours : integer(data, "claim_hours", "领取时限", 1, 720);
       const editedClaim = published ? shanghaiDate(data,"claim_until","领取截止") : null;
@@ -241,7 +243,7 @@ export async function setTaskAvailability(_: Result, data: FormData) {
     const enable = data.get("enable") === "yes";
     await (await db()).transaction(async tx => {
       const row = await first<{ title: string }>(tx,`UPDATE tasks SET active=$1
-        WHERE id=$2 AND NOT is_draft AND (NOT $1 OR claim_until>now()) RETURNING title`,[enable,task]);
+        WHERE id=$2 AND deleted_at IS NULL AND NOT is_draft AND (NOT $1 OR claim_until>now()) RETURNING title`,[enable,task]);
       if (!row) throw new InputError("任务不存在、尚未发布或领取已截止");
       await scheduleUnclaimed(tx, task);
       await auditPlatform(tx,actor.id,enable ? "上架任务" : "下架任务",task,row.title);
@@ -250,17 +252,27 @@ export async function setTaskAvailability(_: Result, data: FormData) {
   });
 }
 
-export async function deleteTaskDraft(_: Result, data: FormData) {
+export async function manageTaskDeletion(_: Result, data: FormData) {
   return run(async () => {
     const actor = await requireAdmin();
-    const task = id(data);
+    const operation = data.get("operation");
+    if (operation !== "delete" && operation !== "restore" && operation !== "delete-draft") throw new InputError("无效操作");
+    const ids = [...new Set(data.getAll("id"))];
+    if (!ids.length || ids.length > 40 || !ids.every(uuid)) throw new InputError("请从当前页选择需要处理的任务");
+    const restore = operation === "restore";
     await (await db()).transaction(async tx => {
-      const row = await first<{ title: string }>(tx, `DELETE FROM tasks t WHERE t.id=$1 AND t.is_draft
-        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.task_id=t.id) RETURNING title`, [task]);
-      if (!row) throw new InputError("仅可删除尚未发布且没有领取记录的任务草稿");
-      await auditPlatform(tx, actor.id, "删除任务草稿", task, row.title);
+      const { rows } = await tx.query<{ id: string; title: string }>(`
+        SELECT id,title FROM tasks WHERE id=ANY($1::uuid[]) AND (deleted_at IS NOT NULL)=$2
+          AND (NOT $3 OR is_draft) ORDER BY id FOR UPDATE`, [ids,restore,operation === "delete-draft"]);
+      if (rows.length !== ids.length) throw new InputError("任务状态已变更，本次未处理任何任务，请刷新后重试");
+      await tx.query(`UPDATE tasks SET active=false,deleted_at=CASE WHEN $2 THEN NULL ELSE now() END
+        WHERE id=ANY($1::uuid[])`, [ids,restore]);
+      for (const row of rows) {
+        if (!restore) await finishNotices(tx,row.id,"unclaimed");
+        await auditPlatform(tx,actor.id,restore ? "恢复任务" : "软删除任务",row.id,row.title);
+      }
     });
-    return "/admin?view=tasks&status=draft&done=draft-deleted";
+    return "/admin?view=tasks&done=" + (restore ? "tasks-restored" : "tasks-deleted");
   });
 }
 
@@ -273,7 +285,7 @@ export async function claimTask(_: Result, data: FormData) {
       const member = await lockClaimMember(tx, account.id);
       if (!member?.tier) throw new InputError("通过试做审核后即可接单");
       const row = await first<TaskTerms & { active: boolean; is_draft: boolean; open: boolean; capacity: number }>(
-        tx, "SELECT *,claim_until>clock_timestamp() AS open FROM tasks WHERE id=$1 FOR UPDATE", [task]);
+        tx, "SELECT *,claim_until>clock_timestamp() AS open FROM tasks WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [task]);
       if (!row) throw new InputError("任务不存在");
       const existing = await first<{ id: string }>(tx, "SELECT id FROM orders WHERE task_id=$1 AND account_id=$2 AND status<>'expired'", [task, account.id]);
       if (existing) return existing;
@@ -353,7 +365,7 @@ export async function reviewOrder(_: Result, data: FormData) {
     const revision = decision === "revise" ? "revise" : null;
     if (!isOrderDecision(decision)) throw new InputError("审核结果无效");
     const note = field(data, "note", "处理说明", 1000, decision === "approved");
-    await (await db()).transaction(async (tx) => {
+    await reviewWithScreenshots(data, decision, async (tx) => {
       const row = await first<{ status: string; resolved_by: string | null; account_id: string; amount_cents: number; duration_seconds: number | null; overdue: boolean }>(
         tx, `SELECT status,resolved_by,account_id,amount_cents,duration_seconds,coalesce(rework_until,due_at)<=clock_timestamp() AS overdue
           FROM orders WHERE id=$1 FOR UPDATE`, [order]);
@@ -394,6 +406,7 @@ export async function reviewOrder(_: Result, data: FormData) {
         await tx.query("INSERT INTO payouts(account_id,order_id,amount_cents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
           [row.account_id, order, row.amount_cents]);
       }
+      return submission;
     });
     const source = data.get("source");
     return `/admin/review/${order}?${source === "delivery" || source === "appeal" || source === "overdue" ? "source="+source+"&" : ""}done=reviewed`;
@@ -409,7 +422,7 @@ export async function handlePayout(_: Result, data: FormData) {
     await (await db()).transaction(async tx => {
       const recipient = await first<{frozen_until: Date | null}>(tx, `
         SELECT CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until
-        FROM accounts a JOIN payouts p ON p.account_id=a.id WHERE p.id=$1 FOR NO KEY UPDATE OF a`, [payout]);
+        FROM ledger_members a JOIN payouts p ON p.account_id=a.id WHERE p.id=$1 FOR NO KEY UPDATE OF a`, [payout]);
       if (!recipient) throw new InputError("找不到此笔兑换");
       if (recipient.frozen_until) throw new InputError(`账户已冻结，${dateTime(recipient.frozen_until)}（北京时间）自动解冻后可办理兑换。`);
       if (paid && reference) {

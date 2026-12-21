@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
 import { saveCustomerOrder } from "@/app/customer-order-actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -22,10 +23,10 @@ async function OrderTasks({ order }: { order: string }) {
   const tasks = await linkedTasks(order, null);
   return <section className="adm-section">
     <div className="adm-section-title"><h2>制作任务</h2></div>
-    <AdminTable label="关联的制作任务" columns={["任务编号", "任务名称", "制作进度"]} empty="尚未关联制作任务。可在新建或编辑任务时选择此订单。"
+    <AdminTable label="关联的制作任务" columns={["任务编号", "任务名称", "制作进度","操作"]} empty="尚未关联制作任务。可在新建或编辑任务时选择此订单。"
       rows={tasks.map(task => ({ id: task.id, cells: [
         task.code,
-        <Link className="adm-link" href={adminHref("tasks", { item: task.id })}>{task.title}</Link>, task.progress,
+        task.title, task.progress, <RowAction href={adminHref("tasks", { item: task.id })} label={"查看任务 "+task.title} />,
       ] }))} />
   </section>;
 }
@@ -81,7 +82,7 @@ export async function CustomerOrderDesk({ args, page }: { args: AdminArgs; page:
       rows={rows.map(order => ({ id: order.id, cells: [
         <div><strong>{order.title}</strong><p className="meta">{order.reference ?? orderNumber(order.id)}</p></div>,
         order.customer_name, order.task_count + " 项", <CustomerOrderStatus status={order.status} />, dateTime(order.updated_at),
-        <Link className="adm-link" href={adminHref(desk, { item: order.id })}>管理订单</Link>,
+        <RowAction action="manage" href={adminHref(desk, { item: order.id })} label={"管理订单 "+order.title} />,
         <OrderStatusForm key={order.status} id={order.id} completed={order.status === "completed"} />,
       ] }))} />
     <AdminPages view={desk} params={{ status }} page={page} more={more} />

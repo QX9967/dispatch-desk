@@ -15,7 +15,7 @@ export type CustomerOrder = {
 type PlatformOrder = CustomerOrder & { customer_id: string; customer_name: string; updated_at: Date; self_submitted: boolean };
 
 const fields = "o.id,o.title,o.reference,o.status,o.created_at,o.instructions,o.material_url";
-const customerFields = `${fields},(SELECT count(*)::int FROM tasks WHERE customer_order_id=o.id AND NOT is_draft) AS task_count`;
+const customerFields = `${fields},(SELECT count(*)::int FROM tasks WHERE customer_order_id=o.id AND deleted_at IS NULL AND NOT is_draft) AS task_count`;
 const orders = `SELECT ${fields},o.updated_at,o.self_submitted,a.id AS customer_id,coalesce(a.display_name,a.username) AS customer_name,
     (SELECT count(*)::int FROM tasks WHERE customer_order_id=o.id) AS task_count
   FROM customer_orders o JOIN accounts a ON a.id=o.customer_id`;
@@ -37,6 +37,7 @@ type TaskSummary = { id: string; title: string; code: string };
 export async function linkedTasks(order: string, customer: string | null) {
   return (await (await db()).query<TaskSummary & { progress: string }>(`
     SELECT t.id,t.title,${taskCodeSql} AS code,CASE
+      WHEN t.deleted_at IS NOT NULL THEN '已删除'
       WHEN t.is_draft THEN '草稿'
       WHEN stats.approved >= t.capacity THEN '已验收'
       WHEN stats.working > 0 THEN '制作中'
@@ -54,7 +55,7 @@ export async function linkedTasks(order: string, customer: string | null) {
       FROM orders WHERE task_id=t.id
         AND NOT (duration_seconds IS NOT NULL AND status IN ('inspection','claimed') AND due_at<=now())
     ) stats
-    WHERE c.id=$1 AND ($2::uuid IS NULL OR (c.customer_id=$2 AND NOT t.is_draft))
+    WHERE c.id=$1 AND ($2::uuid IS NULL OR (c.customer_id=$2 AND NOT t.is_draft AND t.deleted_at IS NULL))
     ORDER BY t.created_at DESC,t.id`, [order, customer])).rows;
 }
 

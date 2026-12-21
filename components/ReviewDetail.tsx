@@ -19,7 +19,7 @@ import "./review.css";
 
 export function ReviewBackLink({ source }: { source?: string }) {
   const filter = source && Object.hasOwn(queueTypes,source) ? "&type="+source : "";
-  return <Link className="external review-back" href={"/admin?view=review"+filter}><ArrowLeft size={16} aria-hidden="true" />返回审核列表</Link>;
+  return <Link className="button secondary review-back" href={"/admin?view=review"+filter}><ArrowLeft size={16} aria-hidden="true" />返回审核列表</Link>;
 }
 
 function ReviewDecision({ item, submission, score, source, remaining, revisionCount, firstAtZero }: {

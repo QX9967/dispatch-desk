@@ -11,7 +11,7 @@ import { PartnerTable } from "./partner/PartnerPrimitives";
 
 function SubLinkForm({ link, back, cash }: { link?: RecruitingLink; back: string; cash: boolean }) {
   return <section className="surface body-section">
-    <div className="row-head"><h2>{link ? "编辑招募链接" : "新建招募链接"}</h2><Link className="external" href={back}>返回</Link></div>
+    <div className="row-head"><h2>{link ? "编辑招募链接" : "新建招募链接"}</h2><Link className="button secondary" href={back}>返回</Link></div>
     <ActionForm action={saveSubLink}>
       {link && <input type="hidden" name="id" value={link.id} />}
       <div className="form-grid">
@@ -65,11 +65,11 @@ export async function PartnerDesk({ owner, name, active, cash, linkId, edit, pag
               {cash && item.cost_cap_cents !== null && <p className="meta">单人成本上限 {money(item.cost_cap_cents)}</p>}</div>,
             item.registered + " 人", item.approved + " 人",
             <div className="actions"><InviteActions link={item} />
-              {item.cost_cap_cents !== null && <Link className="external" href={path + "&edit=yes"}>编辑</Link>}</div>,
+              {item.cost_cap_cents !== null && <Link className="button secondary" href={path + "&edit=yes"}>编辑</Link>}</div>,
           ] };
         })} />
       <div id="recruiting-records">
-        {link && <div className="row-head"><strong>{link.name}</strong><Link className="external" href={recruiting + "#recruiting-records"}>清除链接筛选</Link></div>}
+        {link && <div className="row-head"><strong>{link.name}</strong><Link className="button secondary" href={recruiting + "#recruiting-records"}>清除链接筛选</Link></div>}
         <ReferralList records={records} more={more} page={page} href={href} />
       </div>
     </div>

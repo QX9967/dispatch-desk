@@ -1,3 +1,4 @@
+import { ReviewScreenshots } from "@/components/ReviewScreenshots";
 import { FileDown, ExternalLink, Inbox } from "lucide-react";
 import { dateTime, type Submission } from "@/lib/records";
 import { trainingDecisionLabels, trainingScoreFields } from "@/lib/training-scores";
@@ -38,6 +39,7 @@ export function SubmissionHistory({ records }: { records: Submission[] }) {
       {record.worker_note && <p className="verbatim">{record.worker_note}</p>}
       {record.reviewed_at && <p className="meta">审核时间 <time>{dateTime(record.reviewed_at)}</time></p>}
       {(record.reviewer || record.review_note) && <p>{record.reviewer && <span className="muted">{record.reviewer}　</span>}{record.review_note || "审核已记录"}</p>}
+      <ReviewScreenshots ids={record.screenshots} />
       {record.training_scores && <TrainingScoreSummary scores={record.training_scores} />}
     </div>)}
   </div>;

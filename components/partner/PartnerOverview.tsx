@@ -63,7 +63,7 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
         <div className="partner-mobile-rules"><ChannelRules bands={bands} /></div>
       </section>
       <section className="wb-panel partner-overview-points">
-        <div className="row-head"><h2>渠道积分</h2><Link className="external" href="/partner?view=points">查看流水</Link></div>
+        <div className="row-head"><h2>渠道积分</h2><Link className="button secondary" href="/partner?view=points">查看流水</Link></div>
         <Link className="partner-pending" href="/partner?view=points&state=pending"><span>当前待兑换</span><strong>{pointLabel(summary.pending)}</strong></Link>
         <div className="partner-point-totals">
           <Link href="/partner?view=points&type=commission"><span>累计任务提成</span><strong>{pointLabel(summary.commission)}</strong></Link>
@@ -86,7 +86,7 @@ export async function PartnerOverview({ owner, name, active, bands, period }: {
         <Link key={item.status} href={"/partner?view=members&stage=" + item.status}><span>{item.label}</span><strong>{item.value} 人</strong></Link>)}</div>
     </section>
     <section className="wb-section">
-      <div className="wb-section-head"><h2>最近贡献</h2><Link className="external" href="/partner?view=points&type=commission">查看全部</Link></div>
+      <div className="wb-section-head"><h2>最近贡献</h2><Link className="button secondary" href="/partner?view=points&type=commission">查看全部</Link></div>
       <PartnerTable label="最近贡献" columns={["验收时间", "贡献学员", "正式任务", "达标秒数", "任务提成"]}
         rows={rows.map(row => ({ id: row.order_id, cells: [
           briefDate(row.accepted_at), <Link href={"/partner?view=members&member=" + row.account_id}>{row.username}</Link>,

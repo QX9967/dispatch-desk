@@ -79,7 +79,7 @@ export async function operationsStats() {
       (SELECT count(*)::int FROM orders WHERE status IN ('inspection','claimed','material_review','pending','rework','disputed')) AS in_flight,
       (SELECT coalesce(sum(duration_seconds),0)::double precision FROM orders WHERE status='approved'
         AND resolved_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai') AS today,
-      ((SELECT coalesce(sum(o.net_point_hundredths),0)::double precision/10 FROM payouts p JOIN orders o ON o.id=p.order_id WHERE p.status<>'paid')
+      ((SELECT coalesce(sum(o.net_point_hundredths),0)::double precision/10 FROM payouts p JOIN ledger_orders o ON o.id=p.order_id WHERE p.status<>'paid')
       + (SELECT coalesce(sum(point_tenths),0) FROM channel_point_entries WHERE issued_at IS NULL))::double precision AS points`))!;
 }
 

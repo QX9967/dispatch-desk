@@ -1,3 +1,4 @@
+import { ReviewScreenshots } from "@/components/ReviewScreenshots";
 import { NumberSearch } from "@/components/NumberSearch";
 import { matchesNumber, numberKey } from "@/lib/number-search";
 import { TaskNumbers } from "@/components/TaskNumbers";
@@ -78,6 +79,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
             {open && <span>剩余时间 <Countdown key={String(deadline)} deadline={+new Date(deadline)} initial={+new Date(deadline) - now} /></span>}
           </div>}
           <p className="verbatim">{order.resolution}</p>
+          {order.status === "rework" && <ReviewScreenshots ids={records[0]?.screenshots} />}
           {order.status === "rework" && <small>{deadlineLabel} {dateTime(deadline)}（北京时间）</small>}
         </div>}
         {order.appeal_note && <div className="notice info"><strong>申诉说明</strong><p className="verbatim">{order.appeal_note}</p></div>}

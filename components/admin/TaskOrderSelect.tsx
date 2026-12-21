@@ -21,6 +21,6 @@ export function TaskOrderSelect({ orders, initial }: {
       ]} />
       <input type="hidden" name="customer_order_id" value={selected} />
     </div>
-    {order && <a className="adm-link" href={"/admin?view=customer-orders&item=" + order.id} target="_blank" rel="noreferrer">查看委托要求与素材 ↗</a>}
+    {order && <a className="button secondary" href={"/admin?view=customer-orders&item=" + order.id} target="_blank" rel="noreferrer">查看委托要求与素材 ↗</a>}
   </>;
 }

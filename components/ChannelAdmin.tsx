@@ -15,7 +15,7 @@ function ChannelForm({ channel }: { channel?: Channel }) {
   return <section className="surface body-section">
     <div className="row-head"><h2>{channel ? "编辑渠道" : "开通渠道"}</h2><div className="actions">
       {channel && <Link className="button secondary" href={managedAccountPath(channel.owner_id)}>管理账号</Link>}
-      <Link className="external" href="/admin?view=channels">返回列表</Link>
+      <Link className="button secondary" href="/admin?view=channels">返回列表</Link>
     </div></div>
     <ActionForm action={saveChannel}>
       {channel ? <input type="hidden" name="id" value={channel.owner_id} /> : <div className="form-grid">

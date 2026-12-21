@@ -1,7 +1,9 @@
+import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import Link from "next/link";
-import { Film, Plus } from "lucide-react";
-import { deleteTaskDraft, saveTask, setTaskAvailability } from "@/app/actions";
+import { Film, Plus, Trash2 } from "lucide-react";
+import { manageTaskDeletion, saveTask, setTaskAvailability } from "@/app/actions";
+import { BatchSelection, RowCheck } from "./BatchSelection";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { TaskScheduleFields } from "@/components/TaskDeadlineFields";
@@ -19,8 +21,9 @@ import { TaskSettlementFields } from "./TaskSettlementFields";
 import { adminHref } from "./AdminShell";
 import { AdminFilters, AdminHeading, AdminPages, AdminTable, Back, type AdminArgs } from "./AdminPrimitives";
 
-const states = { draft:"草稿", live:"开放领取", claimed:"交付中", paused:"已下架", closed:"已结束" } as const;
+const states = { draft:"草稿", live:"开放领取", claimed:"交付中", paused:"已下架", closed:"已结束", deleted:"已删除" } as const;
 function taskState(task: Task) {
+  if (task.deleted_at) return "deleted";
   if (task.is_draft) return "draft";
   if (task.in_progress && (!task.active || task.remaining <= 0 || new Date(task.claim_until) <= new Date())) return "claimed";
   if (!task.active) return "paused";
@@ -32,7 +35,8 @@ const taskPath = (item?: string, edit?: string) => adminHref("tasks",{item,edit}
 const video = (url: string) => /\.mp4(?:[?#]|$)/i.test(url);
 
 function DeleteDraft({ task }: { task: Task }) {
-  return <ActionForm action={deleteTaskDraft} confirm={`确认删除草稿「${task.title}」？删除后无法恢复。`}>
+  return <ActionForm action={manageTaskDeletion} confirm={`确认将草稿「${task.title}」移至「已删除」？可随时恢复。`}>
+    <input type="hidden" name="operation" value="delete-draft" />
     <input type="hidden" name="id" value={task.id} />
     <button className="button secondary">删除草稿</button>
   </ActionForm>;
@@ -50,7 +54,10 @@ async function TaskEditor({ task }: { task?: Task }) {
   return <>
     <Back href={taskPath(task?.id)}>{task ? "返回任务详情" : "返回任务列表"}</Back>
     <AdminHeading title={task ? "编辑任务" : "新建任务"}>{task?.is_draft && <DeleteDraft task={task} />}</AdminHeading>
-    <TaskEditorPreview key={task?.id ?? "new"} initial={{title:task?.title ?? "",videoMs:task?.video_duration_ms ?? (task?.duration_seconds ? task.duration_seconds * 1000 : null),
+    <TaskEditorPreview key={task?.id ?? "new"} initial={{
+      claimed: task ? task.capacity - task.remaining : 0,
+      claimUntil: task && !task.is_draft ? dateTime(task.claim_until) : undefined,
+      title:task?.title ?? "",videoMs:task?.video_duration_ms ?? (task?.duration_seconds ? task.duration_seconds * 1000 : null),
       video:task?.preview_url ?? null,archive:task?.material_url ?? null}}>
         <ActionForm key={task?.id ?? "new"} action={saveTask} className="work-form adm-task-form">
           {task && <input type="hidden" name="id" value={task.id} />}
@@ -58,7 +65,7 @@ async function TaskEditor({ task }: { task?: Task }) {
           <label>任务标题<input name="title" required maxLength={100} defaultValue={task?.title} /></label>
           <TaskOrderSelect orders={orders} initial={task?.customer_order_id ?? ""} />
           <label>执行要求与验收标准<textarea name="requirements" required maxLength={3000} rows={4} defaultValue={task?.requirements} /></label>
-          <TaskSettlementFields initialTiers={task ? taskEligibleTiers(task) : []} />
+          <TaskSettlementFields initialTiers={task ? taskEligibleTiers(task) : ["basic"]} />
           {task && taskSettlement(task) !== "points" && <p className="notice warning">保存后，新领取的订单将按纯积分结算，已领取订单不变。</p>}
           <TaskScheduleFields capacity={task?.capacity ?? 1} claimHours={task?.claim_hours ?? 6}
             claimUntil={task && !task.is_draft ? dateTime(task.claim_until) : undefined} deliveryHours={task?.delivery_hours ?? 12} />
@@ -84,13 +91,17 @@ async function TaskDetail({ task }: { task: Task }) {
     "SELECT o.id,a.username,o.status,o.created_at FROM orders o JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC LIMIT 100",
     [task.id])).rows;
   return <>
-    <Back href={taskPath()} />
+    <Back href={task.deleted_at ? adminHref("tasks",{status:"deleted"}) : taskPath()} />
     <AdminHeading title={task.title} summary={"任务编号 " + task.code}>
       <Status value={state === "live" ? "approved" : "pending"} label={states[state]} />
-      <Link className="button" href={taskPath(task.id,"yes")}>{task.is_draft ? "编辑与发布" : "编辑任务"}</Link>
-      {task.is_draft && <DeleteDraft task={task} />}
+      {task.deleted_at ? <ActionForm action={manageTaskDeletion} confirm="确认恢复此任务？恢复后不会自动开放领取。">
+        <input type="hidden" name="operation" value="restore" />
+        <input type="hidden" name="id" value={task.id} />
+        <button className="button">恢复任务</button>
+      </ActionForm> : <Link className="button" href={taskPath(task.id,"yes")}>{task.is_draft ? "编辑与发布" : "编辑任务"}</Link>}
+      {!task.deleted_at && task.is_draft && <DeleteDraft task={task} />}
       {state === "live" && <Link className="button secondary" href={"/?view=tasks&item="+task.id}>在接单端查看</Link>}
-      {!task.is_draft && (task.active || new Date(task.claim_until) > new Date()) && <ActionForm action={setTaskAvailability}>
+      {!task.deleted_at && !task.is_draft && (task.active || new Date(task.claim_until) > new Date()) && <ActionForm action={setTaskAvailability}>
         <input type="hidden" name="id" value={task.id} /><input type="hidden" name="enable" value={task.active ? "no" : "yes"} />
         <button className="button secondary">{task.active ? "下架任务" : "恢复领取"}</button>
       </ActionForm>}
@@ -98,14 +109,14 @@ async function TaskDetail({ task }: { task: Task }) {
     <div className="adm-grid"><div className="adm-column">
       {order && <article className="surface adm-card">
         <h2>关联委托方订单</h2>
-        <Link className="adm-link" href={adminHref("customer-orders", { item: order.id })}>
+        <Link className="button secondary" href={adminHref("customer-orders", { item: order.id })}>
           {order.customer_name} · {order.reference ?? orderNumber(order.id)} · {order.title}
         </Link>
       </article>}
       <article className="surface adm-card"><h2>任务要求</h2><p className="verbatim">{task.requirements}</p></article>
       <section className="adm-section"><div className="adm-section-title"><h2>领取记录</h2></div>
-        <AdminTable label="领取记录" empty="当前无人领取。" columns={["领取编号","成员","状态","领取时间"]}
-          rows={orders.map(order => ({id:order.id,cells:[<Link className="adm-link" href={"/admin/review/"+order.id}>{orderNumber(order.id)}</Link>,order.username,<Status value={order.status} />,dateTime(order.created_at)]}))} />
+        <AdminTable label="领取记录" empty="当前无人领取。" columns={["领取编号","成员","状态","领取时间","操作"]}
+          rows={orders.map(order => ({id:order.id,cells:[orderNumber(order.id),order.username,<Status value={order.status} />,dateTime(order.created_at),<RowAction href={"/admin/review/"+order.id} label={"查看领取记录 "+orderNumber(order.id)} />]}))} />
       </section>
     </div><div className="adm-column">
       <section className="surface adm-card"><h2>任务素材</h2><TaskMedia url={task.preview_url} title={task.title} />{task.material_url && <External url={task.material_url}>获取任务素材</External>}</section>
@@ -127,24 +138,29 @@ export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }
   if (uuid(args.item)) {
     const [task] = await taskList(null,true,args.item);
     if (!task) return <><Back href={taskPath()} /><Empty>任务不存在。</Empty></>;
-    return args.edit === "yes" ? <TaskEditor task={task} /> : <TaskDetail task={task} />;
+    return args.edit === "yes" && !task.deleted_at ? <TaskEditor task={task} /> : <TaskDetail task={task} />;
   }
   const status = typeof args.status === "string" && Object.hasOwn(states,args.status) ? args.status : "";
   const { rows:tasks, more } = await platformTaskPage(status,page, args.q);
   return <>
-    <AdminHeading title="任务管理" summary="创建草稿、发布任务并查看交付进度。"><Link className="button" href={taskPath("new")}><Plus size={17} aria-hidden="true" />新建任务</Link></AdminHeading>
+    <AdminHeading title={status === "deleted" ? "已删除任务" : "任务管理"}
+      summary={status === "deleted" ? "恢复后不会自动开放领取，已有订单不受影响。" : "创建草稿、发布任务并查看交付进度。"}>
+      {status === "deleted" ? <Link className="button secondary" href={taskPath()}>返回任务列表</Link> :
+        <Link className="button secondary" href={adminHref("tasks",{status:"deleted"})}><Trash2 size={16} aria-hidden="true" />已删除</Link>}
+      <Link className="button" href={taskPath("new")}><Plus size={17} aria-hidden="true" />新建任务</Link>
+    </AdminHeading>
     <FilterTheme><AdminFilters view="tasks">
       <NumberField value={args.q} />
       <FilterSelect name="status" label="任务状态" initial={status} options={{"":"全部状态",...states}} />
     </AdminFilters></FilterTheme>
-    <AdminTable label="任务列表" empty="没有符合条件的任务。" columns={["任务编号", "任务名称", "状态", "时长", "剩余名额", "领取截止", "操作"]}
-      rows={tasks.map(task => ({id:task.id,cells:[task.code,<strong>{task.title}</strong>,
+    <BatchSelection key={[status,page,args.q,...tasks.map(task => task.id)].join(":")} ids={tasks.map(task => task.id)} deleted={status === "deleted"}>
+      <AdminTable label="任务列表" empty="没有符合条件的任务。" columns={["选择","任务编号", "任务名称", "状态", "时长", "剩余名额", status === "deleted" ? "删除时间" : "领取截止", "操作"]}
+      rows={tasks.map(task => ({id:task.id,cells:[<RowCheck id={task.id} label={"任务 " + task.code + " " + task.title} />,task.code,<strong>{task.title}</strong>,
         <Status value={task.state === "live" ? "approved" : "pending"} label={states[task.state]} />,
         task.duration_seconds ? task.duration_seconds + " 秒" : "—", task.is_draft ? "—" : task.remaining + " / " + task.capacity,
-        dateTime(task.claim_until),<div className="actions">
-          <Link className="adm-link" href={taskPath(task.id)}>{task.is_draft ? "查看草稿" : "查看"}</Link>
-          {task.is_draft && <DeleteDraft task={task} />}
-        </div>]}))} />
+        dateTime(task.deleted_at ?? task.claim_until),
+        <RowAction href={taskPath(task.id)} label={"查看任务 " + task.title} />]}))} />
+    </BatchSelection>
     <AdminPages view="tasks" params={{q:args.q,status}} page={page} more={more} />
   </>;
 }

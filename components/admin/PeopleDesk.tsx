@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
 import { uuid } from "@/lib/input";
 import { dateTime } from "@/lib/records";
@@ -17,7 +18,7 @@ function MemberRows({ rows, params }: { rows: PlatformPerson[]; params: AdminArg
     rows={rows.map(row => ({id:row.id,cells:[<div>{row.username}{row.display_name && row.display_name !== row.username &&
       <p className="meta">{row.display_name}</p>}</div>,row.team,levels[experienceLevel(row.experience)].title,personRate(row),
       <Status value={row.training_status} label={trainingStates[row.training_status as keyof typeof trainingStates]} />,
-      dateTime(row.registered),<Link className="adm-link" href={peoplePath({...params,item:row.id})}>查看</Link>]}))} />;
+      dateTime(row.registered),<RowAction href={peoplePath({...params,item:row.id})} label={"查看成员 "+row.username} />]}))} />;
 }
 
 async function MemberDetail({ id, params }: { id: string; params: AdminArgs }) {
@@ -42,7 +43,7 @@ async function MemberDetail({ id, params }: { id: string; params: AdminArgs }) {
     <section className="adm-section"><div className="adm-section-title"><h2>最近领取记录</h2></div>
       <AdminTable label="成员任务" empty="当前没有领取记录。" columns={["领取编号","任务","状态","领取时间","审核"]}
         rows={orders.slice(0,40).map(order => ({id:order.id,cells:[orderNumber(order.id),<div>{order.title}<p className="meta">{order.code}</p></div>,<Status value={order.status} />,dateTime(order.created_at),
-          <Link className="adm-link" href={`/admin/review/${order.id}`}>详情</Link>]}))} />
+          <RowAction href={`/admin/review/${order.id}`} label={"查看审核详情 "+order.title} />]}))} />
     </section>
   </>;
 }

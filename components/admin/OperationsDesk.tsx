@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
@@ -24,7 +25,7 @@ function QueueTable({ rows }: { rows: QueueEntry[] }) {
   return <AdminTable label="审核记录" empty="没有符合条件的审核记录。" columns={["任务 / 申请","类型","成员 / 渠道","提交时间","等待时长","状态","操作"]}
     rows={rows.map(row => ({ id: row.kind + row.id, cells: [<div><strong>{row.title}</strong><div className="meta">{row.order_id ? <TaskNumbers code={row.code} orderId={row.order_id} /> : row.code}</div></div>, queueTypes[row.kind],
       <div>{row.username}<div className="meta">{row.team}</div></div>, dateTime(row.date),row.pending ? waitSince(row.date) : "—", <Status value={row.pending ? "pending" : "approved"} label={row.pending ? "待处理" : "已处理"} />,
-      <Link className="adm-link" href={queueLink(row)}>{row.pending ? "处理" : "查看"}</Link>] }))} />;
+      <RowAction action={row.pending ? "review" : "view"} href={queueLink(row)} label={(row.pending ? "处理 " : "查看 ")+row.title} />] }))} />;
 }
 
 export async function OperationsDesk() {
@@ -44,7 +45,7 @@ export async function OperationsDesk() {
       </Link>;
     })}</div>
     <div className="adm-grid">
-      <section className="adm-section"><div className="adm-section-title"><h2>待处理队列</h2><Link className="adm-link" href={adminHref("review")}>全部审核</Link></div>
+      <section className="adm-section"><div className="adm-section-title"><h2>待处理队列</h2><Link className="button secondary" href={adminHref("review")}>全部审核</Link></div>
         <QueueTable rows={queue.rows} />
       </section>
       <div className="adm-column">

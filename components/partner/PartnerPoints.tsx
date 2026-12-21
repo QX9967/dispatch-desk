@@ -1,3 +1,4 @@
+import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import { CopyNumber } from "@/components/worker/CopyNumber";
@@ -33,7 +34,7 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
         <FilterSelect name="type" label="流水类型" initial={kind} options={{ "": "全部类型", commission: "任务提成", reward: "达标奖励" }} />
         <FilterSelect name="state" label="兑换状态" initial={status} options={{ all: "全部状态", pending: "待兑换", issued: "已兑换" }} />
         <FilterDates from={window.from} to={window.to} />
-        <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="external" href={pointsPath}>清空筛选</Link></div>
+        <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="button secondary" href={pointsPath}>清空筛选</Link></div>
       </form>
     </FilterTheme>
     <WindowError reversed={window.reversed} />
@@ -44,7 +45,7 @@ export async function PartnerPoints({ owner, args, page }: { owner: string; args
           <Link href={"/partner?view=members&member=" + line.account_id}>{line.username}</Link>}
           <p className="meta"><TaskNumbers code={line.code} orderId={line.order_id} /></p></div>,
         line.milestone ? "—" : line.seconds + " 秒", <strong className="partner-number">+{pointLabel(line.point_tenths)}</strong>,
-        <Status value={line.issued_at ? "paid" : "unpaid"} />, <Link className="external" href={channelPointPath(line.order_id, line.milestone)}>查看明细</Link>,
+        <Status value={line.issued_at ? "paid" : "unpaid"} />, <RowAction href={channelPointPath(line.order_id, line.milestone)} label={"查看明细 "+line.code} />,
       ] }))} empty="没有符合当前条件的积分流水。" />
     <PartnerPagination args={args} page={page} more={more} />
   </>;

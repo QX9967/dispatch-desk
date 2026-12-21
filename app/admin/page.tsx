@@ -1,3 +1,4 @@
+import { DeletionDesk } from "@/components/admin/DeletionDesk";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { accountHome, currentAccount } from "@/lib/auth";
@@ -27,7 +28,9 @@ import { AllAccounts } from "@/components/admin/AllAccounts";
 export const metadata = { title: "管理后台" };
 
 const messages: Record<string,string> = {
-  "draft-deleted":"任务草稿已删除。",
+  purged:"所选数据已永久删除，相关财务记录已保留。",
+  "tasks-deleted":"任务已移至「已删除」，可随时恢复。已有订单不受影响。",
+  "tasks-restored":"已恢复到任务列表。草稿仍为草稿，已发布任务需手动恢复领取。",
   reviewed:"处理结果已记录。", saved:"已保存。", published:"课程版本已发布。", "settings-saved":"客服与新人奖励已保存。",
   created:"渠道已开通，招募链接已生成。", started:"已认领付款批次。", paid:"已登记微信付款，批次明细已结清。", "points-issued":"渠道积分已登记兑换。",
 };
@@ -54,6 +57,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
   const channelPoints = args.ledger === "points";
   return <AdminShell account={account} view={view} message={message}>
     {view === "home" ? <OperationsDesk />
+      : view === "deletion" ? <DeletionDesk args={args} page={page} />
       : view === "tasks" ? <TaskDesk args={args} page={page} />
       : view === "customer-orders" ? <CustomerOrderDesk args={args} page={page} />
       : view === "review" ? <ReviewQueueDesk args={args} page={page} />

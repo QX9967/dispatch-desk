@@ -10,7 +10,7 @@ export function isOrderDecision(value: string) {
 export const firstOrderAtZeroSql = `(o.point_tenths IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM orders earlier WHERE earlier.account_id=o.account_id
     AND (earlier.created_at,earlier.id)<(o.created_at,o.id))
-  AND NOT EXISTS (SELECT 1 FROM payouts p JOIN orders paid ON paid.id=p.order_id
+  AND NOT EXISTS (SELECT 1 FROM payouts p JOIN ledger_orders paid ON paid.id=p.order_id
     WHERE p.account_id=o.account_id AND p.status<>'paid' AND paid.net_point_hundredths>0))`;
 
 export async function lockClaimMember(tx: Sql, account: string) {

@@ -173,3 +173,8 @@ form .notice { margin-top: 8px; margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.partner-table .button.row-action { padding: 0; min-width: 38px; min-height: 38px; }
+@media (pointer: coarse) {
+  .partner-table .button.row-action { min-width: 44px; min-height: 44px; }
+}

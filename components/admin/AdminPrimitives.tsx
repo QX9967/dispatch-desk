@@ -16,7 +16,7 @@ export function AdminTabs({ label, active, tabs }: { label: string; active: stri
 }
 
 export function Back({ href, children = "返回列表" }: { href: string; children?: ReactNode }) {
-  return <Link className="adm-back" href={href}><ArrowLeft size={16} aria-hidden="true" />{children}</Link>;
+  return <Link className="button secondary adm-back" href={href}><ArrowLeft size={16} aria-hidden="true" />{children}</Link>;
 }
 
 export function AdminFilters({ view, params = {}, children }: {

@@ -74,7 +74,7 @@ async function BatchPanel({ batch, actor, page }: { batch: Batch; actor: Account
 
 async function PendingPanel({ owner, name, page }: { owner: string; name: string; page: number }) {
   const { records, more } = await channelReferrals(owner, null, page, "unbatched");
-  const channel = await first<{ wechat: string }>(await db(), "SELECT wechat FROM recruiting_channels WHERE owner_id=$1", [owner]);
+  const channel = await first<{ wechat: string }>(await db(), "SELECT wechat FROM ledger_channels WHERE owner_id=$1", [owner]);
   return <div className="channel-work"><section className="surface body-section"><h2>{name}待组批费用</h2><p className="meta">收款微信 {channel?.wechat}</p></section>
     <ReferralList records={records} page={page} more={more} href={`${ledger}&owner=${owner}`} />
   </div>;
