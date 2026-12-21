@@ -178,3 +178,11 @@ form .notice { margin-top: 8px; margin-bottom: 0; }
   .partner-table .button.row-action { min-width: 44px; min-height: 44px; }
 }
 .partner-table .button.row-view { min-height: 38px; padding: 6px 14px; }
+
+.row-number {
+  display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 5px; margin-inline-end: 8px;
+  border-radius: 5px; vertical-align: middle; background: var(--brand-weak); color: var(--brand);
+  font-size: 12px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.meta > .row-number, .adm-clip-list .row-number, .external .row-number { margin-inline-end: 0; }
+.wb-task-image .row-number { position: absolute; inset: 8px auto auto 8px; background: var(--surface); box-shadow: 0 1px 4px #0002; }

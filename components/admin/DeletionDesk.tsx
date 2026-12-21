@@ -29,8 +29,8 @@ export async function DeletionDesk({ args,page }: { args: AdminArgs; page: numbe
     </AdminFilters>
     <BatchSelection key={[kind,q,page,...ids].join(":")} ids={ids} purge={{kind,labels}}>
       <AdminTable pagination={pagination} label={deletionKinds[kind]+"列表"} empty="没有符合条件的记录。"
-        columns={["选择",deletionKinds[kind],"账号或编号","创建时间"]}
-        rows={rows.map(row => ({id:row.id,cells:[<RowCheck id={row.id} label={labels[row.id]} />,
+        columns={[deletionKinds[kind],"账号或编号","创建时间"]}
+        rows={rows.map(row => ({id:row.id,selection:<RowCheck id={row.id} label={labels[row.id]} />,cells:[
           <strong>{row.label}</strong>,row.detail,dateTime(row.created_at)]}))} />
     </BatchSelection>
   </>;

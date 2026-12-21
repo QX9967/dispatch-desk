@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { ReviewScreenshots } from "@/components/ReviewScreenshots";
 import { NumberSearch } from "@/components/NumberSearch";
 import { Pagination } from "@/components/Pagination";
@@ -42,9 +43,9 @@ export async function OrdersView({ page, reportsPage, accountId, item, filter, q
     <FilterLinks label="筛选任务" items={filters.map(group => ({
       title: group.title, href: `${home}&filter=${group.id}&q=${encodeURIComponent(query)}`, active: active.id === group.id,
     }))} />
-    {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map(order =>
+    {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map((order, index) =>
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
-        <div><small className="mono"><TaskNumbers code={order.code} orderId={order.id} /></small><h2>{order.title}</h2>
+        <div><RowNumber index={index} pagination={pagination} /><small className="mono"><TaskNumbers code={order.code} orderId={order.id} /></small><h2>{order.title}</h2>
           {(order.status === "rework" || order.third_return_at || order.first_freeze_at) && <p className={order.third_return_at ? "wb-deduction" : "wb-warning"}>{revisionSummary(order)}</p>}
           <p className="meta">{["material_review", "pending"].includes(order.status) ? "审核中 · 交付计时已暂停" :
             `${order.status === "rework" ? "修改" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
@@ -94,7 +95,7 @@ async function OrderDetail({ accountId, order, justSubmitted,page,reportsPage }:
           </ActionForm>
         </section>}
         <DeliveryHistory records={records} withPager={!reports.pagination.total} />
-        <MaterialHistory reports={reports.rows} />
+        <MaterialHistory reports={reports.rows} pagination={reports.pagination} />
         {reports.pagination.total > 0 && <Pagination pagination={reports.pagination} param="reportsPage" label="素材复核"
           secondary={records.pagination.total ? {pagination:records.pagination,label:"提交记录",anchor:"submission-history"} : undefined} />}
       </div>

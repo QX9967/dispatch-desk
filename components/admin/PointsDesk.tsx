@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import { TaskNumbers } from "@/components/TaskNumbers";
@@ -66,8 +67,8 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
           ]}))} />
       </section>}
     </div><div className="adm-column">
-      {entries.length ? entries.map(row => <section className="surface adm-card" key={row.id+row.kind+row.milestone}>
-        <div className="adm-section-title"><h2>{typeLabel(row)}</h2><Status value={row.status} label={stateLabel(row.status)} /></div>
+      {entries.length ? entries.map((row, index) => <section className="surface adm-card" key={row.id+row.kind+row.milestone}>
+        <div className="adm-section-title"><h2><RowNumber index={index} />{typeLabel(row)}</h2><Status value={row.status} label={stateLabel(row.status)} /></div>
         <p><strong>{pointLabel(row.point_tenths)}</strong> · {row.recipient}</p>
         {row.kind === "member" && <p className="meta">内部编号 {orderNumber(row.id)}</p>}
         <PointReceipt row={row} account={account} />

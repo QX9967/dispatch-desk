@@ -155,8 +155,8 @@ export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }
       <FilterSelect name="status" label="任务状态" initial={status} options={{"":"全部状态",...states}} />
     </AdminFilters></FilterTheme>
     <BatchSelection key={[status,page,args.q,...tasks.map(task => task.id)].join(":")} ids={tasks.map(task => task.id)} deleted={status === "deleted"}>
-      <AdminTable pagination={pagination} label="任务列表" empty="没有符合条件的任务。" columns={["选择","任务编号", "任务名称", "状态", "时长", "剩余名额", status === "deleted" ? "删除时间" : "领取截止", "操作"]}
-      rows={tasks.map(task => ({id:task.id,cells:[<RowCheck id={task.id} label={"任务 " + task.code + " " + task.title} />,task.code,<strong>{task.title}</strong>,
+      <AdminTable pagination={pagination} label="任务列表" empty="没有符合条件的任务。" columns={["任务编号", "任务名称", "状态", "时长", "剩余名额", status === "deleted" ? "删除时间" : "领取截止", "操作"]}
+      rows={tasks.map(task => ({id:task.id,selection:<RowCheck id={task.id} label={"任务 " + task.code + " " + task.title} />,cells:[task.code,<strong>{task.title}</strong>,
         <Status value={task.state === "live" ? "approved" : "pending"} label={states[task.state]} />,
         task.duration_seconds ? task.duration_seconds + " 秒" : "—", task.is_draft ? "—" : task.remaining + " / " + task.capacity,
         dateTime(task.deleted_at ?? task.claim_until),

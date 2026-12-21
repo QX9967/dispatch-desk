@@ -54,7 +54,7 @@ export function BatchSelection({ ids, deleted, purge, children }: {
     <dialog className="adm-purge" ref={dialog} aria-labelledby="purge-title" onClose={() => setConfirmation("")}>
       <h2 id="purge-title">永久删除 {count} 项{deletionKinds[purge.kind]}？</h2>
       <p className="notice danger"><strong>此操作不可逆，删除后无法恢复。</strong>{impact[purge.kind]}</p>
-      <ul>{selected.map(id => <li key={id}>{purge.labels[id]}</li>)}</ul>
+      <ol>{selected.map(id => <li key={id}>{purge.labels[id]}</li>)}</ol>
       <p>保留积分、兑换、渠道结算等财务记录和操作日志。</p>
       <ActionForm action={deletePermanently}>
         <input type="hidden" name="kind" value={purge.kind} />

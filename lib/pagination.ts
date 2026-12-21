@@ -3,6 +3,10 @@ import type { Sql } from "./db";
 export const defaultPageSize = 20;
 export type PageInfo = { page: number; size: number; total: number; pages: number };
 
+export function rowNumber(index: number, pagination?: Pick<PageInfo, "page" | "size">) {
+  return (pagination ? (pagination.page - 1) * pagination.size : 0) + index + 1;
+}
+
 export function pageNumber(value: unknown) {
   return typeof value === "string" && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : 1;
 }

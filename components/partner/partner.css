@@ -37,7 +37,11 @@
 .partner-table :is(th, td) { padding: 12px 10px; text-align: start; }
 .partner-table th { color: var(--text-secondary); font-weight: 650; }
 .partner-table thead th, .partner-table tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border-weak); }
-.partner-table td:first-child { min-width: 8rem; }
+.partner-table td.list-index + td { min-width: 8rem; }
+.list-index { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+@media (min-width: 781px) {
+  .partner-table .list-index { width: 1%; white-space: nowrap; text-align: center; }
+}
 .partner-table td { overflow-wrap: anywhere; }
 .partner-table .status { white-space: nowrap; }
 .partner-table a:not(.button) { text-decoration: underline; text-underline-offset: 3px; }

@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "@/components/Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import { Back } from "./admin/AdminPrimitives";
@@ -20,8 +21,8 @@ export async function MaterialReviewDesk({ item,page }: { item?: string; page:nu
     <div className="page-heading"><div><h1>素材复核工作台</h1><p>核对原片、工程和异常说明，处理后恢复计时或作废本单。</p></div><span className="count">{item ? queue.filter(row => !row.verdict).length : pagination.total} 项待处理</span></div>
     <div className="list">
       {queue.length === 0 && <Empty>暂无待复核的素材申请。</Empty>}
-      {queue.map(report => <article key={report.id}>
-        <div className="adm-section-title"><h2>{report.title}</h2><span className="meta">{report.username} · <TaskNumbers code={report.code} orderId={report.order_id} copy /></span></div>
+      {queue.map((report, index) => <article key={report.id}>
+        <div className="adm-section-title"><h2><RowNumber index={index} pagination={pagination} />{report.title}</h2><span className="meta">{report.username} · <TaskNumbers code={report.code} orderId={report.order_id} copy /></span></div>
         <div className="review-detail">
           <section className="surface body-section">
             <h3>本次审核材料</h3>

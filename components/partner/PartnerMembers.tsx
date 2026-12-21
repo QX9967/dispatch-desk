@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "@/components/Pagination";
 import { RowAction } from "@/components/RowAction";
 import { TaskNumbers } from "@/components/TaskNumbers";
@@ -97,8 +98,8 @@ export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: s
       </section>
       <section className="wb-panel">
         <h2>学员进度</h2>
-        <ol className="partner-timeline">{timeline.map(([label, date]) => <li key={label} data-done={date ? "yes" : "no"}>
-          <span>{label}</span>{date ? <time dateTime={new Date(date).toISOString()}>{briefDate(date)}</time> : <span className="meta">暂无记录</span>}
+        <ol className="partner-timeline">{timeline.map(([label, date], index) => <li key={label} data-done={date ? "yes" : "no"}>
+          <span><RowNumber index={index} />{label}</span>{date ? <time dateTime={new Date(date).toISOString()}>{briefDate(date)}</time> : <span className="meta">暂无记录</span>}
         </li>)}</ol>
       </section>
     </div>
@@ -150,7 +151,7 @@ export async function PartnerTrainingRecord({ owner, id,page }: { owner: string;
     <section className="wb-panel">
       <div className="row-head"><h2>试做版本</h2><TrainingStatus value={member.training_status} /></div>
       {versions.length ? <ol className="partner-versions">{versions.map((version, index) => <li key={version.id}>
-        <h3>第 {pagination.total - (pagination.page-1)*pagination.size - index} 版</h3>
+        <h3><RowNumber index={index} pagination={pagination} />第 {pagination.total - (pagination.page-1)*pagination.size - index} 版</h3>
         <p className="meta">提交 {briefDate(version.created_at)}{version.reviewed_at && <> · 审核 {briefDate(version.reviewed_at)}</>}
           {version.training_decision && <> · {trainingDecisionLabels[version.training_decision]}</>}</p>
         {version.training_scores && <TrainingScoreSummary scores={version.training_scores} />}

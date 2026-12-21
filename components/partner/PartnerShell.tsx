@@ -26,9 +26,9 @@ function ChannelRules({ bands }: { bands: ChannelBand[] }) {
     <p>按团队正式任务的有效验收秒数分段计提，达标奖励在首次达到节点时入账。</p>
     <div className="wb-table-wrap" tabIndex={0} role="region" aria-label="渠道等级表">
       <table className="wb-table partner-rules-table">
-        <thead><tr><th scope="col">等级</th><th scope="col">累计秒段</th><th scope="col">积分单价</th><th scope="col">奖励</th></tr></thead>
-        <tbody>{bands.map(band => <tr key={band.level}>
-          <th scope="row">{band.level} 级</th>
+        <thead><tr><th scope="col" className="list-index">序号</th><th scope="col">等级</th><th scope="col">累计秒段</th><th scope="col">积分单价</th><th scope="col">奖励</th></tr></thead>
+        <tbody>{bands.map((band, index) => <tr key={band.level}>
+          <td className="list-index">{index + 1}</td><th scope="row">{band.level} 级</th>
           <td>{band.end_seconds === null ? "超过 " + band.start_seconds : (band.start_seconds + 1) + "–" + band.end_seconds} 秒</td>
           <td>{pointRate(band.rate_tenths)}</td>
           <td>{band.reward_tenths ? pointLabel(band.reward_tenths) : "—"}</td>

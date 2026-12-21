@@ -18,9 +18,9 @@ export function LevelCard({ progress, full = false }: { progress?: Progress; ful
     <p className="meta">累计验收 {completed} 秒 · {next ? `距下一级还差 ${next.min - experience} 经验` : "已达到最高等级"}</p>
     {full ? <>
       <div className="wb-table-wrap"><table className="wb-table">
-      <thead><tr><th scope="col">等级</th><th scope="col">净经验区间</th><th scope="col">在手时长上限</th><th scope="col">每秒积分</th></tr></thead>
-      <tbody>{levels.map(row => <tr key={row.title} className={row === level ? "wb-current-level" : undefined}>
-        <th scope="row">{row.title}{row === level ? " · 当前" : ""}</th><td>{levelRange(row.min)}</td><td>{row.cap} 秒</td><td>{pointRate(row.rate)}</td>
+      <thead><tr><th scope="col" className="list-index">序号</th><th scope="col">等级</th><th scope="col">净经验区间</th><th scope="col">在手时长上限</th><th scope="col">每秒积分</th></tr></thead>
+      <tbody>{levels.map((row, index) => <tr key={row.title} className={row === level ? "wb-current-level" : undefined}>
+        <td className="list-index">{index + 1}</td><th scope="row">{row.title}{row === level ? " · 当前" : ""}</th><td>{levelRange(row.min)}</td><td>{row.cap} 秒</td><td>{pointRate(row.rate)}</td>
       </tr>)}</tbody>
       </table></div>
       <ul>

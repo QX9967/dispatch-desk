@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "@/components/Pagination";
 import Link from "next/link";
 import { confirmChannelBatch, startChannelBatch } from "@/app/channel-actions";
@@ -42,8 +43,8 @@ export async function ChannelPayoutDesk({ actor, batchId, owner, page, batchesPa
         : <div className="channel-work">
           <section aria-label="待组批费用">
             <div className="channel-subheading"><h2>待组批费用</h2><span className="meta">{pendingPages.total} 个链主</span></div>
-            {!pending.length ? <Empty>没有待组批的招募费用。</Empty> : <div className="surface payout-list">{pending.map(row => <article className="ledger-row task-admin" key={row.owner_id}>
-              <div><h2>{row.name}</h2><p className="meta">{row.count} 人　最晚先付 {dateTime(row.earliest_due)}</p>{row.overdue > 0 && <Status value="rejected" label={`${row.overdue} 笔逾期`} />}</div>
+            {!pending.length ? <Empty>没有待组批的招募费用。</Empty> : <div className="surface payout-list">{pending.map((row, index) => <article className="ledger-row task-admin" key={row.owner_id}>
+              <div><h2><RowNumber index={index} pagination={pendingPages} />{row.name}</h2><p className="meta">{row.count} 人　最晚先付 {dateTime(row.earliest_due)}</p>{row.overdue > 0 && <Status value="rejected" label={`${row.overdue} 笔逾期`} />}</div>
               <strong className="money">{money(Number(row.total_cents))}</strong>
               <div className="actions"><Link href={`${ledger}&owner=${row.owner_id}`} className="button secondary">查看明细</Link>
                 {row.open_batch ? <Link href={batchPath(row.open_batch)} className="button secondary">查看办理中批次</Link>
@@ -53,8 +54,8 @@ export async function ChannelPayoutDesk({ actor, batchId, owner, page, batchesPa
           </section>
           <section aria-label="微信付款批次">
             <div className="channel-subheading"><h2>微信付款批次</h2></div>
-            {!batches.length ? <Empty>暂无微信付款批次。</Empty> : <div className="surface payout-list">{batches.map(item => <article className="ledger-row task-admin" key={item.id}>
-              <div><h2>{item.name}</h2><p className="meta"><span className="mono">{batchLabel(item.id)}</span><span>{item.count} 人</span>
+            {!batches.length ? <Empty>暂无微信付款批次。</Empty> : <div className="surface payout-list">{batches.map((item, index) => <article className="ledger-row task-admin" key={item.id}>
+              <div><h2><RowNumber index={index} pagination={batchPages} />{item.name}</h2><p className="meta"><span className="mono">{batchLabel(item.id)}</span><span>{item.count} 人</span>
                 <span>{item.paid_at ? `结清于 ${dateTime(item.paid_at)}` : `最晚先付 ${dateTime(item.earliest_due)}`}</span></p>
                 {item.overdue > 0 && <Status value="rejected" label={`${item.overdue} 笔逾期`} />}</div>
               <strong className="money">{money(Number(item.total_cents))}</strong>

@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { pageNumber, queryHistory, queryPage } from "../lib/pagination.ts";
+import { rowNumber, pageNumber, queryHistory, queryPage } from "../lib/pagination.ts";
 
 test("invalid page parameters start at page one", () => {
   for (const value of [undefined, ["5"], "-1", "0", "1.2", "3e3", "99999999999"]) {
     assert.equal(pageNumber(value), 1);
   }
   assert.equal(pageNumber("23"),23);
+});
+
+test("numbering starts at one and uses the current page size and clamped page", () => {
+  assert.equal(rowNumber(0),1);
+  assert.equal(rowNumber(19,{page:1,size:20}),20);
+  assert.equal(rowNumber(0,{page:2,size:20}),21);
+  assert.equal(rowNumber(0,{page:3,size:12}),25);
 });
 
 test("SQL pages filter before counting, keep tied rows distinct and clamp stale links", async t => {
@@ -29,6 +36,8 @@ test("SQL pages filter before counting, keep tied rows distinct and clamp stale 
   assert.equal(history.pagination.page,3);
   assert.equal(history.latest.id,92);
   assert.equal(history.firstVersion,6);
+  assert.equal(rowNumber(0,history.pagination),41);
+  assert.equal(rowNumber(5,history.pagination),46);
   assert.equal(history.rows[0].id,12);
   assert.ok(history.latest.stamp instanceof Date);
   assert.equal((await queryPage(db,2,query,[0],12)).rows.length,12);

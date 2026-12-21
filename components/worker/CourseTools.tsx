@@ -1,5 +1,6 @@
 "use client";
 
+import { RowNumber } from "@/components/RowNumber";
 import { ArrowUpRight, Box, Clapperboard, ScanLine } from "lucide-react";
 import { useState } from "react";
 import { WorkspaceDialog } from "./WorkspaceDialog";
@@ -23,7 +24,7 @@ export function CourseTools({ tools = defaultTools }: { tools?: CourseTool[] }) 
         const Icon = icons[index] ?? Box;
         return <li className="wb-tool-row" key={index}>
           <span className="wb-tool-icon"><Icon size={20} aria-hidden="true" /></span>
-          <span className="wb-tool-copy"><strong>{name}</strong><span>{description}</span></span>
+          <span className="wb-tool-copy"><strong><RowNumber index={index} />{name}</strong><span>{description}</span></span>
           {url ? <a className="wb-tool-action" href={url} target="_blank" rel="noreferrer" aria-label={`${name} ${operatingSystems[system]} 官方获取页`}>
             官方获取<ArrowUpRight size={16} aria-hidden="true" /></a> : <span className="meta">暂无官方版本</span>}
         </li>;

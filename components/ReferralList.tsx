@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "./Pagination";
 import type { PageInfo } from "@/lib/pagination";
 import { batchLabel, type Referral } from "@/lib/recruiting";
@@ -10,10 +11,10 @@ export function ReferralList({ records, pagination, links }: {
   return <section aria-label="招募明细">
     <div className="channel-subheading"><h2>招募明细</h2><span className="meta">时间为北京时间</span></div>
     {!records.length ? <Empty>暂无招募记录。</Empty> : <ul className="referrals surface">
-      {records.map(record => {
+      {records.map((record, index) => {
         const settlement = record.paid_at ? "paid" : record.batch_id ? "processing" : record.approved_at ? "unpaid" : null;
         return <li className="referral-row" key={record.label}>
-          <div><strong className="mono">{record.label}</strong><p className="meta">{record.link_name}　{dateTime(record.joined_at)} 注册</p></div>
+          <div><RowNumber index={index} pagination={pagination} /><strong className="mono">{record.label}</strong><p className="meta">{record.link_name}　{dateTime(record.joined_at)} 注册</p></div>
           <div><Status value={record.training_status ?? "new"} label={record.approved_at ? "试做通过" : record.training_status === "pending" ? "试做待审核" : record.training_status === "rework" ? "试做已打回" : "未交试做"} />
             {record.approved_at && <p className="meta">{dateTime(record.approved_at)} 通过</p>}</div>
           <div>

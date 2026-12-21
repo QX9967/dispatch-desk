@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "@/components/Pagination";
 import { pageNumber } from "@/lib/pagination";
 import { randomUUID } from "node:crypto";
@@ -56,8 +57,8 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       {recent && recent.rows.length > 0 && <section className="wb-section wb-support-panel">
         <div className="wb-section-head"><h2>我的工单</h2></div>
         <div className="wb-list">
-          {recent.rows.map(row => <Link key={row.id} className="wb-row-link" href={"/support?ticket=" + row.id}>
-            <div><h3>{row.description}</h3><p className="meta">{ticketCategories[row.category]} · {supportReference(row.id)} · {dateTime(row.created_at)}</p></div>
+          {recent.rows.map((row, index) => <Link key={row.id} className="wb-row-link" href={"/support?ticket=" + row.id}>
+            <div><h3><RowNumber index={index} pagination={recent.pagination} />{row.description}</h3><p className="meta">{ticketCategories[row.category]} · {supportReference(row.id)} · {dateTime(row.created_at)}</p></div>
             <Status value={row.resolved_at ? "approved" : "pending"} label={row.resolved_at ? "已处理" : "待处理"} />
           </Link>)}
         </div>

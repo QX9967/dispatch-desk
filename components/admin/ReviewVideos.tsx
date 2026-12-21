@@ -1,5 +1,6 @@
 "use client";
 
+import { RowNumber } from "@/components/RowNumber";
 import { Select } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "./archive-videos";
@@ -133,10 +134,10 @@ export function ReviewVideos({ original, comparison, archive, rar = false }: {
     </div>}
     {error && <p className="notice warning" role="alert">{error}</p>}
     {!!clips.length && <fieldset className="adm-clip-list"><legend>对照视频 · 已选 {selected.length} / 3</legend>
-      {clips.map(({name,url}) => <label key={url}>
+      {clips.map(({name,url}, index) => <label key={url}>
         <input className="adm-check" type="checkbox" checked={selected.includes(url)} disabled={selected.length >= 3 && !selected.includes(url)}
           onChange={event => setSelected(event.target.checked ? [...selected,url] : selected.filter(item => item !== url))} />
-        <span>{name}</span>
+        <RowNumber index={index} /><span>{name}</span>
       </label>)}
     </fieldset>}
     {!!tracks.length && <Timeline key={tracks.map(track => track.url).join("|")} tracks={tracks} />}

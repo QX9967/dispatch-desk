@@ -138,9 +138,9 @@
 .adm-batch .partner-table tr:has(.adm-check:checked) { background: var(--brand-weak); }
 @media (min-width: 781px) {
   .adm-batch .partner-table td:first-child { width: 52px; min-width: 52px; }
-  form.adm-batch .partner-table td:nth-child(2) { white-space: nowrap; }
+  form.adm-batch .partner-table td.list-index + td { white-space: nowrap; }
 }
 .adm-purge { padding: 22px; margin: auto; border-radius: var(--panel-radius); border: 1px solid var(--border); width: min(480px, 94vw); color: var(--text-primary); background: var(--surface); }
 .adm-purge::backdrop { background: #0f2527a8; }
-.adm-purge ul { max-height: 24dvh; overflow-y: auto; padding-left: 22px; overflow-wrap: anywhere; }
+.adm-purge ol { max-height: 24dvh; overflow-y: auto; padding-left: 2.5em; overflow-wrap: anywhere; }
 .adm-purge .actions { justify-content: flex-end; }

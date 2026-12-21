@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import { TaskNumbers } from "@/components/TaskNumbers";
@@ -94,8 +95,8 @@ export async function PartnerPointDetail({ owner, id, rawMilestone }: { owner: s
         </section>
         {related.length > 0 && <section className="wb-panel">
           <h2>同单积分流水</h2>
-          {related.map(line => <Link className="partner-related" key={line.milestone} href={channelPointPath(line.order_id, line.milestone)}>
-            <span>{line.milestone ? line.milestone + " 秒达标奖励" : "任务提成计算"}</span><strong>+{pointLabel(line.point_tenths)}</strong>
+          {related.map((line, index) => <Link className="partner-related" key={line.milestone} href={channelPointPath(line.order_id, line.milestone)}>
+            <span><RowNumber index={index} />{line.milestone ? line.milestone + " 秒达标奖励" : "任务提成计算"}</span><strong>+{pointLabel(line.point_tenths)}</strong>
           </Link>)}
         </section>}
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { RowNumber } from "@/components/RowNumber";
 import { Download } from "lucide-react";
 import { useState, useTransition } from "react";
 import { acceptCourseAgreement } from "@/app/platform-course-actions";
@@ -53,13 +54,12 @@ export function PracticeDownloads({ accountId, version, agreement, initialFiles 
       </div>
       {error && <p role="alert" className="notice danger">{error}</p>}
     </> : files && <ul className="wb-course-downloads">
-      {files.map(({ url, label }) => {
-        if (!url) return null;
+      {files.filter((file): file is { url: string; label: string } => Boolean(file.url)).map(({ url, label }, index) => {
         const local = url.startsWith("/media/");
         return <li key={label}>
           <a className="external" href={local ? url + "?download=1" : url}
             download={local} target={local ? undefined : "_blank"} rel="noreferrer">
-            {label}<Download size={14} aria-hidden="true" />
+            <RowNumber index={index} />{label}<Download size={14} aria-hidden="true" />
           </a>
         </li>;
       })}

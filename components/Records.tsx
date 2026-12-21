@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { ReviewScreenshots } from "@/components/ReviewScreenshots";
 import { FileDown, ExternalLink, Inbox } from "lucide-react";
 import { dateTime, type SubmissionPage } from "@/lib/records";
@@ -30,7 +31,7 @@ export function SubmissionHistory({ records }: { records: SubmissionPage }) {
   if (!records.rows.length) return null;
   return <div className="history" aria-label="提交记录">
     {records.rows.map((record, index) => <div className="history-line" key={record.id}>
-      <div className="meta"><strong>第 {records.firstVersion - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
+      <div className="meta"><RowNumber index={index} pagination={records.pagination} /><strong>第 {records.firstVersion - index} 次提交</strong><time>{dateTime(record.created_at)}</time>
         {record.course_version && <span>课程 V{record.course_version}</span>}
         {record.training_decision && <span>{trainingDecisionLabels[record.training_decision]}</span>}
         {record.revision_kind && <span>打回修改</span>}</div>

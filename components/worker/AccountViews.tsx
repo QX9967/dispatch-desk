@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { NumberSearch } from "@/components/NumberSearch";
 import { Pagination } from "@/components/Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
@@ -32,9 +33,9 @@ export async function EarningsView({ page, accountId, filter, query }: { page: n
     ]} />
     <NumberSearch view="earnings" query={query} filter={showMoney ? "money" : undefined} />
     {showMoney && hasPending && <p className="notice info">{config.support_wechat ? <>带上内部编号，联系运营微信 <strong>{config.support_wechat}</strong> 查询。</> : "带上内部编号联系平台运营查询。"}</p>}
-    {visible.length ? <section key={showMoney ? "money" : "points"} className="wb-list wb-enter" aria-label={showMoney ? "兑换明细" : "积分明细"}>{visible.map(row =>
+    {visible.length ? <section key={showMoney ? "money" : "points"} className="wb-list wb-enter" aria-label={showMoney ? "兑换明细" : "积分明细"}>{visible.map((row, index) =>
       <article key={row.id} className="wb-ledger-row">
-        <div><h2>{row.title ?? "新人奖励"}</h2><p className="meta">
+        <div><h2><RowNumber index={index} pagination={pagination} />{row.title ?? "新人奖励"}</h2><p className="meta">
           {row.order_id && row.code && <TaskNumbers code={row.code} orderId={row.order_id} copy />}
           <time>入账 {dateTime(row.created_at)}</time>
           {!!row.deduction_hundredths && <span className="wb-deduction">第 3 次打回已扣 {pointLabel(row.deduction_hundredths / 10)}（10%）</span>}

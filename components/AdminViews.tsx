@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "@/components/Pagination";
 import { ArrowRight } from "lucide-react";
 import { handlePayout } from "@/app/actions";
@@ -12,9 +13,9 @@ export async function PayoutDesk({ actor,page }: { actor: Account; page:number }
   return <>
     <div className="page-heading"><div><h1>兑换台账</h1><p>认领待办，核实外部转账成功后登记流水。</p></div></div>
     {!rows.length ? <Empty>当前没有兑换记录。</Empty> :
-      <section className="surface payout-list" aria-label="兑换记录">{rows.map(p => <article className="payout-row" key={p.id}>
+      <section className="surface payout-list" aria-label="兑换记录">{rows.map((p, index) => <article className="payout-row" key={p.id}>
         <div className="ledger-row">
-          <div><h2>{p.title ?? "新人奖励"}</h2><p className="meta"><strong>{p.username}</strong><span className="mono">{p.id}</span></p>{p.order_id && <p className="meta">订单 <span className="mono">{p.order_id}</span></p>}</div>
+          <div><h2><RowNumber index={index} pagination={pagination} />{p.title ?? "新人奖励"}</h2><p className="meta"><strong>{p.username}</strong><span className="mono">{p.id}</span></p>{p.order_id && <p className="meta">订单 <span className="mono">{p.order_id}</span></p>}</div>
           <div>{p.point_tenths !== null && <strong className="money">{pointLabel(p.point_tenths)}</strong>}
             <p className="meta">兑换金额 {money(p.amount_cents)}</p></div><Status value={p.status} />
         </div>

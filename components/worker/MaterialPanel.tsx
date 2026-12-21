@@ -1,3 +1,5 @@
+import type { PageInfo } from "@/lib/pagination";
+import { RowNumber } from "@/components/RowNumber";
 import Link from "next/link";
 import { acceptMaterial, reportMaterial } from "@/app/material-actions";
 import type { Order } from "@/lib/records";
@@ -48,8 +50,8 @@ export function MaterialPanel({ order, latestReport, now }: { order: Order; late
   </>;
 }
 
-export function MaterialHistory({ reports }: { reports: MaterialReport[] }) {
-  return reports.map(report => <section className="wb-panel" key={report.id}>
-    <h2>素材打回申请</h2><MaterialReportDetails report={report} />
+export function MaterialHistory({ reports, pagination }: { reports: MaterialReport[]; pagination: PageInfo }) {
+  return reports.map((report, index) => <section className="wb-panel" key={report.id}>
+    <h2><RowNumber index={index} pagination={pagination} />素材打回申请</h2><MaterialReportDetails report={report} />
   </section>);
 }

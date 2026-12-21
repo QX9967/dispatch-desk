@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import { NumberSearch } from "@/components/NumberSearch";
 import { Pagination } from "@/components/Pagination";
 import { defaultPageSize, pageNumber } from "@/lib/pagination";
@@ -85,12 +86,13 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
         { title: "全部开放任务", href: listUrl(1, perPage, "all"), active: scope === "all" },
       ]} />}
       {!visible.length ? <Empty>{emptyMessage}</Empty> : <div key={`${scope}:${perPage}:${pagination.page}`} className="wb-task-grid wb-enter">
-        {visible.map(task => {
+        {visible.map((task, index) => {
           const price = memberPrice(task, account);
           const points = task.duration_seconds && progress && eligible(task,account) && taskSettlement(task) !== "cash" ? task.duration_seconds * progress.level.rate : null;
           return <article className="wb-task-card" key={task.id}>
             <Link href={detailUrl(task.id)} className="wb-task-image" aria-label={`查看任务 · ${task.title}`}>
               <TaskPreview url={task.preview_url} compact />
+              <RowNumber index={index} pagination={pagination} />
               {task.duration_seconds && <span className="wb-timecode">{task.duration_seconds} 秒</span>}
             </Link>
             <div className="wb-task-body"><small><CopyNumber label="任务编号" value={task.code} /></small>

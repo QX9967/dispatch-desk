@@ -1,3 +1,4 @@
+import { RowNumber } from "@/components/RowNumber";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { saveChannel, toggleChannel } from "@/app/channel-actions";
@@ -36,10 +37,10 @@ export async function ChannelAdmin({ item,page }: { item?: string; page:number }
     <div className="page-heading"><div><h1>渠道管理</h1><p>开通链主账号并配置渠道结算方式。</p></div>
       {!selected && item !== "new" && <Link className="button" href="/admin?view=channels&item=new"><Plus size={16} aria-hidden="true" />开通渠道</Link>}</div>
     {selected || item === "new" ? <ChannelForm channel={selected} /> : !rows.length ? <Empty>尚未开通招募渠道。</Empty> :
-      <section className="surface payout-list" aria-label="招募渠道">{rows.map(row => {
+      <section className="surface payout-list" aria-label="招募渠道">{rows.map((row, index) => {
         return <article className="payout-row" key={row.owner_id}>
         <div className="ledger-row">
-          <div><h2>{row.name}</h2><p className="meta">渠道商账号 {row.username}{row.cash_enabled && ` · 收款微信 ${row.wechat}`}</p>
+          <div><h2><RowNumber index={index} pagination={pagination} />{row.name}</h2><p className="meta">渠道商账号 {row.username}{row.cash_enabled && ` · 收款微信 ${row.wechat}`}</p>
             <p className="meta">{row.count} 位成员 · 累计合格 {row.total_seconds} 秒</p></div>
           <strong className="money">{row.cash_enabled ? money(row.rate_cents)+"/人" : "纯积分提成"}</strong>
           <Status value={row.active ? "approved" : "cancelled"} label={row.active ? "招募中" : "已暂停"} />
