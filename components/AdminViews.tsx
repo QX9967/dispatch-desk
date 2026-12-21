@@ -18,6 +18,7 @@ export async function PayoutDesk({ actor }: { actor: Account }) {
             <p className="meta">兑换金额 {money(p.amount_cents)}</p></div><Status value={p.status} />
         </div>
         {p.status === "paid" ? <p className="meta">经办 {p.handler}　流水 {p.reference}　{p.paid_at && dateTime(p.paid_at)}</p>
+          : p.frozen_until ? <p className="notice danger">账户已冻结，暂停兑换。{dateTime(p.frozen_until)}（北京时间）自动解冻。</p>
           : p.status === "unpaid" ? <ActionForm action={handlePayout}>
             <input type="hidden" name="id" value={p.id} /><button className="button secondary">开始办理 <ArrowRight size={16} /></button>
           </ActionForm>

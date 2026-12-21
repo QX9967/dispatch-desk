@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LogIn } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Account } from "@/lib/auth";
+import { FreezeNotice } from "./RevisionNotice";
 import { AvatarMenu } from "@/components/AvatarMenu";
 import "./theme.css";
 import "./workspace.css";
@@ -47,11 +48,17 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
         </Link><ChevronRight size={14} aria-hidden="true" /><strong>{title}</strong></div>
         <div className="wb-identity">
           {level && <Link href="/?view=levels" className="wb-level-tag">{level}</Link>}
+          {account?.frozen_until && <a className="wb-freeze-badge" href="#freeze-notice">
+            <LockKeyhole size={14} aria-hidden="true" />账户已冻结
+          </a>}
           {account && name ? <AvatarMenu accountId={account.id} name={name} profile="/?view=account" adminLocation={admin ? active === "tasks" ? "tasks" : "other" : undefined} />
             : <Link className="button" href="/login"><LogIn size={16} aria-hidden="true" />登录</Link>}
         </div>
       </header>
-      <main key={pageKey} id="content" className="wb-content wb-enter">{children}</main>
+      <main key={pageKey} id="content" className="wb-content wb-enter">
+        {account?.frozen_until && <FreezeNotice until={account.frozen_until} />}
+        {children}
+      </main>
     </div>
   </div>;
 }

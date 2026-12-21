@@ -41,6 +41,7 @@ async function fixture(t) {
 
 test("warn twice, deduct exactly 10% once and preserve gross rate through approval and schema replay", async t => {
   const {db,create,review,read,blocked} = await fixture(t);
+  await create(0); // A returning worker with a zero balance still receives the normal deduction.
   const id = await create(1);
   for (const count of [1,2]) {
     assert.equal(await review(id),undefined);
@@ -94,4 +95,41 @@ test("a task with fewer than three returns breaks a streak", async t => {
   assert.equal(await blocked(),null);
   await strike(await create(5));
   assert.ok(await blocked());
+});
+
+test("zero-balance first claim freezes for 24 hours once, with no deduction even after approval and thaw", async t => {
+  const {db,worker,create,review,read} = await fixture(t);
+  const first = await create(1);
+  await create(2);
+  await db.query("INSERT INTO payouts(account_id,amount_cents) VALUES($1,100)",[worker]);
+  for (let i=1;i<=2;i++) {
+    await review(first);
+    assert.equal((await lockClaimMember(db,worker)).frozen_until,null);
+  }
+  const result = await review(first);
+  const order = await read(first);
+  assert.equal(result.deductionHundredths,0);
+  assert.equal(order.third_return_at,null);
+  assert.equal(order.net_point_hundredths,120);
+  assert.equal(+result.frozenUntil - +order.first_freeze_at,24*60*60*1000);
+  await review(first);
+  await review(first,"approved");
+  await db.exec(schema);
+  const member = await lockClaimMember(db,worker);
+  assert.deepEqual(member.frozen_until,result.frozenUntil);
+  assert.equal(member.blocked_until,null);
+  await db.query("UPDATE accounts SET frozen_until=now()-interval '1 second' WHERE id=$1",[worker]);
+  assert.equal((await lockClaimMember(db,worker)).frozen_until,null);
+  assert.equal((await read(first)).net_point_hundredths,120);
+});
+
+test("points earned from a later claim before the first claim's third review prevent freezing", async t => {
+  const {db,worker,create,review,strike,read} = await fixture(t);
+  const first = await create(1);
+  const second = await create(2);
+  await review(second,"approved");
+  await db.query("INSERT INTO payouts(account_id,order_id,amount_cents) VALUES($1,$2,0)",[worker,second]);
+  assert.equal((await strike(first)).deductionHundredths,12);
+  assert.equal((await read(first)).net_point_hundredths,108);
+  assert.equal((await lockClaimMember(db,worker)).frozen_until,null);
 });

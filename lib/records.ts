@@ -8,10 +8,10 @@ export const taskCodeSql = "'WM–' || coalesce(t.display_number,upper(left(t.id
 export type Settings = { tutorial: string; tutorial_url: string | null; practice_url: string | null; rubric_url: string | null; support_wechat: string | null; bonus_cents: number; bonus_hours: number };
 export type Task = TaskTerms & { id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; video_duration_ms: number | null; capacity: number; claim_hours: number; delivery_hours: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null;
   is_draft: boolean; code: string; display_number: string | null; in_progress: boolean; customer_order_id: string | null };
-export type Order = { revision_count: number; third_return_at: Date | null; net_point_hundredths: number | null; code: string; id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: "revise" | null; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
+export type Order = { first_at_zero: boolean; first_freeze_at: Date | null; revision_count: number; third_return_at: Date | null; net_point_hundredths: number | null; code: string; id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: "revise" | null; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
 export type Submission = { id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
   reviewed_at: Date | null; revision_kind: "revise" | null; training_scores: number[] | null; training_decision: string | null; course_version: number | null };
-export type Payout = { deduction_hundredths: number | null; code: string | null; id: string; order_id: string | null; title: string | null; amount_cents: number; point_tenths: number | null; status: string; username?: string; handled_by: string | null; handler: string | null; paid_at: Date | null; reference: string | null; created_at: Date };
+export type Payout = { frozen_until: Date | null; deduction_hundredths: number | null; code: string | null; id: string; order_id: string | null; title: string | null; amount_cents: number; point_tenths: number | null; status: string; username?: string; handled_by: string | null; handler: string | null; paid_at: Date | null; reference: string | null; created_at: Date };
 
 export async function settings() {
   const row = await first<Settings>(await db(), "SELECT * FROM settings WHERE id=1");
@@ -56,7 +56,7 @@ export async function history(accountId: string, orderId: string | null) {
 }
 
 export async function payoutList(accountId: string | null) {
-  return (await (await db()).query<Payout>(`SELECT p.*,${taskCodeSql} AS code,o.title,
+  return (await (await db()).query<Payout>(`SELECT p.*,CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until,${taskCodeSql} AS code,o.title,
     o.net_point_hundredths::double precision/10 AS point_tenths,
     o.point_tenths*10-o.net_point_hundredths AS deduction_hundredths,a.username,h.username AS handler FROM payouts p
     JOIN accounts a ON a.id=p.account_id LEFT JOIN accounts h ON h.id=p.handled_by

@@ -40,7 +40,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
   const listed = tasks.filter(task => !workerId || !account?.tier || eligible(task, account));
   const key = numberKey(query);
   const available = listed.filter(task => task.remaining > 0 && matchesNumber(key, task.code));
-  const blocked = Boolean(account?.claim_blocked_until);
+  const blocked = Boolean(account?.claim_blocked_until || account?.frozen_until);
   const quota = workerId && account?.tier && !blocked ? progress : undefined;
   const scope = quota ? filter === "all" ? "all" : "claimable" : null;
   const claimable = quota ? available.filter(task => !task.my_order && !claimDurationIssue(task.duration_seconds, quota.remaining)) : available;
@@ -51,7 +51,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
       ? `当前剩余 ${quota.remaining} 秒，现有任务超出了剩余额度。手上的任务处理完后，可释放额度。`
       : `当前开放的任务都超过了你的 ${quota.remaining} 秒额度，请等待运营发布更短的任务。`
     : "当前暂无可领取的任务。";
-  const revision = orders.find(order => order.status === "rework" && order.third_return_at)
+  const revision = orders.find(order => order.status === "rework" && (order.third_return_at || order.first_freeze_at))
     ?? orders.find(order => order.status === "rework");
   const current = revision ?? orders.find(order => ["inspection", "claimed"].includes(order.status));
   const activeTitle = current?.status === "rework" ? "有任务需要修改" : current?.status === "inspection" ? "先检查新领的任务素材" : "继续制作你的白模";
@@ -63,7 +63,7 @@ export async function TaskMarket({ account, progress, item, page, size, filter, 
   return <>
     <PageHeading title="任务大厅" description="查看可领取的任务、交付要求和预计积分。"
       aside={<Status value={blocked ? "warning" : account?.tier ? "approved" : "info"} label={blocked ? "暂停接单" : admin ? "管理员浏览" : account?.tier ? "接单资格已开通" : "试做通过后可接单"} />} />
-    {!admin && !revision && !blocked && <RevisionNotice />}
+    {!admin && !revision && !blocked && <RevisionNotice firstClaim={progress?.firstClaim ?? true} />}
     {revision && <RevisionNotice order={revision} link={orderUrl(revision.id)} />}
     {!admin && <div className="wb-dashboard">
       <section className="wb-feature">
@@ -158,10 +158,10 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
           ...(points && eligible(task,account) && progress ? [["积分单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
           ["领取截止", dateTime(task.claim_until)], ["首次交付", deadline],
         ]} />
-        {!admin && !task.my_order && !account?.claim_blocked_until && <RevisionNotice points={mode === "cash" ? null : points ?? undefined} />}
+        {!admin && !task.my_order && !account?.claim_blocked_until && !account?.frozen_until && <RevisionNotice firstClaim={progress?.firstClaim ?? true} points={mode === "cash" ? null : points ?? undefined} />}
         {admin ? <Link className="button" href={`/admin?view=tasks&item=${task.id}`}>编辑任务</Link>
           : task.my_order ? <Link className="button" href={orderUrl(task.my_order)}>打开我的任务 <ArrowRight size={16} /></Link>
-          : account?.claim_blocked_until ? <Link className="button secondary" href="/?view=orders">接单已暂停，查看我的任务</Link>
+          : account?.claim_blocked_until || account?.frozen_until ? <Link className="button secondary" href="/?view=orders">接单已暂停，查看我的任务</Link>
           : !account ? <Link className="button" href={`/login?task=${task.id}`}>登录查看资格</Link>
             : !account.tier ? <Link className="button" href="/?view=training">前往新人培训</Link>
               : problem ? <div className="notice warning"><p>{problem}</p>
@@ -174,7 +174,7 @@ function TaskDetail({ task, account, progress }: { task: Task; account?: Account
                     ...(seconds && progress && points ? [["领取后在手", `${progress.held + seconds} / ${progress.level.cap} 秒`], ["锁定单价", pointRate(progress.level.rate)], ["验收积分", pointLabel(points)]] as [string, string][] : []),
                   ]} />
                   {seconds && <p>确认后开始计时。首次交付超时将回收任务并扣除 {seconds} 经验。</p>}
-                  <RevisionNotice points={points} />
+                  <RevisionNotice firstClaim={progress?.firstClaim} points={points} />
                   <ActionForm action={claimTask}><input type="hidden" name="id" value={task.id} /><button className="button">确认领取</button></ActionForm>
                 </WorkspaceDialog>}
         {task.preview_url && !isVideoUrl(task.preview_url) && <External url={task.preview_url}>打开原片预览</External>}

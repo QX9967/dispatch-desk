@@ -22,11 +22,12 @@ export function ReviewBackLink({ source }: { source?: string }) {
   return <Link className="external review-back" href={"/admin?view=review"+filter}><ArrowLeft size={16} aria-hidden="true" />返回审核列表</Link>;
 }
 
-function ReviewDecision({ item, submission, score, source, remaining, revisionCount }: {
-  item: ReviewItem; remaining: number; revisionCount: number; submission?: string; score: boolean; source?: string;
+function ReviewDecision({ item, submission, score, source, remaining, revisionCount, firstAtZero }: {
+  item: ReviewItem; remaining: number; revisionCount: number; firstAtZero: boolean; submission?: string; score: boolean; source?: string;
 }) {
   const training = item.kind === "training";
   const revisionImpact = training ? "" : revisionCount < 2 ? `这是第 ${revisionCount + 1} 次打回，只警告，不扣分。` :
+    revisionCount === 2 && firstAtZero ? "首单第 3 次打回，当前待兑换积分为零。本单免扣，账户将冻结 24 小时，期间不能接新单或兑换，仍可修改交付。" :
     revisionCount === 2 && item.point_tenths !== null ?
       `这是第 3 次打回，将扣除本单 10%（${pointLabel(item.point_tenths / 10)}）。连续 3 个任务均达到 3 次打回，将暂停接单 48 小时。` :
       `这是第 ${revisionCount + 1} 次打回，本次不扣分。`;
@@ -101,6 +102,8 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
         {latest?.worker_note && <p className="verbatim">成员说明 · {latest.worker_note}</p>}
         {order?.duration_seconds && netPoints !== null && <p className="meta">锁定时长 {order.duration_seconds} 秒 · 本单 {pointLabel(netPoints)}</p>}
         {order && order.revision_count > 0 && <p className="notice warning">本单已打回 {order.revision_count} 次。
+          {order.first_freeze_at && <>首单第 3 次打回时待兑换积分为零，本单免扣积分。</>}
+          {order.frozen_until && <>账户已冻结至 {dateTime(order.frozen_until)}（北京时间）。</>}
           {order.third_return_at && order.point_tenths !== null && <>第 3 次已扣 {pointLabel(order.point_tenths / 10)}（10%），后续不再扣分。</>}
           {order.blocked_until && <>该成员已暂停接单至 {dateTime(order.blocked_until)}（北京时间）。</>}
         </p>}
@@ -113,7 +116,7 @@ export async function ReviewDetail({ item, order, source, channel }: { item: Rev
         </div>}
         {item.resolution && item.resolution !== appeal && <p className="notice warning">{item.resolution}</p>}
       </section>
-      {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
+      {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
     </div>
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>

@@ -277,6 +277,7 @@ export async function claimTask(_: Result, data: FormData) {
       if (!row) throw new InputError("任务不存在");
       const existing = await first<{ id: string }>(tx, "SELECT id FROM orders WHERE task_id=$1 AND account_id=$2 AND status<>'expired'", [task, account.id]);
       if (existing) return existing;
+      if (member.frozen_until) throw new InputError(`账户已冻结，暂不能接新单或兑换。北京时间 ${dateTime(member.frozen_until)} 自动解冻。`);
       if (member.blocked_until) throw new InputError(`连续 3 个任务均被打回至少 3 次，已暂停接单 48 小时。北京时间 ${dateTime(member.blocked_until)} 恢复接单，已领取的任务仍可交付。`);
       const mode = taskSettlement(row);
       const amount = mode === "points" ? 0 : taskPrice(row,member.tier);
@@ -378,6 +379,9 @@ export async function reviewOrder(_: Result, data: FormData) {
           [note || null, actor.id, revision, latest.id]);
       }
       const penalty = await applyOrderDecision(tx, order, actor.id, decision, note, submission);
+      if (penalty?.frozenUntil) {
+        await auditPlatform(tx,actor.id,"首单第三次打回，冻结账户",row.account_id,`订单 ${order}，待兑换积分为零，免扣积分。解冻时间 ${dateTime(penalty.frozenUntil)}`);
+      }
       if (penalty?.deductionHundredths) {
         await auditPlatform(tx,actor.id,"第三次打回扣分",order,`扣除本单 10%，共 ${penalty.deductionHundredths / 100} 积分`);
       }
@@ -400,22 +404,28 @@ export async function handlePayout(_: Result, data: FormData) {
   return run(async () => {
     const actor = await requireAdmin();
     const payout = id(data);
-    if (data.get("phase") === "paid") {
-      const reference = field(data, "reference", "成功转账流水", 120);
-      await (await db()).transaction(async tx => {
+    const paid = data.get("phase") === "paid";
+    const reference = paid ? field(data, "reference", "成功转账流水", 120) : null;
+    await (await db()).transaction(async tx => {
+      const recipient = await first<{frozen_until: Date | null}>(tx, `
+        SELECT CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until
+        FROM accounts a JOIN payouts p ON p.account_id=a.id WHERE p.id=$1 FOR NO KEY UPDATE OF a`, [payout]);
+      if (!recipient) throw new InputError("找不到此笔兑换");
+      if (recipient.frozen_until) throw new InputError(`账户已冻结，${dateTime(recipient.frozen_until)}（北京时间）自动解冻后可办理兑换。`);
+      if (paid && reference) {
         const changed = await first(tx, `UPDATE payouts SET status='paid',reference=$1,paid_at=now(),paid_by=$2
           WHERE id=$3 AND status='processing' AND handled_by=$2 RETURNING id`, [reference, actor.id, payout]);
         if (!changed) throw new InputError("请由正在办理此款项的人员登记");
         await auditPlatform(tx,actor.id,"登记用户兑换",payout,reference);
-      }).catch(error => {
-        if (error?.code === "23505") throw new InputError("此转账流水已登记");
-        throw error;
-      });
-    } else {
-      const changed = await first(await db(), `UPDATE payouts SET status='processing',handled_by=$1,handled_at=now()
-        WHERE id=$2 AND status='unpaid' RETURNING id`, [actor.id, payout]);
-      if (!changed) throw new InputError("这笔兑换正在办理或已经完成");
-    }
+      } else {
+        const changed = await first(tx, `UPDATE payouts SET status='processing',handled_by=$1,handled_at=now()
+          WHERE id=$2 AND status='unpaid' RETURNING id`, [actor.id, payout]);
+        if (!changed) throw new InputError("这笔兑换正在办理或已经完成");
+      }
+    }).catch(error => {
+      if (error?.code === "23505") throw new InputError("此转账流水已登记");
+      throw error;
+    });
     const order = data.get("order");
     return data.get("source") === "calculation" && uuid(order) ? "/admin?view=points&item="+order+"&done=saved" : "/admin?view=payouts&done=saved";
   });

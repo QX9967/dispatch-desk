@@ -20,6 +20,7 @@ const typeLabel = (row: PlatformPoint) => pointsTypes[row.kind] + (row.milestone
 
 function PointReceipt({ row, account }: { row: PlatformPoint; account: Account }) {
   if (row.status === "paid") return <p className="meta">兑换时间 {row.issued_at && dateTime(row.issued_at)} · 流水 {row.reference ?? "未记录"}</p>;
+  if (row.frozen_until) return <p className="notice danger">账户已冻结，暂停兑换。{dateTime(row.frozen_until)}（北京时间）自动解冻。</p>;
   if (row.kind === "member" && row.status !== "unpaid" && row.handled_by !== account.id) return <p className="meta">正在由 {row.handler ?? "其他经办人"} 办理。</p>;
   return <ActionForm className="work-form" action={row.kind === "member" ? handlePayout : confirmChannelPointIssue}>
     <input name="source" type="hidden" value="calculation" />

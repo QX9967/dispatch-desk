@@ -548,3 +548,7 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS third_return_at timestamptz;
 -- Preserve the original locked rate. A 10% deduction can contain hundredths of a point.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS net_point_hundredths integer GENERATED ALWAYS AS
   (point_tenths * CASE WHEN third_return_at IS NULL THEN 10 ELSE 9 END) STORED;
+
+-- A first-order freeze replaces the deduction. Keep the order's exemption after thawing.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS frozen_until timestamptz;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS first_freeze_at timestamptz;

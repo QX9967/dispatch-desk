@@ -1,5 +1,6 @@
 import { numberKey } from "./number-search";
 import { db, first } from "./db";
+import { firstOrderAtZeroSql } from "./order-decision";
 import { taskCodeSql } from "./records";
 import type { ReviewItem } from "./review";
 
@@ -85,14 +86,16 @@ export async function operationsStats() {
 export type OrderReview = ReviewItem & {
   preview_url: string | null; material_url: string | null; duration_seconds: number | null;
   appeal_note: string | null; appealed_at: Date | null; appeal_resolved_at: Date | null; team: string; code: string;
+  first_at_zero: boolean; first_freeze_at: Date | null; frozen_until: Date | null;
   revision_count: number; third_return_at: Date | null; net_point_hundredths: number | null; blocked_until: Date | null;
   remaining_seconds: number | null; pending: boolean; original_note: string | null;
 };
 
 export async function orderReview(id: string, source?: string) {
   return first<OrderReview>(await db(), `
-    SELECT o.*,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
+    SELECT o.*,${firstOrderAtZeroSql} AS first_at_zero,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
       s.review_note AS original_note,
+      CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until,
       CASE WHEN a.claim_blocked_until>clock_timestamp() THEN a.claim_blocked_until END AS blocked_until,
       ceil(extract(epoch FROM (coalesce(o.rework_until,o.due_at)-s.created_at)))::int AS remaining_seconds,
       CASE WHEN $2='appeal' THEN o.status='disputed'

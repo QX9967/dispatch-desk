@@ -239,3 +239,13 @@
 .wb-stack .wb-revision-notice, .wb-dialog .wb-revision-notice, .wb-panel .wb-revision-notice { margin: 0; }
 .wb-ledger-row .wb-deduction, .wb-row-link .wb-deduction { color: var(--danger); font-weight: 650; }
 .wb-row-link .wb-warning { color: var(--warning); font-weight: 650; }
+
+.wb-freeze-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+  border-radius: 99px; background: var(--danger-bg); color: var(--danger);
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+@media (max-width: 440px) {
+  .wb-identity:has(.wb-freeze-badge) .wb-level-tag { display: none; }
+  .wb-identity:has(.wb-freeze-badge) { flex-shrink: 0; }
+}

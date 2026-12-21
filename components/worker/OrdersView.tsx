@@ -46,7 +46,7 @@ export async function OrdersView({ accountId, item, filter, query, justSubmitted
     {visible.length ? <section key={active.id} className="wb-list wb-enter" aria-label="任务列表">{visible.map(order =>
       <OrderLink key={order.id} href={`${home}&item=${order.id}`}>
         <div><small className="mono"><TaskNumbers code={order.code} orderId={order.id} /></small><h2>{order.title}</h2>
-          {(order.status === "rework" || order.third_return_at) && <p className={order.third_return_at ? "wb-deduction" : "wb-warning"}>{revisionSummary(order)}</p>}
+          {(order.status === "rework" || order.third_return_at || order.first_freeze_at) && <p className={order.third_return_at ? "wb-deduction" : "wb-warning"}>{revisionSummary(order)}</p>}
           <p className="meta">{["material_review", "pending"].includes(order.status) ? "审核中 · 交付计时已暂停" :
             `${order.status === "rework" ? "修改" : "交付"}截止 ${dateTime(deliveryDeadline(order))}`}</p>
         </div>
@@ -63,7 +63,7 @@ async function OrderDetail({ accountId, order, justSubmitted }: { accountId: str
   const deadline = deliveryDeadline(order);
   const open = now < +new Date(deadline);
   const submit = ["claimed", "rework"].includes(order.status);
-  const showRules = submit || order.status === "inspection" || Boolean(order.third_return_at);
+  const showRules = submit || order.status === "inspection" || Boolean(order.third_return_at || order.first_freeze_at);
   const deadlineLabel = order.status === "rework" ? "修改截止" : "交付截止";
   return <>
     <BackLink href={home}>我的任务</BackLink>
