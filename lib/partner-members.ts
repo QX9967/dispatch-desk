@@ -72,7 +72,7 @@ export type ChannelMember = {
   passed_seconds: number; final_seconds: number; experience: number; commission_tenths: number;
 };
 
-const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, l.name AS link_name, a.created_at AS joined_at,
+const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, a.experience_adjustment, l.name AS link_name, a.created_at AS joined_at,
     r.learning_started_at, r.approved_at, coalesce(t.status, CASE WHEN r.learning_started_at IS NULL THEN 'new' ELSE 'learning' END) AS training_status
   FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id
   JOIN accounts a ON a.id=r.account_id LEFT JOIN training t ON t.account_id=a.id
@@ -80,7 +80,7 @@ const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, l.name AS
 
 const members = `WITH referrals AS (${referrals} AND ($2::uuid IS NULL OR a.id=$2)), members AS (
   SELECT r.*, submission.submitted_at, submission.reviewed_at, activity.has_recent_delivery,
-    summary.passed_seconds, summary.final_seconds, summary.passed_seconds-summary.penalty AS experience,
+    summary.passed_seconds, summary.final_seconds, summary.passed_seconds-summary.penalty+r.experience_adjustment AS experience,
     summary.accepted_at, summary.first_accepted_at, contribution.commission_tenths
   FROM referrals r
   CROSS JOIN LATERAL (

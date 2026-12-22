@@ -7,7 +7,7 @@ export type PlatformPerson = { id: string; username: string; display_name: strin
 
 const personQuery = `SELECT a.id,a.username,a.display_name,a.tier,a.created_at AS registered,c.owner_id AS team_id,coalesce(c.name,'直属成员') AS team,
   coalesce(t.status,CASE WHEN r.learning_started_at IS NOT NULL THEN 'learning' ELSE 'new' END) AS training_status,
-  r.approved_at AS first_approved,s.passed,s.final_seconds,s.passed-s.penalty AS experience
+  r.approved_at AS first_approved,s.passed,s.final_seconds,s.passed-s.penalty+a.experience_adjustment AS experience
   FROM accounts a LEFT JOIN recruiting_referrals r ON r.account_id=a.id LEFT JOIN recruiting_links l ON l.id=r.link_id
   LEFT JOIN recruiting_channels c ON c.owner_id=l.owner_id LEFT JOIN training t ON t.account_id=a.id
   CROSS JOIN LATERAL (

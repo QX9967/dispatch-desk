@@ -686,3 +686,20 @@ BEGIN
   END IF;
 END
 $migration$;
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS experience_adjustment integer NOT NULL DEFAULT 0;
+
+-- Keep attribution after login deletion using the existing password-free identity ledger.
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='platform_audit'::regclass
+      AND conname='platform_audit_actor_id_fkey' AND confrelid='accounts'::regclass) THEN
+    ALTER TABLE platform_audit DROP CONSTRAINT platform_audit_actor_id_fkey,
+      ADD FOREIGN KEY (actor_id) REFERENCES ledger_members(id);
+    ALTER TABLE orders DROP CONSTRAINT orders_resolved_by_fkey,
+      ADD FOREIGN KEY (resolved_by) REFERENCES ledger_members(id);
+    ALTER TABLE submissions DROP CONSTRAINT submissions_reviewed_by_fkey,
+      ADD FOREIGN KEY (reviewed_by) REFERENCES ledger_members(id);
+  END IF;
+END
+$migration$;

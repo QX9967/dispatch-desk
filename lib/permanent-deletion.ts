@@ -91,6 +91,9 @@ export async function permanentlyDelete(tx: Sql, kind: DeletionKind | "accounts"
     await tx.query("DELETE FROM accounts WHERE id=ANY($1::uuid[])",[accounts]);
     await tx.query(`DELETE FROM ledger_members m WHERE id=ANY($1::uuid[])
       AND NOT EXISTS (SELECT 1 FROM payouts WHERE account_id=m.id)
+      AND NOT EXISTS (SELECT 1 FROM platform_audit WHERE actor_id=m.id)
+      AND NOT EXISTS (SELECT 1 FROM orders WHERE resolved_by=m.id)
+      AND NOT EXISTS (SELECT 1 FROM submissions WHERE reviewed_by=m.id)
       AND NOT EXISTS (SELECT 1 FROM ledger_orders WHERE account_id=m.id)`,[accounts]);
     await tx.query(`DELETE FROM ledger_channels c WHERE owner_id=ANY($1::uuid[])
       AND NOT EXISTS (SELECT 1 FROM channel_acceptances WHERE owner_id=c.owner_id)

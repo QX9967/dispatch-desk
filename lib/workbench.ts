@@ -26,17 +26,18 @@ export async function recoverExpiredOrders() {
 }
 
 export async function workerLevel(accountId: string, sql?: Sql) {
-  const { completed, penalty, held, firstClaim } = (await first<{ firstClaim: boolean; completed: number; penalty: number; held: number }>(
+  const { completed, penalty, adjustment, held, firstClaim } = (await first<{ firstClaim: boolean; completed: number; penalty: number; adjustment: number; held: number }>(
     sql ?? await db(), `SELECT
       count(*)=0 AS "firstClaim",
+      (SELECT experience_adjustment FROM accounts WHERE id=$1) AS adjustment,
       coalesce(sum(duration_seconds) FILTER (WHERE status='approved'),0)::int AS completed,
       coalesce(sum(duration_seconds) FILTER (WHERE status='expired'),0)::int AS penalty,
       coalesce(sum(duration_seconds) FILTER (WHERE status IN ('inspection','claimed','material_review','pending','rework','rejected','disputed')),0)::int AS held
       FROM orders WHERE account_id=$1`, [accountId]))!;
-  const experience = completed - penalty;
+  const experience = completed - penalty + adjustment;
   const index = experienceLevel(experience);
   const level = levels[index];
-  return { firstClaim, level, next: levels[index + 1], completed, experience, held, remaining: Math.max(0, level.cap - held) };
+  return { firstClaim, level, next: levels[index + 1], completed, adjustment, experience, held, remaining: Math.max(0, level.cap - held) };
 }
 
 export const deliveryDeadline = (order: Order) => order.rework_until ?? order.due_at;
