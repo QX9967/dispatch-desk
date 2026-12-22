@@ -2,6 +2,7 @@ import { updateSettings } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { channelBands } from "@/lib/channel-points";
 import { platformAudit } from "@/lib/platform-audit";
+import { auditDisplay } from "@/lib/demo-records";
 import { amount, dateTime, settings } from "@/lib/records";
 import { levels, pointLabel, pointRate } from "@/lib/workbench";
 import { adminHref } from "./AdminShell";
@@ -47,7 +48,11 @@ async function AuditDesk({ page }: { page: number }) {
   const { rows, pagination } = await platformAudit(page);
   return <>
     <AdminTable pagination={pagination} label="平台操作记录" empty="目前没有后台操作记录。" columns={["时间","操作人","操作","对象","说明"]}
-      rows={rows.map(row => ({id:row.id,cells:[dateTime(row.created_at),row.username,row.action,row.target,row.note ?? "—"]}))} />
+      rows={rows.map(row => {
+        const { demo, action, note } = auditDisplay(row);
+        const actor = demo ? <>{row.username} <span className="status info">演示数据</span></> : row.username;
+        return {id:row.id,cells:[dateTime(row.created_at),actor,action,row.target,note ?? "—"]};
+      })} />
   </>;
 }
 

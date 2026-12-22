@@ -1,5 +1,6 @@
 import { queryPage } from "@/lib/pagination";
 import { RowAction } from "@/components/RowAction";
+import { DemoBadge } from "@/components/TaskNumbers";
 import { NumberField } from "@/components/NumberSearch";
 import Link from "next/link";
 import { Film, Plus, Trash2 } from "lucide-react";
@@ -98,6 +99,7 @@ async function TaskDetail({ task, page }: { task: Task; page:number }) {
   return <>
     <Back href={task.deleted_at ? adminHref("tasks",{status:"deleted"}) : taskPath()} />
     <AdminHeading title={task.title} summary={"任务编号 " + task.code}>
+      <DemoBadge code={task.code} />
       <Status value={state === "live" ? "approved" : "pending"} label={states[state]} />
       {task.deleted_at ? <ActionForm action={manageTaskDeletion} confirm="确认恢复此任务？恢复后不会自动开放领取。">
         <input type="hidden" name="operation" value="restore" />
@@ -161,7 +163,7 @@ export async function TaskDesk({ args, page }: { args: AdminArgs; page: number }
     </AdminFilters></FilterTheme>
     <BatchSelection key={[status,page,args.q,...tasks.map(task => task.id)].join(":")} ids={tasks.map(task => task.id)} deleted={status === "deleted"}>
       <AdminTable pagination={pagination} label="任务列表" empty="没有符合条件的任务。" columns={["任务编号", "任务名称", "状态", "时长", "剩余名额", status === "deleted" ? "删除时间" : "领取截止", "操作"]}
-      rows={tasks.map(task => ({id:task.id,selection:<RowCheck id={task.id} label={"任务 " + task.code + " " + task.title} />,cells:[task.code,<strong>{task.title}</strong>,
+      rows={tasks.map(task => ({id:task.id,selection:<RowCheck id={task.id} label={"任务 " + task.code + " " + task.title} />,cells:[<>{task.code} <DemoBadge code={task.code} /></>,<strong>{task.title}</strong>,
         <Status value={task.state === "live" ? "approved" : "pending"} label={states[task.state]} />,
         task.duration_seconds ? task.duration_seconds + " 秒" : "—", task.is_draft ? "—" : task.remaining + " / " + task.capacity,
         dateTime(task.deleted_at ?? task.claim_until),

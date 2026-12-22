@@ -1,5 +1,6 @@
 import { pageInfo, pageNumber, type PageInfo } from "@/lib/pagination";
 import { RowAction } from "@/components/RowAction";
+import { DemoBadge } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { uuid } from "@/lib/input";
 import { dateTime } from "@/lib/records";
@@ -43,7 +44,7 @@ async function MemberDetail({ id, params, page }: { id: string; params: AdminArg
     </dl></div>
     <section className="adm-section"><div className="adm-section-title"><h2>最近领取记录</h2></div>
       <AdminTable pagination={pagination} pageParam="ordersPage" label="成员任务" empty="当前没有领取记录。" columns={["领取编号","任务","状态","领取时间","审核"]}
-        rows={orders.map(order => ({id:order.id,cells:[orderNumber(order.id),<div>{order.title}<p className="meta">{order.code}</p></div>,<Status value={order.status} />,dateTime(order.created_at),
+        rows={orders.map(order => ({id:order.id,cells:[orderNumber(order.id),<div>{order.title}<p className="meta">{order.code} <DemoBadge code={order.code} /></p></div>,<Status value={order.status} />,dateTime(order.created_at),
           <RowAction href={`/admin/review/${order.id}`} label={"查看审核详情 "+order.title} />]}))} />
     </section>
   </>;

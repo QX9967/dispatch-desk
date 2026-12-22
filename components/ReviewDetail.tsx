@@ -1,5 +1,6 @@
 import { Pagination } from "./Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
+import { isDemoTask } from "@/lib/demo-records";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { reviewOrder, reviewTraining } from "@/app/actions";
@@ -61,6 +62,8 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
     training ? settings() : undefined,
   ]);
   const latest = records.latest;
+  const demo = order && isDemoTask(order.code);
+  const repeatedApproval = demo && order.status === "approved" && item.resolution === latest?.review_note;
   const netPoints = order?.net_point_hundredths != null ? order.net_point_hundredths / 10 : item.point_tenths;
   const original = order?.preview_url && isVideoUrl(order.preview_url) ? order.preview_url : undefined;
   const comparison = latest?.url && isVideoUrl(latest.url) ? latest.url :
@@ -116,13 +119,14 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
           {order?.original_note && <p className="verbatim">初次审核反馈 · {order.original_note}</p>}
           {order?.appeal_resolved_at && <p className="meta">复核时间 {dateTime(order.appeal_resolved_at)}</p>}
         </div>}
-        {item.resolution && item.resolution !== appeal && <p className="notice warning">{item.resolution}</p>}
+        {item.resolution && item.resolution !== appeal && !repeatedApproval && <p className="notice warning">{item.resolution}</p>}
       </section>
       {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
     </div>
     {order && <AssetReviewHistory url={order.preview_url} />}
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>
+      {demo && records.pagination.total > 1 && <p className="meta">各次提交共用同一份交付包。</p>}
       {records.rows.map((record, index) => record.id !== latest?.id && record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
         <HistoryVideos key={record.id} original={original} rar={/\.rar$/i.test(record.attachment_name)} archive={"/files/" + record.id}
           title={`查看第 ${records.firstVersion - index} 次提交的视频 · ${dateTime(record.created_at)}`} />)}
