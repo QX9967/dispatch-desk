@@ -69,10 +69,10 @@ export type ChannelMember = {
   id: string; username: string; display_name: string | null; enabled: boolean; link_name: string; joined_at: Date; learning_started_at: Date | null;
   approved_at: Date | null; training_status: TrainingState; submitted_at: Date | null; reviewed_at: Date | null;
   accepted_at: Date | null; first_accepted_at: Date | null; has_recent_delivery: boolean;
-  passed_seconds: number; final_seconds: number; experience: number; commission_tenths: number;
+  acceptance_ratio: number | null; passed_seconds: number; final_seconds: number; experience: number; commission_tenths: number;
 };
 
-const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, a.experience_adjustment, l.name AS link_name, a.created_at AS joined_at,
+const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, a.experience_adjustment, a.initial_rate_tenths, l.name AS link_name, a.created_at AS joined_at,
     r.learning_started_at, r.approved_at, coalesce(t.status, CASE WHEN r.learning_started_at IS NULL THEN 'new' ELSE 'learning' END) AS training_status
   FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id
   JOIN accounts a ON a.id=r.account_id LEFT JOIN training t ON t.account_id=a.id
@@ -80,6 +80,7 @@ const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, a.experie
 
 const members = `WITH referrals AS (${referrals} AND ($2::uuid IS NULL OR a.id=$2)), members AS (
   SELECT r.*, submission.submitted_at, submission.reviewed_at, activity.has_recent_delivery,
+    acceptance_ratio(summary.passed_seconds,summary.final_seconds,r.initial_rate_tenths) AS acceptance_ratio,
     summary.passed_seconds, summary.final_seconds, summary.passed_seconds-summary.penalty+r.experience_adjustment AS experience,
     summary.accepted_at, summary.first_accepted_at, contribution.commission_tenths
   FROM referrals r
@@ -116,9 +117,9 @@ export async function partnerMembers(owner: string, args: QueryArgs, page: numbe
     AND CASE $5 WHEN 'training' THEN ${needsSubmission} WHEN 'review' THEN training_status='pending'
       WHEN 'first' THEN training_status='approved' AND first_accepted_at IS NULL WHEN 'active' THEN has_recent_delivery ELSE true END
     AND CASE $6 WHEN 'yes' THEN first_accepted_at IS NOT NULL WHEN 'no' THEN first_accepted_at IS NULL ELSE true END
-    AND CASE $7 WHEN 'full' THEN final_seconds>0 AND passed_seconds=final_seconds
-      WHEN 'high' THEN passed_seconds<final_seconds AND passed_seconds*100>=final_seconds*80
-      WHEN 'low' THEN passed_seconds*100<final_seconds*80 WHEN 'none' THEN final_seconds=0 ELSE true END
+    AND CASE $7 WHEN 'full' THEN acceptance_ratio=1
+      WHEN 'high' THEN acceptance_ratio>=0.8 AND acceptance_ratio<1
+      WHEN 'low' THEN acceptance_ratio<0.8 WHEN 'none' THEN acceptance_ratio IS NULL ELSE true END
     AND ($8::int IS NULL OR experience >= $8) AND ($9::int IS NULL OR experience < $9)
     AND ($10::timestamptz IS NULL OR CASE $12 WHEN 'approved' THEN approved_at WHEN 'accepted' THEN accepted_at ELSE joined_at END >= $10)
     AND ($11::timestamptz IS NULL OR CASE $12 WHEN 'approved' THEN approved_at WHEN 'accepted' THEN accepted_at ELSE joined_at END < $11+interval '1 minute')

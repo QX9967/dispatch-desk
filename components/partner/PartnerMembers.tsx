@@ -1,3 +1,4 @@
+import { acceptanceRate } from "@/lib/acceptance-rate";
 import { RowNumber } from "@/components/RowNumber";
 import { Pagination } from "@/components/Pagination";
 import { RowAction } from "@/components/RowAction";
@@ -28,11 +29,6 @@ function MemberName({ member }: { member: Pick<ChannelMember, "id" | "username" 
     <span className="wb-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
     <div><Link href={membersPath + "&member=" + member.id}>{name}</Link><small>{referralLabel(member.id)}</small></div>
   </div>;
-}
-
-function acceptanceRate(member: ChannelMember) {
-  if (!member.final_seconds) return "暂无样本";
-  return new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 }).format(member.passed_seconds / member.final_seconds);
 }
 
 function DateColumn(member: ChannelMember, field: string) {
@@ -94,7 +90,7 @@ export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: s
           ["已通过／已有最终验收结论", member.passed_seconds + " 秒 / " + member.final_seconds + " 秒"],
           ["贡献提成", pointLabel(member.commission_tenths)],
         ]} />
-        <p className="meta">达标率按正式任务验收通过秒数除以已有最终结论的秒数计算。</p>
+        <p className="meta">有验收结果后，达标率按通过秒数占已验收秒数的比例计算。此前显示初始值。</p>
       </section>
       <section className="wb-panel">
         <h2>学员进度</h2>

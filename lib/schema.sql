@@ -703,3 +703,11 @@ BEGIN
   END IF;
 END
 $migration$;
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS initial_rate_tenths smallint
+  CHECK (initial_rate_tenths BETWEEN 850 AND 1000);
+
+CREATE OR REPLACE FUNCTION acceptance_ratio(passed double precision, total double precision, initial_rate smallint)
+RETURNS double precision LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN total > 0 THEN passed / total ELSE initial_rate / 1000.0 END
+$$;
