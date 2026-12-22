@@ -10,6 +10,7 @@ import { Empty, External, Status } from "@/components/Records";
 import { TaskScheduleFields } from "@/components/TaskDeadlineFields";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
 import { durationLabel, taskPreviewUrl } from "@/lib/task-video";
+import { AssetReviewHistory } from "./AssetReviewHistory";
 import { db } from "@/lib/db";
 import { platformCustomerOrder, taskOrderOptions } from "@/lib/customer-orders";
 import { uuid } from "@/lib/input";
@@ -134,6 +135,7 @@ async function TaskDetail({ task, page }: { task: Task; page:number }) {
         {taskSettlement(task) !== "points" && <div><dt>基础 / 进阶现金金额</dt><dd>{task.basic_cents ? money(task.basic_cents) : "—"} / {task.pro_cents ? money(task.pro_cents) : "—"}</dd></div>}
       </dl></section>
     </div></div>
+    <AssetReviewHistory url={task.preview_url} />
   </>;
 }
 

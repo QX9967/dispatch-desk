@@ -16,6 +16,7 @@ import { isVideoUrl } from "./worker/Primitives";
 import { TrainingScoreInput } from "./TrainingScoreInput";
 import { PendingReviewNav } from "./admin/PendingReviewNav";
 import { ReviewFeedback } from "./admin/ReviewFeedback";
+import { AssetReviewHistory } from "./admin/AssetReviewHistory";
 import "./review.css";
 
 export function ReviewBackLink({ source }: { source?: string }) {
@@ -119,6 +120,7 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
       </section>
       {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
     </div>
+    {order && <AssetReviewHistory url={order.preview_url} />}
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>
       {records.rows.map((record, index) => record.id !== latest?.id && record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&

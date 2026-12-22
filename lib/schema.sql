@@ -395,6 +395,31 @@ CREATE TABLE IF NOT EXISTS platform_assets (
   purpose text NOT NULL CHECK (purpose IN ('task','course'))
 );
 
+-- External review history belongs to a clip, independently of any platform order.
+CREATE TABLE IF NOT EXISTS asset_review_history (
+  asset_id uuid PRIMARY KEY REFERENCES platform_assets(id) ON DELETE CASCADE,
+  source_number integer NOT NULL CHECK (source_number > 0),
+  work text NOT NULL,
+  claimed_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS asset_review_rounds (
+  asset_id uuid NOT NULL REFERENCES asset_review_history(asset_id) ON DELETE CASCADE,
+  round_no smallint NOT NULL CHECK (round_no > 0),
+  reviewed_at timestamptz NOT NULL,
+  PRIMARY KEY (asset_id, round_no)
+);
+CREATE TABLE IF NOT EXISTS asset_review_findings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  asset_id uuid NOT NULL,
+  round_no smallint NOT NULL,
+  position smallint NOT NULL CHECK (position > 0),
+  subject text NOT NULL,
+  detail text NOT NULL,
+  image_jpeg bytea NOT NULL,
+  UNIQUE (asset_id, round_no, position),
+  FOREIGN KEY (asset_id, round_no) REFERENCES asset_review_rounds(asset_id, round_no) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS course_versions (
   version integer PRIMARY KEY CHECK (version > 0),
   content jsonb NOT NULL,

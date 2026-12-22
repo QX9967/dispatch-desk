@@ -13,7 +13,7 @@ export function ReviewScreenshots({ ids }: { ids?: string[] }) {
   </section>;
 }
 
-export function ScreenshotGallery({ urls, remove }: { urls: string[]; remove?: (index: number) => void }) {
+export function ScreenshotGallery({ urls, remove, label }: { urls: string[]; remove?: (index: number) => void; label?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const current = index ?? 0;
@@ -22,7 +22,7 @@ export function ScreenshotGallery({ urls, remove }: { urls: string[]; remove?: (
   return <>
     <div className="review-thumbs">
       {urls.map((url, i) => <div key={url}>
-        <button type="button" aria-label={`查看问题截图 ${i + 1}`} onClick={() => {
+        <button type="button" aria-label={`查看问题截图 ${label ?? i + 1}`} onClick={() => {
           setIndex(i);
           dialog.current?.showModal();
         }}>
@@ -50,7 +50,7 @@ export function ScreenshotGallery({ urls, remove }: { urls: string[]; remove?: (
           <button type="button" aria-label="关闭截图" onClick={() => dialog.current?.close()}><X size={19} /></button>
         </div>
       </div>
-      {index !== null && <Image src={urls[current]} width={1200} height={800} alt={`问题截图 ${current + 1}`} unoptimized loading="eager" />}
+      {index !== null && <Image src={urls[current]} width={1200} height={800} alt={`问题截图 ${label ?? current + 1}`} unoptimized loading="eager" />}
     </dialog>
   </>;
 }
