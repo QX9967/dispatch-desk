@@ -30,6 +30,14 @@ test("detach only completed imports and keep reviewed versions tied to the same 
   await assert.rejects(db.exec("UPDATE submissions SET order_id=NULL"), { code: "23514" });
   await db.exec("DELETE FROM accounts WHERE username='archive'");
   await db.exec(schema);
+  await db.exec(`
+    INSERT INTO accounts(username,password_hash) VALUES ('verified','unused');
+    UPDATE orders SET linked_member_id=(SELECT id FROM accounts WHERE username='verified');
+  `);
+  assert.equal((await db.query("SELECT * FROM orders WHERE linked_member_id IS NOT NULL AND account_id IS NULL")).rows.length,1);
+  assert.equal((await db.query("SELECT * FROM payouts")).rows.length,0);
+  await db.exec("DELETE FROM accounts WHERE username='verified'");
+  assert.equal((await db.query("SELECT * FROM orders WHERE linked_member_id IS NULL")).rows.length,1);
   const { rows } = await db.query(`SELECT s.url FROM orders o JOIN submissions s ON s.order_id=o.id
     WHERE o.account_id IS NULL AND s.account_id IS NULL AND o.import_member_id=s.import_member_id`);
   assert.deepEqual(rows, [{ url: "/video" }]);

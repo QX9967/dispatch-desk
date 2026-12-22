@@ -689,6 +689,11 @@ $migration$;
 
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS experience_adjustment integer NOT NULL DEFAULT 0;
 
+-- A confirmed historical attribution is independent of live claims and redemption.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS linked_member_id uuid REFERENCES accounts(id) ON DELETE SET NULL
+  CHECK (linked_member_id IS NULL OR (account_id IS NULL AND import_member_id IS NOT NULL AND status='approved'));
+CREATE INDEX IF NOT EXISTS orders_linked_member ON orders(linked_member_id) WHERE linked_member_id IS NOT NULL;
+
 -- Keep attribution after login deletion using the existing password-free identity ledger.
 DO $migration$
 BEGIN

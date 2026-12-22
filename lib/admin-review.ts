@@ -27,12 +27,12 @@ const entries = `
   JOIN tasks t ON t.id=o.task_id ${channel}
   UNION ALL
   SELECT o.id,'delivery',o.title,${member},${team},${taskCodeSql},o.id,coalesce(s.created_at,o.resolved_at,o.created_at),o.status='pending'
-  FROM orders o LEFT JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  FROM orders o LEFT JOIN accounts a ON coalesce(o.account_id,o.linked_member_id)=a.id JOIN tasks t ON t.id=o.task_id ${channel}
   LEFT JOIN LATERAL (SELECT created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
   WHERE s.created_at IS NOT NULL OR o.status IN ('approved','rejected','disputed','pending','rework')
   UNION ALL
   SELECT o.id,'appeal',o.title,${member},${team},${taskCodeSql},o.id,coalesce(o.appealed_at,o.resolved_at,o.created_at),o.status='disputed'
-  FROM orders o LEFT JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  FROM orders o LEFT JOIN accounts a ON coalesce(o.account_id,o.linked_member_id)=a.id JOIN tasks t ON t.id=o.task_id ${channel}
   WHERE o.appealed_at IS NOT NULL OR o.status='disputed'
   UNION ALL
   SELECT o.id,'overdue',o.title,a.username,${team},${taskCodeSql},o.id,coalesce(o.rework_until,o.due_at),
@@ -105,7 +105,7 @@ export async function orderReview(id: string, source?: string) {
         WHEN $2='delivery' THEN o.status='pending'
         ELSE o.status IN ('pending','disputed') OR (o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now())
       END AS pending
-    FROM orders o LEFT JOIN accounts a ON a.id=o.account_id JOIN tasks t ON t.id=o.task_id ${channel}
+    FROM orders o LEFT JOIN accounts a ON a.id=coalesce(o.account_id,o.linked_member_id) JOIN tasks t ON t.id=o.task_id ${channel}
     LEFT JOIN LATERAL (SELECT review_note,created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
     WHERE o.id=$1`,[id,source??""]);
 }

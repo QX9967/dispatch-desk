@@ -1,8 +1,9 @@
 import { pageInfo, pageNumber, type PageInfo } from "@/lib/pagination";
 import { RowAction } from "@/components/RowAction";
+import { db } from "@/lib/db";
 import Link from "next/link";
 import { uuid } from "@/lib/input";
-import { dateTime } from "@/lib/records";
+import { dateTime, taskCodeSql } from "@/lib/records";
 import { queryWindow, trainingStates } from "@/lib/partner-members";
 import { personRate, platformMember, platformMembers, platformTeams, type PlatformPerson } from "@/lib/platform-people";
 import { managedAccountPath } from "@/lib/managed-accounts";
@@ -26,6 +27,9 @@ async function MemberDetail({ id, params, page }: { id: string; params: AdminArg
   const [row, stats, {rows:orders,pagination}] = await Promise.all([platformMember(id),workerLevel(id),workerOrders(id,page)]);
   const back = peoplePath(params);
   if (!row) return <><Back href={back} /><Empty>没有找到这名成员。</Empty></>;
+  const { rows: imports } = await (await db()).query<{id:string;title:string;code:string}>(`
+    SELECT o.id,o.title,${taskCodeSql} AS code FROM orders o JOIN tasks t ON t.id=o.task_id
+    WHERE o.linked_member_id=$1 ORDER BY o.resolved_at DESC,o.id`,[id]);
   return <>
     <Back href={back} />
     <AdminHeading title={row.username} summary={row.team}>
@@ -41,6 +45,12 @@ async function MemberDetail({ id, params, page }: { id: string; params: AdminArg
       <div><dt>累计合格时长</dt><dd>{row.passed} 秒</dd></div>
       <div><dt>注册时间</dt><dd>{dateTime(row.registered)}</dd></div>
     </dl></div>
+    {!!imports.length && <section className="adm-section"><div className="adm-section-title"><h2>关联的历史订单</h2></div>
+      <AdminTable label="关联的历史订单" empty="" columns={["任务编号","任务","审核","积分"]}
+        rows={imports.map(o => ({id:o.id,cells:[o.code,o.title,
+          <Link className="external" href={"/admin/review/"+o.id}>审核记录</Link>,
+          <Link className="external" href={adminHref("points",{item:o.id})}>积分明细</Link>]}))} />
+    </section>}
     <section className="adm-section"><div className="adm-section-title"><h2>最近领取记录</h2></div>
       <AdminTable pagination={pagination} pageParam="ordersPage" label="成员任务" empty="当前没有领取记录。" columns={["领取编号","任务","状态","领取时间","审核"]}
         rows={orders.map(order => ({id:order.id,cells:[orderNumber(order.id),<div>{order.title}<p className="meta">{order.code}</p></div>,<Status value={order.status} />,dateTime(order.created_at),

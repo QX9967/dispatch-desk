@@ -1,4 +1,6 @@
 import { RowNumber } from "@/components/RowNumber";
+import { LinkImportMember } from "./LinkImportMember";
+import { db } from "@/lib/db";
 import { RowAction } from "@/components/RowAction";
 import { NumberField } from "@/components/NumberSearch";
 import { TaskNumbers } from "@/components/TaskNumbers";
@@ -17,14 +19,23 @@ import { adminHref } from "./AdminShell";
 import { AdminFilters, AdminHeading, AdminTable, AdminTabs, Back, type AdminArgs } from "./AdminPrimitives";
 
 const pointPath = (params: Record<string,string | undefined> = {}) => adminHref("points",params);
-const stateLabel = (state: string) => state === "unassigned" ? "未关联" : state === "paid" ? "已兑换" : state === "processing" ? "处理中" : "待兑换";
+const stateLabel = (state: string) => state === "linked" ? "已关联" : state === "unassigned" ? "未关联" : state === "paid" ? "已兑换" : state === "processing" ? "处理中" : "待兑换";
 const typeLabel = (row: PlatformPoint) => pointsTypes[row.kind] + (row.milestone ? ` · ${row.milestone} 秒` : "");
 
-function PointReceipt({ row, account }: { row: PlatformPoint; account: Account }) {
-  if (row.status === "unassigned") return <>
-    <p className="meta">本单尚未关联成员，积分仅供核对，未计入个人余额，暂不可兑换。</p>
-    <Link className="external" href={"/admin/review/"+row.order_id}>查看订单审核记录</Link>
-  </>;
+async function PointReceipt({ row, account }: { row: PlatformPoint; account: Account }) {
+  if (row.status === "unassigned" || row.status === "linked") {
+    const sql = await db();
+    const { rows: members } = await sql.query<{id:string; username:string; display_name:string|null}>(
+      "SELECT id,username,display_name FROM accounts WHERE role='worker' AND enabled ORDER BY username");
+    const linked = row.status === "linked" ? (await sql.query<{id:string}>(
+      "SELECT id FROM accounts WHERE username=$1",[row.recipient])).rows[0]?.id : "";
+    return <>
+      <p className="meta">关联后同步显示在订单、审核记录和成员详情中。历史积分仅供核对，不计入个人余额，暂不可兑换。</p>
+      <Link className="external" href={"/admin/review/"+row.order_id}>查看订单审核记录</Link>
+      {linked !== undefined && <LinkImportMember key={row.id+linked} order={row.order_id} code={row.code} current={linked}
+        members={members.filter(m => m.id !== linked)} />}
+    </>;
+  }
   if (row.status === "paid") return <p className="meta">兑换时间 {row.issued_at && dateTime(row.issued_at)} · 流水 {row.reference ?? "未记录"}</p>;
   if (row.frozen_until) return <p className="notice danger">账户已冻结，暂停兑换。{dateTime(row.frozen_until)}（北京时间）自动解冻。</p>;
   if (row.kind === "member" && row.status !== "unpaid" && row.handled_by !== account.id) return <p className="meta">正在由 {row.handler ?? "其他经办人"} 办理。</p>;
@@ -74,7 +85,7 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
       {entries.length ? entries.map((row, index) => <section className="surface adm-card" key={row.id+row.kind+row.milestone}>
         <div className="adm-section-title"><h2><RowNumber index={index} />{typeLabel(row)}</h2><Status value={row.status} label={stateLabel(row.status)} /></div>
         <p><strong>{pointLabel(row.point_tenths)}</strong> · {row.recipient}</p>
-        {row.kind === "member" && row.status !== "unassigned" && <p className="meta">内部编号 {orderNumber(row.id)}</p>}
+        {row.kind === "member" && ["processing","unpaid","paid"].includes(row.status) && <p className="meta">内部编号 {orderNumber(row.id)}</p>}
         <PointReceipt row={row} account={account} />
       </section>) : <Empty>当前没有可兑换的积分。</Empty>}
     </div></div>
@@ -84,11 +95,11 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
 export async function PointsDesk({ args, account, page }: { args:AdminArgs; account:Account; page:number }) {
   if (uuid(args.item)) return <Calculation id={args.item} account={account} />;
   const type = typeof args.type === "string" && Object.hasOwn(pointsTypes,args.type) ? args.type : "";
-  const state = args.state === "pending" || args.state === "issued" || args.state === "unassigned" ? args.state : "";
+  const state = args.state === "pending" || args.state === "issued" || args.state === "unassigned" || args.state === "linked" ? args.state : "";
   const today = args.period === "today";
   const {rows,pagination} = await platformPoints(type,state,today,page, args.q);
   return <>
-    <AdminHeading title="积分台账" summary="未关联成员的订单按验收时间列示，积分不计入个人余额。">
+    <AdminHeading title="积分台账" summary="历史导入订单可在明细中关联成员，积分不计入个人余额。">
       <Link className="button secondary" href={adminHref("payouts")}>微信结算与新人奖励</Link>
     </AdminHeading>
     <AdminTabs label="积分时间范围" active={today ? "today" : "all"} tabs={[
@@ -97,11 +108,12 @@ export async function PointsDesk({ args, account, page }: { args:AdminArgs; acco
     <FilterTheme><AdminFilters view="points" params={today ? {period:"today"} : {}}>
       <NumberField value={args.q} ledger />
       <FilterSelect name="type" label="积分类型" initial={type} options={{"":"全部积分",...pointsTypes}} />
-      <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",unassigned:"未关联",pending:"待兑换",issued:"已兑换"}} />
+      <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",unassigned:"未关联",linked:"已关联",pending:"待兑换",issued:"已兑换"}} />
     </AdminFilters></FilterTheme>
     <AdminTable pagination={pagination} label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","记录时间","流水","操作"]}
       rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[<TaskNumbers code={row.code} orderId={row.order_id} />,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
         <Status value={row.status} label={stateLabel(row.status)} />,dateTime(row.date),row.reference ?? "—",
-        <RowAction href={pointPath({item:row.order_id})} label={"查看积分明细 "+row.code} />]}))} />
+        row.status === "unassigned" ? <Link className="external" href={pointPath({item:row.order_id})}>关联成员</Link> :
+          <RowAction href={pointPath({item:row.order_id})} label={"查看积分明细 "+row.code} />]}))} />
   </>;
 }
