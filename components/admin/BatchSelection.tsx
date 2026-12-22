@@ -25,7 +25,9 @@ const impact = {
   partner:"同时删除渠道账号、招募链接并解除成员关联。成员账号及其订单保留。",
 };
 
-type Purge = { kind: DeletionKind; labels: Record<string,string> };
+type Purge = { labels: Record<string,string> } & (
+  { kind: DeletionKind } | { kind: "accounts"; roles: Record<string,"worker" | "partner" | "customer"> }
+);
 
 export function BatchSelection({ ids, deleted, purge, children }: {
   ids: string[]; deleted?: boolean; purge?: Purge; children: ReactNode;
@@ -52,8 +54,14 @@ export function BatchSelection({ ids, deleted, purge, children }: {
   if (purge) return <div className="adm-batch">
     {content}
     <dialog className="adm-purge" ref={dialog} aria-labelledby="purge-title" onClose={() => setConfirmation("")}>
-      <h2 id="purge-title">永久删除 {count} 项{deletionKinds[purge.kind]}？</h2>
-      <p className="notice danger"><strong>此操作不可逆，删除后无法恢复。</strong>{impact[purge.kind]}</p>
+      <h2 id="purge-title">永久删除 {count} {purge.kind === "accounts" ? "个账号" : "项"+deletionKinds[purge.kind]}？</h2>
+      <div className="notice danger"><strong>此操作不可逆，删除后无法恢复。</strong>
+        {purge.kind === "accounts" ? <>
+          {selected.some(id => purge.roles[id] === "worker") && <p>用户的试做、接单、交付和附件将同时删除。</p>}
+          {selected.some(id => purge.roles[id] === "partner") && <p>渠道招募链接将删除，未勾选的成员会解除渠道关联。</p>}
+          {selected.some(id => purge.roles[id] === "customer") && <p>委托方的全部订单、关联任务、领取记录、交付和附件将同时删除。</p>}
+        </> : impact[purge.kind]}
+      </div>
       <ol>{selected.map(id => <li key={id}>{purge.labels[id]}</li>)}</ol>
       <p>保留积分、兑换、渠道结算等财务记录和操作日志。</p>
       <ActionForm action={deletePermanently}>

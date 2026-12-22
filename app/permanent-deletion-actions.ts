@@ -32,7 +32,7 @@ export async function deletePermanently(_: Result, data: FormData) {
     const actor = await requireAdmin();
     const kind = data.get("kind");
     const ids = data.getAll("id");
-    if (!isDeletionKind(kind) || !ids.length || ids.length>40 || !ids.every(uuid) || new Set(ids).size !== ids.length) {
+    if ((kind !== "accounts" && !isDeletionKind(kind)) || !ids.length || ids.length>40 || !ids.every(uuid) || new Set(ids).size !== ids.length) {
       throw new InputError("请选择有效的记录");
     }
     if (data.get("confirmation") !== "永久删除") throw new InputError("请输入“永久删除”确认操作");
@@ -40,7 +40,8 @@ export async function deletePermanently(_: Result, data: FormData) {
     try {
       await sql.transaction(async tx => {
         const result = await permanentlyDelete(tx,kind,ids);
-        for (const id of ids) await auditPlatform(tx,actor.id,"永久删除"+deletionKinds[kind],id,
+        const label = kind === "accounts" ? "账号" : deletionKinds[kind];
+        for (const id of ids) await auditPlatform(tx,actor.id,"永久删除"+label,id,
           `本批共 ${ids.length} 项，委托方订单 ${result.clients}，任务 ${result.tasks}，领取记录 ${result.orders}，提交 ${result.submissions}`);
       });
     } catch (error) {
@@ -50,6 +51,6 @@ export async function deletePermanently(_: Result, data: FormData) {
       throw error;
     }
     await drainFiles(sql).catch(() => console.error("Pending attachment deletion needs retry"));
-    return "/admin?view=deletion&kind="+kind+"&done=purged";
+    return kind === "accounts" ? "/admin?view=accounts&done=purged" : "/admin?view=deletion&kind="+kind+"&done=purged";
   });
 }

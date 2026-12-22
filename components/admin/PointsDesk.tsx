@@ -17,10 +17,14 @@ import { adminHref } from "./AdminShell";
 import { AdminFilters, AdminHeading, AdminTable, AdminTabs, Back, type AdminArgs } from "./AdminPrimitives";
 
 const pointPath = (params: Record<string,string | undefined> = {}) => adminHref("points",params);
-const stateLabel = (state: string) => state === "paid" ? "已兑换" : state === "processing" ? "处理中" : "待兑换";
+const stateLabel = (state: string) => state === "unassigned" ? "未关联" : state === "paid" ? "已兑换" : state === "processing" ? "处理中" : "待兑换";
 const typeLabel = (row: PlatformPoint) => pointsTypes[row.kind] + (row.milestone ? ` · ${row.milestone} 秒` : "");
 
 function PointReceipt({ row, account }: { row: PlatformPoint; account: Account }) {
+  if (row.status === "unassigned") return <>
+    <p className="meta">本单尚未关联成员，积分仅供核对，未计入个人余额，暂不可兑换。</p>
+    <Link className="external" href={"/admin/review/"+row.order_id}>查看订单审核记录</Link>
+  </>;
   if (row.status === "paid") return <p className="meta">兑换时间 {row.issued_at && dateTime(row.issued_at)} · 流水 {row.reference ?? "未记录"}</p>;
   if (row.frozen_until) return <p className="notice danger">账户已冻结，暂停兑换。{dateTime(row.frozen_until)}（北京时间）自动解冻。</p>;
   if (row.kind === "member" && row.status !== "unpaid" && row.handled_by !== account.id) return <p className="meta">正在由 {row.handler ?? "其他经办人"} 办理。</p>;
@@ -70,7 +74,7 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
       {entries.length ? entries.map((row, index) => <section className="surface adm-card" key={row.id+row.kind+row.milestone}>
         <div className="adm-section-title"><h2><RowNumber index={index} />{typeLabel(row)}</h2><Status value={row.status} label={stateLabel(row.status)} /></div>
         <p><strong>{pointLabel(row.point_tenths)}</strong> · {row.recipient}</p>
-        {row.kind === "member" && <p className="meta">内部编号 {orderNumber(row.id)}</p>}
+        {row.kind === "member" && row.status !== "unassigned" && <p className="meta">内部编号 {orderNumber(row.id)}</p>}
         <PointReceipt row={row} account={account} />
       </section>) : <Empty>当前没有可兑换的积分。</Empty>}
     </div></div>
@@ -80,22 +84,22 @@ async function Calculation({ id, account }: { id:string; account:Account }) {
 export async function PointsDesk({ args, account, page }: { args:AdminArgs; account:Account; page:number }) {
   if (uuid(args.item)) return <Calculation id={args.item} account={account} />;
   const type = typeof args.type === "string" && Object.hasOwn(pointsTypes,args.type) ? args.type : "";
-  const state = args.state === "pending" || args.state === "issued" ? args.state : "";
+  const state = args.state === "pending" || args.state === "issued" || args.state === "unassigned" ? args.state : "";
   const today = args.period === "today";
   const {rows,pagination} = await platformPoints(type,state,today,page, args.q);
   return <>
-    <AdminHeading title="积分台账" summary="查看成员任务积分、渠道提成、里程碑奖励和兑换流水。">
+    <AdminHeading title="积分台账" summary="未关联成员的订单按验收时间列示，积分不计入个人余额。">
       <Link className="button secondary" href={adminHref("payouts")}>微信结算与新人奖励</Link>
     </AdminHeading>
     <AdminTabs label="积分时间范围" active={today ? "today" : "all"} tabs={[
-      {id:"all",label:"全部记录",href:pointPath({q:args.q,type,state})},{id:"today",label:"今日入账",href:pointPath({q:args.q,type,state,period:"today"})},
+      {id:"all",label:"全部记录",href:pointPath({q:args.q,type,state})},{id:"today",label:"今日记录",href:pointPath({q:args.q,type,state,period:"today"})},
     ]} />
     <FilterTheme><AdminFilters view="points" params={today ? {period:"today"} : {}}>
       <NumberField value={args.q} ledger />
       <FilterSelect name="type" label="积分类型" initial={type} options={{"":"全部积分",...pointsTypes}} />
-      <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",pending:"待兑换",issued:"已兑换"}} />
+      <FilterSelect name="state" label="兑换状态" initial={state} options={{"":"全部状态",unassigned:"未关联",pending:"待兑换",issued:"已兑换"}} />
     </AdminFilters></FilterTheme>
-    <AdminTable pagination={pagination} label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","入账时间","流水","操作"]}
+    <AdminTable pagination={pagination} label="积分记录" empty="没有符合条件的积分记录。" columns={["任务 / 领取编号","类型","对象","积分","状态","记录时间","流水","操作"]}
       rows={rows.map(row => ({id:row.id+row.kind+row.milestone,cells:[<TaskNumbers code={row.code} orderId={row.order_id} />,typeLabel(row),row.recipient,pointLabel(row.point_tenths),
         <Status value={row.status} label={stateLabel(row.status)} />,dateTime(row.date),row.reference ?? "—",
         <RowAction href={pointPath({item:row.order_id})} label={"查看积分明细 "+row.code} />]}))} />

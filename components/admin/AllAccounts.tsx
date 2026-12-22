@@ -11,6 +11,7 @@ import { dateTime } from "@/lib/records";
 import { registrationPasswordHint, registrationPasswordMinLength } from "@/lib/registration-password";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
 import { adminHref } from "./AdminShell";
+import { BatchSelection, RowCheck } from "./BatchSelection";
 import { AdminFilters, AdminHeading, AdminTable, AdminTabs, Back, type AdminArgs } from "./AdminPrimitives";
 
 export async function AllAccounts({ actor, args, page }: { actor: Account; args: AdminArgs; page: number }) {
@@ -59,20 +60,32 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
 
   const role = args.role && Object.hasOwn(accountRoles, args.role) ? args.role : "";
   const state = args.status === "enabled" || args.status === "disabled" ? args.status : "";
-  const { rows, pagination } = await managedAccounts(role, state, page);
+  const q = args.q?.trim().slice(0,100) ?? "";
+  const { rows, pagination } = await managedAccounts(role, state, page, q);
+  const roles: Record<string, "worker" | "partner" | "customer"> = {};
+  const labels: Record<string, string> = {};
+  for (const row of rows) {
+    if (row.role === "admin") continue;
+    roles[row.id] = row.role;
+    labels[row.id] = [row.username, row.display_name, accountRoles[row.role]].filter(Boolean).join(" · ");
+  }
+  const ids = Object.keys(roles);
   return <section>
-    <AdminHeading title="账号管理" summary="开通账号、管理登录状态和重置密码。"><Link className="button" href={managedAccountPath("new")}>开通账号</Link></AdminHeading>
+    <AdminHeading title="账号管理" summary="可勾选多个账号批量删除。管理员账号受保护。"><Link className="button" href={managedAccountPath("new")}>开通账号</Link></AdminHeading>
     <FilterTheme>
       <AdminFilters view="accounts">
+        <label className="adm-member-search">搜索账号<input name="q" key={q} defaultValue={q} maxLength={100} placeholder="登录账号、显示名称或渠道名称" /></label>
         <FilterSelect name="role" label="账号类型" initial={role} options={{ "": "全部类型", ...accountRoles }} />
         <FilterSelect name="status" label="账号状态" initial={state} options={{ "": "全部状态", enabled: "已启用", disabled: "已禁用" }} />
       </AdminFilters>
     </FilterTheme>
-    <AdminTable pagination={pagination} label="全平台账号" empty="没有找到匹配的账号。" columns={["登录账号", "显示名称", "类型", "状态", "开通时间", "操作"]}
-      rows={rows.map(row => ({ id: row.id, cells: [
-        row.username, row.display_name ?? "—", accountRoles[row.role],
-        <Status value={row.enabled ? "approved" : "cancelled"} label={row.enabled ? "已启用" : "已禁用"} />, dateTime(row.created_at),
-        <RowAction action="manage" href={managedAccountPath(row.id)} label={"管理账号 "+row.username} />,
-      ] }))} />
+    <BatchSelection key={[role,state,q,page,...ids].join(":")} ids={ids} purge={{kind:"accounts",labels,roles}}>
+      <AdminTable pagination={pagination} label="全平台账号" empty="没有找到匹配的账号。" columns={["登录账号", "显示名称", "类型", "状态", "开通时间", "操作"]}
+        rows={rows.map(row => ({ id: row.id, selection: row.role === "admin" ? null : <RowCheck id={row.id} label={labels[row.id]} />, cells: [
+          row.username, row.display_name ?? "—", accountRoles[row.role],
+          <Status value={row.enabled ? "approved" : "cancelled"} label={row.enabled ? "已启用" : "已禁用"} />, dateTime(row.created_at),
+          <RowAction action="manage" href={managedAccountPath(row.id)} label={"管理账号 "+row.username} />,
+        ] }))} />
+    </BatchSelection>
   </section>;
 }

@@ -23,6 +23,24 @@ const fixture = `
   INSERT INTO channel_point_issues(order_id,milestone,issued_by,reference) SELECT o.id,0,a.id,'channel-receipt' FROM orders o CROSS JOIN accounts a WHERE a.role='admin';
 `;
 
+test("account batches protect admins, reject stale selections and delete overlapping data once", async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(schema);
+  await db.exec(fixture);
+  const { rows } = await db.query("SELECT id,username FROM accounts");
+  const { admin, buyer, member, channel } = Object.fromEntries(rows.map(row => [row.username,row.id]));
+  const remove = ids => db.transaction(tx => permanentlyDelete(tx,"accounts",ids));
+  await assert.rejects(remove([member,admin]),DeletionConflict);
+  await assert.rejects(remove([member,member]),DeletionConflict);
+  await assert.rejects(remove([member,"00000000-0000-0000-0000-000000000000"]),DeletionConflict);
+  assert.deepEqual(await remove([member,channel,buyer]), { clients:1, tasks:1, orders:1, submissions:1 });
+  assert.deepEqual((await db.query("SELECT id FROM accounts")).rows,[{id:admin}]);
+  assert.equal((await db.query("SELECT * FROM pending_file_deletions")).rows.length,2);
+  assert.equal((await db.query("SELECT * FROM payouts")).rows.length,2);
+  assert.equal((await db.query("SELECT * FROM channel_point_issues")).rows.length,1);
+});
+
 for (const migrate of [false,true]) test('deletion retains financial records and removes operations '+(migrate?'after migration':'on new installs'),async t=>{
   const db=new PGlite();
   t.after(()=>db.close());

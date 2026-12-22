@@ -25,15 +25,20 @@ export async function deletionCandidates(sql: Sql, kind: DeletionKind, query: st
 export class DeletionConflict extends Error {}
 
 // Lock parents first. Foreign keys prevent a concurrent claim or submission escaping the deletion.
-export async function permanentlyDelete(tx: Sql, kind: DeletionKind, ids: string[]) {
-  if (!isDeletionKind(kind) || !ids.length || ids.length > 40) throw new DeletionConflict();
+export async function permanentlyDelete(tx: Sql, kind: DeletionKind | "accounts", ids: string[]) {
+  if ((kind !== "accounts" && !isDeletionKind(kind)) || !ids.length || ids.length > 40) throw new DeletionConflict();
   const lock = async (query: string, params: unknown[]) =>
     (await tx.query<{id:string}>(query+" ORDER BY id FOR UPDATE",params)).rows.map(row => row.id);
-  const accounts = kind === "task" || kind === "customer-order" ? [] :
-    await lock("SELECT id FROM accounts WHERE role=$1 AND id=ANY($2::uuid[])",[kind,ids]);
-  const customers = kind === "customer" ? accounts : [];
-  const workers = kind === "worker" ? accounts : [];
-  const channels = kind === "partner" ? accounts : [];
+  // Resolve mixed selections under one lock. Never trust a role supplied by the browser.
+  const targets = kind === "task" || kind === "customer-order" ? [] :
+    (await tx.query<{ id:string; role:string }>(`SELECT id,role FROM accounts
+      WHERE id=ANY($1::uuid[]) AND role IN ('customer','worker','partner')
+      AND ($2='accounts' OR role=$2) ORDER BY id FOR UPDATE`,[ids,kind])).rows;
+  const accounts = targets.map(row => row.id);
+  const byRole = (role: string) => targets.filter(row => row.role === role).map(row => row.id);
+  const customers = byRole("customer");
+  const workers = byRole("worker");
+  const channels = byRole("partner");
   const clients = await lock("SELECT id FROM customer_orders WHERE customer_id=ANY($1::uuid[]) OR id=ANY($2::uuid[])",
     [customers,kind === "customer-order" ? ids : []]);
   const tasks = await lock("SELECT id FROM tasks WHERE customer_order_id=ANY($1::uuid[]) OR id=ANY($2::uuid[])",
