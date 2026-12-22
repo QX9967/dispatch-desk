@@ -61,6 +61,7 @@ export async function platformTaskPage(state: string, page: number, query = "") 
         ELSE 'live' END AS state
       FROM (${taskSelect}) t WHERE (deleted_at IS NOT NULL)=($2='deleted')
     ) items WHERE ($2='' OR state=$2) AND ($3='' OR position($3 IN items.code)>0
+      OR $3=items.import_number OR $3='WM–'||items.import_number
       OR EXISTS (SELECT 1 FROM orders claim WHERE claim.task_id=items.id AND position($3 IN upper(left(claim.id::text,8)))>0))
     ORDER BY created_at DESC,id`,[null,state,numberKey(query)]);
 }

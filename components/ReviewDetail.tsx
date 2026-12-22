@@ -62,7 +62,7 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
     training ? settings() : undefined,
   ]);
   const latest = records.latest;
-  const demo = order && isDemoTask(order.code);
+  const demo = order && isDemoTask(order.import_number ?? order.code);
   const repeatedApproval = demo && order.status === "approved" && item.resolution === latest?.review_note;
   const netPoints = order?.net_point_hundredths != null ? order.net_point_hundredths / 10 : item.point_tenths;
   const original = order?.preview_url && isVideoUrl(order.preview_url) ? order.preview_url : undefined;

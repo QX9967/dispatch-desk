@@ -3,9 +3,18 @@ import assert from "node:assert/strict";
 import { auditDisplay, isDemoTask } from "../lib/demo-records.ts";
 
 test("only imported task numbers use the shared archive review layout", () => {
+  assert.equal(isDemoTask("SIM-012"), true);
   assert.equal(isDemoTask("WM–SIM-012"), true);
   assert.equal(isDemoTask("WM–001234"), false);
   assert.equal(isDemoTask("WM–SIM-0123"), false);
+});
+
+test("publication audit uses the assigned number only for the matching source reference", () => {
+  const row = Object.freeze({ username: "SIM_ADMIN", action: "模拟·发布任务", note: "【模拟复用】SIM-036 片段 SIM-036",
+    import_number: "SIM-036", code: "WM–10000037" });
+  assert.equal(auditDisplay(row).note, "同一素材 · WM–10000037 片段 SIM-036");
+  assert.equal(auditDisplay({ ...row, import_number: "SIM-035" }).note, "同一素材 · SIM-036 片段 SIM-036");
+  assert.equal(row.note, "【模拟复用】SIM-036 片段 SIM-036");
 });
 
 test("audit display formats known import templates and preserves review text", () => {

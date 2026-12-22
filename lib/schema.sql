@@ -351,6 +351,8 @@ CREATE INDEX IF NOT EXISTS platform_audit_at ON platform_audit(created_at DESC);
 
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS display_number text;
+-- Keep the source reference when an imported task receives a platform number.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS import_number text;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS settlement_mode text CHECK (settlement_mode IN ('points','cash','legacy'));
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS eligible_tiers text[] CHECK (eligible_tiers <@ ARRAY['basic','pro']::text[]);
 DO $migration$

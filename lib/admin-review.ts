@@ -84,6 +84,7 @@ export async function operationsStats() {
 }
 
 export type OrderReview = ReviewItem & {
+  import_number: string | null;
   preview_url: string | null; material_url: string | null; duration_seconds: number | null;
   appeal_note: string | null; appealed_at: Date | null; appeal_resolved_at: Date | null; team: string; code: string;
   first_at_zero: boolean; first_freeze_at: Date | null; frozen_until: Date | null;
@@ -93,7 +94,7 @@ export type OrderReview = ReviewItem & {
 
 export async function orderReview(id: string, source?: string) {
   return first<OrderReview>(await db(), `
-    SELECT o.*,${firstOrderAtZeroSql} AS first_at_zero,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
+    SELECT o.*,t.import_number,${firstOrderAtZeroSql} AS first_at_zero,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
       s.review_note AS original_note,
       CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until,
       CASE WHEN a.claim_blocked_until>clock_timestamp() THEN a.claim_blocked_until END AS blocked_until,
