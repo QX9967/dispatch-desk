@@ -22,7 +22,7 @@ export async function MaterialReviewDesk({ item,page }: { item?: string; page:nu
     <div className="list">
       {queue.length === 0 && <Empty>暂无待复核的素材申请。</Empty>}
       {queue.map((report, index) => <article key={report.id}>
-        <div className="adm-section-title"><h2><RowNumber index={index} pagination={pagination} />{report.title}</h2><span className="meta">{report.username} · <TaskNumbers code={report.code} orderId={report.order_id} copy /></span></div>
+        <div className="adm-section-title"><h2><RowNumber ascending index={index} pagination={pagination} />{report.title}</h2><span className="meta">{report.username} · <TaskNumbers code={report.code} orderId={report.order_id} copy /></span></div>
         <div className="review-detail">
           <section className="surface body-section">
             <h3>本次审核材料</h3>

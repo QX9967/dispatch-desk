@@ -21,8 +21,8 @@ function waitSince(value: Date) {
   return minutes >= 60 ? `${Math.floor(minutes/60)} 小时 ${minutes%60} 分` : `${minutes} 分钟`;
 }
 
-function QueueTable({ rows, pagination }: Awaited<ReturnType<typeof operationsQueue>>) {
-  return <AdminTable pagination={pagination} label="审核记录" empty="没有符合条件的审核记录。" columns={["任务 / 申请","类型","成员 / 渠道","提交时间","等待时长","状态","操作"]}
+function QueueTable({ rows, pagination, ascending }: Awaited<ReturnType<typeof operationsQueue>> & { ascending: boolean }) {
+  return <AdminTable ascending={ascending} pagination={pagination} label="审核记录" empty="没有符合条件的审核记录。" columns={["任务 / 申请","类型","成员 / 渠道","提交时间","等待时长","状态","操作"]}
     rows={rows.map(row => ({ id: row.kind + row.id, cells: [<div><strong>{row.title}</strong><div className="meta">{row.order_id ? <TaskNumbers code={row.code} orderId={row.order_id} /> : row.code}</div></div>, queueTypes[row.kind],
       <div>{row.username}<div className="meta">{row.team}</div></div>, dateTime(row.date),row.pending ? waitSince(row.date) : "—", <Status value={row.pending ? "pending" : "approved"} label={row.pending ? "待处理" : "已处理"} />,
       <RowAction action={row.pending ? "review" : "view"} href={queueLink(row)} label={(row.pending ? "处理 " : "查看 ")+row.title} />] }))} />;
@@ -46,7 +46,7 @@ export async function OperationsDesk({page}: {page:number}) {
     })}</div>
     <div className="adm-grid">
       <section className="adm-section"><div className="adm-section-title"><h2>待处理队列</h2><Link className="button secondary" href={adminHref("review")}>全部审核</Link></div>
-        <QueueTable {...queue} />
+        <QueueTable ascending {...queue} />
       </section>
       <div className="adm-column">
         {featured && <aside className="adm-spotlight" style={{backgroundImage:"linear-gradient(95deg, #102e2cf5 15%, #102e2cc0 58%, #102e2c6b), url(/workbench/frame-original.jpg)"}}><p>最早待处理 · {queueTypes[featured.kind]}</p><h2>{featured.title}</h2><p>{featured.username} · {featured.team}</p>
@@ -72,6 +72,6 @@ export async function ReviewQueueDesk({ args, page }: { args: AdminArgs; page: n
       <NumberField value={args.q} />
       <FilterSelect name="status" label="处理状态" initial={state} options={{pending:"待处理",handled:"已处理",all:"全部状态"}} />
     </AdminFilters></FilterTheme>
-    <QueueTable rows={rows} pagination={pagination} />
+    <QueueTable ascending={state === "pending"} rows={rows} pagination={pagination} />
   </>;
 }

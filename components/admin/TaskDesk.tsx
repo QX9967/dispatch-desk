@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { Empty, External, Status } from "@/components/Records";
 import { TaskScheduleFields } from "@/components/TaskDeadlineFields";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
-import { durationLabel } from "@/lib/task-video";
+import { durationLabel, taskPreviewUrl } from "@/lib/task-video";
 import { db } from "@/lib/db";
 import { platformCustomerOrder, taskOrderOptions } from "@/lib/customer-orders";
 import { uuid } from "@/lib/input";
@@ -45,7 +45,10 @@ function DeleteDraft({ task }: { task: Task }) {
 
 function TaskMedia({ url, title }: { url: string | null; title: string }) {
   if (!url) return <div className="wb-task-preview"><Film size={28} aria-hidden="true" /><span>暂无预览</span></div>;
-  if (video(url)) return <video className="adm-asset" controls preload="metadata" src={url} aria-label={title} />;
+  if (video(url)) return <>
+    <video className="adm-asset" controls playsInline preload="metadata" src={taskPreviewUrl(url)} aria-label={title} />
+    {taskPreviewUrl(url) !== url && <External url={url}>查看原片</External>}
+  </>;
   if (/\.(png|jpe?g|webp|gif|avif)(?:[?#]|$)/i.test(url)) return <img className="adm-asset" src={url} alt={title} />;
   return <External url={url}>打开原片预览</External>;
 }

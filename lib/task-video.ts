@@ -2,6 +2,11 @@
 type Source = { size: number; slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> } };
 type Box = { start: number; end: number };
 
+// Keep original links, external URLs and local editor blobs untouched.
+export function taskPreviewUrl(url: string) {
+  return /^\/media\/[a-f0-9-]{36}\/file\.mp4$/i.test(url) ? url + "?preview=1" : url;
+}
+
 export async function videoDurationMs(file: Source) {
   const invalid = "无法读取 MP4 视频时长，请检查原片是否完整。";
   let budget = 4096;

@@ -12,9 +12,10 @@ type ListTableProps = {
   pagination?: PageInfo;
   pageParam?: string;
   externalPager?: boolean;
+  ascending?: boolean;
 };
 
-export function ListTable({ label, columns, rows, empty, pagination, pageParam, externalPager }: ListTableProps) {
+export function ListTable({ label, columns, rows, empty, pagination, pageParam, externalPager, ascending }: ListTableProps) {
   const selectable = rows.some(row => row.selection != null);
   return <>
     {!rows.length ? <Empty>{empty}</Empty> :
@@ -27,7 +28,7 @@ export function ListTable({ label, columns, rows, empty, pagination, pageParam, 
           </tr></thead>
           <tbody role="rowgroup">{rows.map((row, index) => <tr role="row" key={row.id}>
             {selectable && <td role="cell" data-label="选择">{row.selection}</td>}
-            <td role="cell" data-label="序号" className="list-index">{rowNumber(index, pagination)}</td>
+            <td role="cell" data-label="序号" className="list-index">{rowNumber(index, pagination, ascending)}</td>
             {row.cells.map((cell, index) => <td role="cell" key={columns[index]} data-label={columns[index]}>{cell}</td>)}
           </tr>)}</tbody>
         </table>

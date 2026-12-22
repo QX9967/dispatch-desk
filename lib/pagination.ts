@@ -3,8 +3,11 @@ import type { Sql } from "./db";
 export const defaultPageSize = 20;
 export type PageInfo = { page: number; size: number; total: number; pages: number };
 
-export function rowNumber(index: number, pagination?: Pick<PageInfo, "page" | "size">) {
-  return (pagination ? (pagination.page - 1) * pagination.size : 0) + index + 1;
+// Newest-first records count down to 1. Static lists and FIFO queues count up.
+export function rowNumber(index: number, pagination?: Pick<PageInfo, "page" | "size" | "total">, ascending = false) {
+  if (!pagination) return index + 1;
+  const offset = (pagination.page - 1) * pagination.size + index;
+  return ascending ? offset + 1 : pagination.total - offset;
 }
 
 export function pageNumber(value: unknown) {

@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { attachmentLimitBytes, attachmentSizeError } from "./attachment-limits";
 import { dataDir } from "./db";
 import { InputError } from "./input";
+import { encodePreview, fileSize, previewKey } from "./task-preview";
 
 const bucket = process.env.S3_BUCKET;
 const client = bucket ? new S3Client({
@@ -68,10 +69,23 @@ export async function loadAttachment(key: string, range?: { start: number; end: 
   return Readable.toWeb(file.createReadStream(range)) as unknown as ReadableStream<Uint8Array>;
 }
 
+export async function localPreview(key: string) {
+  if (client || !localEnabled) return;
+  const name = previewKey(key);
+  const size = await fileSize(join(folder, name));
+  if (size) return { key: name, size };
+}
+
+export async function createTaskPreview(key: string) {
+  const ffmpeg = process.env.TASK_PREVIEW_FFMPEG;
+  if (!client && localEnabled && ffmpeg) await encodePreview(ffmpeg, join(folder, key));
+}
+
 export async function discardAttachment(key: string) {
   if (client) {
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   } else if (localEnabled) {
     await rm(join(folder, key), { force: true });
+    await rm(join(folder, previewKey(key)), { force: true });
   }
 }

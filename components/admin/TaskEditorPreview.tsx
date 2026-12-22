@@ -1,6 +1,6 @@
 "use client";
 
-import { durationLabel, videoDurationMs } from "@/lib/task-video";
+import { durationLabel, taskPreviewUrl, videoDurationMs } from "@/lib/task-video";
 import { attachmentLimitBytes, attachmentLimitMb } from "@/lib/attachment-limits";
 import { taskTiers } from "@/lib/task-terms";
 import { Film } from "lucide-react";
@@ -124,7 +124,7 @@ export function TaskEditorPreview({ children, initial }: { children: ReactNode; 
     <aside className="surface adm-card">
       <h2>发布预览</h2>
       {preview.video && (preview.localVideo || /\.mp4(?:[?#]|$)/i.test(preview.video)) ?
-        <video className="adm-asset" key={preview.video} controls playsInline preload="metadata" src={preview.video} aria-label="任务原片预览" /> :
+        <video className="adm-asset" key={preview.video} controls playsInline preload="metadata" src={taskPreviewUrl(preview.video)} aria-label="任务原片预览" /> :
         preview.video && /\.(png|jpe?g|webp|gif|avif)(?:[?#]|$)/i.test(preview.video) ?
           <img className="adm-asset" src={preview.video} alt="任务封面预览" /> :
           <div className="wb-task-preview"><Film size={27} aria-hidden="true" />{preview.video ? <a className="button secondary" href={preview.video} target="_blank" rel="noreferrer">打开原片预览</a> : <span>暂无原片预览</span>}</div>}

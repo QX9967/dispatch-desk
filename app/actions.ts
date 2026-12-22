@@ -2,10 +2,11 @@
 
 import { enqueueNotice, finishNotices, scheduleUnclaimed } from "@/lib/operations-mail";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { authenticate, clearSession, currentAccount, loginDestination, requireAccount, requireAdmin } from "@/lib/auth";
 import { run, type Result } from "@/lib/action-result";
 import { db, first, type Sql } from "@/lib/db";
-import { attachment, saveAttachment } from "@/lib/storage";
+import { attachment, createTaskPreview, saveAttachment } from "@/lib/storage";
 import { cents, field, id, InputError, integer, passwordField, shanghaiDate, usernameField, uuid } from "@/lib/input";
 import { claimDurationIssue, recoverExpiredOrders, workerLevel } from "@/lib/workbench";
 import { assetFiles, discardUnstoredAssets, storeAssets } from "@/lib/platform-assets";
@@ -231,6 +232,16 @@ export async function saveTask(_: Result, data: FormData) {
     }).catch(async error => {
       await discardUnstoredAssets(sql,stored);
       throw error;
+    });
+    if (video && process.env.TASK_PREVIEW_FFMPEG) after(async () => {
+      try {
+        const asset = await first<{ attachment_key: string }>(sql, `
+          SELECT attachment_key FROM platform_assets
+          WHERE attachment_key=ANY($1::uuid[]) AND content_type='video/mp4' AND purpose='task'`, [stored]);
+        if (asset) await createTaskPreview(asset.attachment_key);
+      } catch (error) {
+        console.error("Task preview generation failed", result, error);
+      }
     });
     return "/admin?view=tasks&item=" + result + "&done=saved";
   });

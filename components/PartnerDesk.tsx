@@ -54,7 +54,7 @@ export async function PartnerDesk({ owner, name, active, cash, linkId, edit, pag
         </dl>
         {totals.overdue > 0 && <p className="notice danger">{totals.overdue} 笔招募费用逾期未付</p>}
       </section>
-      <PartnerTable pagination={linksPageInfo} externalPager label="招募链接" columns={["链接名称", "注册", "试做通过", "操作"]} empty="暂无招募链接。"
+      <PartnerTable ascending pagination={linksPageInfo} externalPager label="招募链接" columns={["链接名称", "注册", "试做通过", "操作"]} empty="暂无招募链接。"
         rows={links.map(item => {
           const path = recruiting + "&linksPage=" + linksPageInfo.page + "&link=" + item.id;
           return { id: item.id, cells: [
