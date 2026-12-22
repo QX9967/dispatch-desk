@@ -663,3 +663,26 @@ BEGIN
 END $migration$;
 
 CREATE TABLE IF NOT EXISTS pending_file_deletions (attachment_key uuid PRIMARY KEY);
+
+-- Completed imports can retain their source reference without a live member.
+-- Ordinary claims and training submissions still require an account.
+DO $migration$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='orders'::regclass AND attname='import_member_id') THEN
+    ALTER TABLE orders
+      ADD COLUMN import_member_id uuid,
+      ALTER COLUMN account_id DROP NOT NULL,
+      ADD CONSTRAINT orders_member_check CHECK (
+        (account_id IS NOT NULL AND import_member_id IS NULL) OR
+        (account_id IS NULL AND import_member_id IS NOT NULL AND status='approved' AND resolved_at IS NOT NULL)),
+      ADD UNIQUE (id,import_member_id);
+    ALTER TABLE submissions
+      ADD COLUMN import_member_id uuid,
+      ALTER COLUMN account_id DROP NOT NULL,
+      ADD CONSTRAINT submissions_member_check CHECK (
+        (account_id IS NOT NULL AND import_member_id IS NULL) OR
+        (account_id IS NULL AND import_member_id IS NOT NULL AND order_id IS NOT NULL AND reviewed_at IS NOT NULL)),
+      ADD FOREIGN KEY (order_id,import_member_id) REFERENCES orders(id,import_member_id);
+  END IF;
+END
+$migration$;

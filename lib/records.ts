@@ -66,12 +66,13 @@ export async function platformTaskPage(state: string, page: number, query = "") 
     ORDER BY created_at DESC,id`,[null,state,numberKey(query)]);
 }
 
-export async function history(accountId: string, orderId: string | null, page:number) {
+export async function history(accountId: string | null, orderId: string | null, page:number) {
+  if (!accountId && !orderId) throw new Error("Missing submission owner or order");
   return queryHistory<Submission>(await db(),page,`SELECT s.id,s.url,s.attachment_name,s.worker_note,s.review_note,s.created_at,
     s.reviewed_at,s.revision_kind,s.training_scores,s.training_decision,s.course_version,a.username AS reviewer,
     ARRAY(SELECT r.id::text FROM review_screenshots r WHERE r.submission_id=s.id ORDER BY r.position) AS screenshots
     FROM submissions s LEFT JOIN accounts a ON a.id=s.reviewed_by
-    WHERE s.account_id=$1 AND s.order_id IS NOT DISTINCT FROM $2::uuid ORDER BY s.created_at DESC,s.id DESC`, [accountId, orderId]);
+    WHERE s.account_id IS NOT DISTINCT FROM $1::uuid AND s.order_id IS NOT DISTINCT FROM $2::uuid ORDER BY s.created_at DESC,s.id DESC`, [accountId, orderId]);
 }
 
 export type SubmissionPage = Awaited<ReturnType<typeof history>>;

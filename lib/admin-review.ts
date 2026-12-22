@@ -13,7 +13,8 @@ export type QueueEntry = { order_id: string | null; id: string; kind: QueueType;
 
 const channel = `LEFT JOIN recruiting_referrals ar ON ar.account_id=a.id
   LEFT JOIN recruiting_links l ON l.id=ar.link_id LEFT JOIN recruiting_channels c ON c.owner_id=l.owner_id`;
-const team = "coalesce(c.name,'直属成员')";
+const team = "CASE WHEN a.id IS NULL THEN '历史导入' ELSE coalesce(c.name,'直属成员') END";
+const member = "coalesce(a.username,'未关联成员')";
 
 const entries = `
   SELECT a.id,'training'::text AS kind,'新人试做'::text AS title,a.username,${team} AS team,upper(left(a.id::text,8)) AS code,NULL::uuid AS order_id,
@@ -25,13 +26,13 @@ const entries = `
   FROM material_reports m JOIN orders o ON o.id=m.order_id JOIN accounts a ON a.id=o.account_id
   JOIN tasks t ON t.id=o.task_id ${channel}
   UNION ALL
-  SELECT o.id,'delivery',o.title,a.username,${team},${taskCodeSql},o.id,coalesce(s.created_at,o.resolved_at,o.created_at),o.status='pending'
-  FROM orders o JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  SELECT o.id,'delivery',o.title,${member},${team},${taskCodeSql},o.id,coalesce(s.created_at,o.resolved_at,o.created_at),o.status='pending'
+  FROM orders o LEFT JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
   LEFT JOIN LATERAL (SELECT created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
   WHERE s.created_at IS NOT NULL OR o.status IN ('approved','rejected','disputed','pending','rework')
   UNION ALL
-  SELECT o.id,'appeal',o.title,a.username,${team},${taskCodeSql},o.id,coalesce(o.appealed_at,o.resolved_at,o.created_at),o.status='disputed'
-  FROM orders o JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
+  SELECT o.id,'appeal',o.title,${member},${team},${taskCodeSql},o.id,coalesce(o.appealed_at,o.resolved_at,o.created_at),o.status='disputed'
+  FROM orders o LEFT JOIN accounts a ON o.account_id=a.id JOIN tasks t ON t.id=o.task_id ${channel}
   WHERE o.appealed_at IS NOT NULL OR o.status='disputed'
   UNION ALL
   SELECT o.id,'overdue',o.title,a.username,${team},${taskCodeSql},o.id,coalesce(o.rework_until,o.due_at),
@@ -94,7 +95,7 @@ export type OrderReview = ReviewItem & {
 
 export async function orderReview(id: string, source?: string) {
   return first<OrderReview>(await db(), `
-    SELECT o.*,t.import_number,${firstOrderAtZeroSql} AS first_at_zero,a.username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
+    SELECT o.*,t.import_number,${firstOrderAtZeroSql} AS first_at_zero,${member} AS username,${team} AS team,${taskCodeSql} AS code,o.created_at AS date,'order' AS kind,
       s.review_note AS original_note,
       CASE WHEN a.frozen_until>clock_timestamp() THEN a.frozen_until END AS frozen_until,
       CASE WHEN a.claim_blocked_until>clock_timestamp() THEN a.claim_blocked_until END AS blocked_until,
@@ -104,7 +105,7 @@ export async function orderReview(id: string, source?: string) {
         WHEN $2='delivery' THEN o.status='pending'
         ELSE o.status IN ('pending','disputed') OR (o.status IN ('claimed','rework') AND coalesce(o.rework_until,o.due_at)<=now())
       END AS pending
-    FROM orders o JOIN accounts a ON a.id=o.account_id JOIN tasks t ON t.id=o.task_id ${channel}
+    FROM orders o LEFT JOIN accounts a ON a.id=o.account_id JOIN tasks t ON t.id=o.task_id ${channel}
     LEFT JOIN LATERAL (SELECT review_note,created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
     WHERE o.id=$1`,[id,source??""]);
 }

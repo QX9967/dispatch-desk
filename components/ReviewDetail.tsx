@@ -1,6 +1,6 @@
 import { Pagination } from "./Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
-import { isDemoTask } from "@/lib/demo-records";
+import { importedReviewNote, isDemoTask } from "@/lib/demo-records";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { reviewOrder, reviewTraining } from "@/app/actions";
@@ -58,11 +58,12 @@ function ReviewDecision({ item, submission, score, source, remaining, revisionCo
 export async function ReviewDetail({ item, order, source, channel,page }: { page:number; item: ReviewItem; order?: OrderReview; source?: string; channel?: string | null }) {
   const training = item.kind === "training";
   const [records, referral, config] = await Promise.all([
-    history(item.account_id, training ? null : item.id,page), training ? workerReferral(item.account_id) : undefined,
+    history(item.account_id, training ? null : item.id,page), training && item.account_id ? workerReferral(item.account_id) : undefined,
     training ? settings() : undefined,
   ]);
   const latest = records.latest;
   const demo = order && isDemoTask(order.import_number ?? order.code);
+  const historyRows = demo ? records.rows.map(row => ({ ...row, review_note: importedReviewNote(row.review_note) })) : records.rows;
   const repeatedApproval = demo && order.status === "approved" && item.resolution === latest?.review_note;
   const netPoints = order?.net_point_hundredths != null ? order.net_point_hundredths / 10 : item.point_tenths;
   const original = order?.preview_url && isVideoUrl(order.preview_url) ? order.preview_url : undefined;
@@ -116,7 +117,7 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
           <h2>申诉信息</h2>
           {order?.appealed_at && <p className="meta">申请时间 {dateTime(order.appealed_at)}</p>}
           {appeal && <p className="verbatim">{appeal}</p>}
-          {order?.original_note && <p className="verbatim">初次审核反馈 · {order.original_note}</p>}
+          {order?.original_note && <p className="verbatim">初次审核反馈 · {demo ? importedReviewNote(order.original_note) : order.original_note}</p>}
           {order?.appeal_resolved_at && <p className="meta">复核时间 {dateTime(order.appeal_resolved_at)}</p>}
         </div>}
         {item.resolution && item.resolution !== appeal && !repeatedApproval && <p className="notice warning">{item.resolution}</p>}
@@ -130,7 +131,7 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
       {records.rows.map((record, index) => record.id !== latest?.id && record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
         <HistoryVideos key={record.id} original={original} rar={/\.rar$/i.test(record.attachment_name)} archive={"/files/" + record.id}
           title={`查看第 ${records.firstVersion - index} 次提交的视频 · ${dateTime(record.created_at)}`} />)}
-      {records.pagination.total ? <SubmissionHistory records={records} /> : <Empty>当前没有提交记录。</Empty>}
+      {records.pagination.total ? <SubmissionHistory records={{ ...records, rows: historyRows }} /> : <Empty>当前没有提交记录。</Empty>}
       <Pagination pagination={records.pagination} anchor="submissions-heading" />
     </section>
   </>;

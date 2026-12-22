@@ -3,7 +3,7 @@ import { db } from "./db";
 
 export type ReviewItem = {
   id: string;
-  account_id: string;
+  account_id: string | null;
   username: string;
   title: string;
   kind: "training" | "order";

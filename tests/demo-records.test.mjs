@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { auditDisplay, isDemoTask } from "../lib/demo-records.ts";
+import { auditDisplay, importedReviewNote, isDemoTask } from "../lib/demo-records.ts";
 
 test("only imported task numbers use the shared archive review layout", () => {
   assert.equal(isDemoTask("SIM-012"), true);
@@ -22,7 +22,7 @@ test("audit display formats known import templates and preserves review text", (
   for (const [action, raw, note] of [
     ["发布任务", "【模拟】SIM-001 片段", "SIM-001 片段"],
     ["发布任务", "【模拟复用】SIM-036 片段", "同一素材 · SIM-036 片段"],
-    ["处理订单审核", "模拟" + opinion, opinion],
+    ["处理订单审核", "模拟" + opinion, "修改意见（参考外部抽审）\n二审  请调整布料模拟效果。"],
     ["处理订单审核", "审核通过", "审核通过"],
     ["暂停接单", "模拟场景，48 小时", "48 小时"],
   ]) {
@@ -30,4 +30,11 @@ test("audit display formats known import templates and preserves review text", (
     assert.deepEqual(auditDisplay(entry), { action, note });
     assert.deepEqual(auditDisplay({ ...entry, username: "admin" }), { action: entry.action, note: raw });
   }
+});
+
+test("only the reference header loses its year, never the review body", () => {
+  const body = "\n初审  对照第 2022 帧。";
+  assert.equal(importedReviewNote("修改意见（参考 2022 年外部抽审）" + body), "修改意见（参考外部抽审）" + body);
+  assert.equal(importedReviewNote(body), body);
+  assert.equal(importedReviewNote(null), null);
 });

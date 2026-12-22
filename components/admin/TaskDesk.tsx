@@ -93,7 +93,7 @@ async function TaskDetail({ task, page }: { task: Task; page:number }) {
   const state = taskState(task);
   const order = task.customer_order_id ? await platformCustomerOrder(task.customer_order_id) : null;
   const {rows:orders,pagination} = await queryPage<{ id:string; username:string; status:string; created_at:Date }>(await db(), page,
-    "SELECT o.id,a.username,o.status,o.created_at FROM orders o JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC,o.id",
+    "SELECT o.id,coalesce(a.username,'未关联成员') AS username,o.status,o.created_at FROM orders o LEFT JOIN accounts a ON a.id=o.account_id WHERE o.task_id=$1 ORDER BY o.created_at DESC,o.id",
     [task.id]);
   return <>
     <Back href={task.deleted_at ? adminHref("tasks",{status:"deleted"}) : taskPath()} />
