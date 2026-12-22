@@ -49,9 +49,8 @@ async function AuditDesk({ page }: { page: number }) {
   return <>
     <AdminTable pagination={pagination} label="平台操作记录" empty="目前没有后台操作记录。" columns={["时间","操作人","操作","对象","说明"]}
       rows={rows.map(row => {
-        const { demo, action, note } = auditDisplay(row);
-        const actor = demo ? <>{row.username} <span className="status info">演示数据</span></> : row.username;
-        return {id:row.id,cells:[dateTime(row.created_at),actor,action,row.target,note ?? "—"]};
+        const { action, note } = auditDisplay(row);
+        return {id:row.id,cells:[dateTime(row.created_at),row.username,action,row.target,note ?? "—"]};
       })} />
   </>;
 }

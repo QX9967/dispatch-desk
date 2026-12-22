@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { auditDisplay, isDemoTask } from "../lib/demo-records.ts";
 
-test("only imported task numbers carry the demo badge", () => {
+test("only imported task numbers use the shared archive review layout", () => {
   assert.equal(isDemoTask("WM–SIM-012"), true);
   assert.equal(isDemoTask("WM–001234"), false);
   assert.equal(isDemoTask("WM–SIM-0123"), false);
 });
 
-test("audit labels are separate from actions and preserve the original review text", () => {
+test("audit display formats known import templates and preserves review text", () => {
   const opinion = "修改意见（参考 2022 年外部抽审）\n二审  请调整布料模拟效果。";
   for (const [action, raw, note] of [
     ["发布任务", "【模拟】SIM-001 片段", "SIM-001 片段"],
@@ -18,7 +18,7 @@ test("audit labels are separate from actions and preserve the original review te
     ["暂停接单", "模拟场景，48 小时", "48 小时"],
   ]) {
     const entry = Object.freeze({ username: "SIM_ADMIN", action: "模拟·" + action, note: raw });
-    assert.deepEqual(auditDisplay(entry), { demo: true, action, note });
-    assert.deepEqual(auditDisplay({ ...entry, username: "admin" }), { demo: false, action: entry.action, note: raw });
+    assert.deepEqual(auditDisplay(entry), { action, note });
+    assert.deepEqual(auditDisplay({ ...entry, username: "admin" }), { action: entry.action, note: raw });
   }
 });
