@@ -23,8 +23,8 @@ import { briefDate, PartnerTable, TrainingStatus, WindowError } from "./PartnerP
 const membersPath = "/partner?view=members";
 const trainingPath = "/partner?view=training";
 
-function MemberName({ member }: { member: Pick<ChannelMember, "id" | "username" | "display_name"> }) {
-  const name = member.display_name ?? member.username;
+function MemberName({ member }: { member: Pick<ChannelMember, "id" | "username"> }) {
+  const name = member.username;
   return <div className="partner-person">
     <span className="wb-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
     <div><Link href={membersPath + "&member=" + member.id}>{name}</Link><small>{referralLabel(member.id)}</small></div>
@@ -42,7 +42,7 @@ export async function PartnerMembers({ owner, args, page }: { owner: string; arg
     <FilterTheme>
       <form action="/partner" method="get" className="partner-filters wb-panel" key={JSON.stringify(f)}>
         <input type="hidden" name="view" value="members" />
-        <label>搜索成员<input type="search" name="q" defaultValue={f.q} maxLength={60} placeholder="账号、名称或招募编号" /></label>
+        <label>搜索成员<input type="search" name="q" defaultValue={f.q} maxLength={60} placeholder="账号或招募编号" /></label>
         <FilterSelect name="status" label="培训状态" initial={f.status} options={{ "": "全部状态", ...trainingStates }} />
         <FilterSelect name="first" label="首单状态" initial={f.first} options={{ "": "全部状态", yes: "已完成", no: "未完成" }} />
         <FilterSelect name="level" label="成员等级" initial={f.level}
@@ -75,11 +75,11 @@ export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: s
   ] as const;
   return <>
     <BackLink href={membersPath}>返回我的用户</BackLink>
-    <PageHeading title={member.display_name ?? member.username} description={referralLabel(member.id) + " · " + levels[experienceLevel(member.experience)].title}
+    <PageHeading title={member.username} description={referralLabel(member.id) + " · " + levels[experienceLevel(member.experience)].title}
       aside={<Link className="button secondary" href={trainingPath + "&member=" + member.id}>查看培训记录</Link>} />
     {saved && <p className="notice success" role="status">账号资料已更新。</p>}
     <section className="wb-panel">
-      <AccountManagement id={member.id} username={member.username} displayName={member.display_name} enabled={member.enabled} />
+      <AccountManagement id={member.id} username={member.username} enabled={member.enabled} />
     </section>
     <div className="partner-split">
       <section className="wb-panel">
@@ -121,7 +121,7 @@ export async function PartnerTraining({ owner, args, page }: { owner: string; ar
     <FilterTheme>
       <form action="/partner" method="get" className="partner-filters wb-panel" key={q + ":" + status}>
         <input type="hidden" name="view" value="training" />
-        <label>搜索成员<input type="search" name="q" defaultValue={q} maxLength={60} placeholder="账号、名称或招募编号" /></label>
+        <label>搜索成员<input type="search" name="q" defaultValue={q} maxLength={60} placeholder="账号或招募编号" /></label>
         <FilterSelect name="status" label="培训状态" initial={status} options={{ "": "全部状态", ...trainingStates }} />
         <div className="actions partner-filter-actions"><button className="button">筛选</button><Link className="button secondary" href={trainingPath}>清空筛选</Link></div>
       </form>

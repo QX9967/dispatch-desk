@@ -17,8 +17,7 @@ import { AdminFilters, AdminHeading, AdminTable, Back, type AdminArgs } from "./
 const peoplePath = (params: Record<string,string | undefined> = {}) => adminHref("people",params);
 function MemberRows({ rows, params,pagination }: { pagination:PageInfo; rows: PlatformPerson[]; params: AdminArgs }) {
   return <AdminTable pagination={pagination} label="成员列表" empty="没有找到匹配的成员。" columns={["成员","所属渠道","等级","验收通过率","培训状态","注册时间","操作"]}
-    rows={rows.map(row => ({id:row.id,cells:[<div>{row.username}{row.display_name && row.display_name !== row.username &&
-      <p className="meta">{row.display_name}</p>}</div>,row.team,levels[experienceLevel(row.experience)].title,personRate(row),
+    rows={rows.map(row => ({id:row.id,cells:[row.username,row.team,levels[experienceLevel(row.experience)].title,personRate(row),
       <Status value={row.training_status} label={trainingStates[row.training_status as keyof typeof trainingStates]} />,
       dateTime(row.registered),<RowAction href={peoplePath({...params,item:row.id})} label={"查看成员 "+row.username} />]}))} />;
 }
@@ -75,7 +74,7 @@ export async function PeopleDesk({ args, page }: { args:AdminArgs; page:number }
   return <>
     <AdminHeading title="成员列表" summary={team ? `所属渠道 ${team.name}` : "查看制作成员的培训、接单资格和任务表现。"} />
     <FilterTheme><AdminFilters view="people" key={JSON.stringify(params)}>
-      <label className="adm-member-search">搜索成员<input type="search" name="q" defaultValue={q} maxLength={60} placeholder="账号或昵称" /></label>
+      <label className="adm-member-search">搜索成员<input type="search" name="q" defaultValue={q} maxLength={60} placeholder="登录账号" /></label>
       <FilterSelect name="team" label="所属渠道" initial={teamFilter} options={teamOptions} />
       <FilterSelect name="level" label="成员等级" initial={level} options={Object.fromEntries([["","全部等级"],...levels.map((item,i) => [String(i),item.title])])} />
       <FilterSelect name="rate" label="通过率" initial={rate} options={{"":"全部通过率",full:"100%",low:"低于 100%",none:"暂无样本"}} />

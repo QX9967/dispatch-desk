@@ -450,7 +450,16 @@ CREATE TABLE IF NOT EXISTS course_agreement_acceptances (
 ALTER TABLE course_agreement_acceptances ADD COLUMN IF NOT EXISTS agreement_text text;
 ALTER TABLE channel_point_issues ADD COLUMN IF NOT EXISTS reference text;
 
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name text;
+-- Customer names identify the business on orders. Other accounts use their login.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS customer_name text CHECK (role='customer' OR customer_name IS NULL);
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='accounts'::regclass AND attname='display_name' AND NOT attisdropped) THEN
+    UPDATE accounts SET customer_name=display_name WHERE role='customer' AND customer_name IS NULL;
+    ALTER TABLE accounts DROP COLUMN display_name;
+  END IF;
+END
+$migration$;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true;
 DO $migration$
 BEGIN

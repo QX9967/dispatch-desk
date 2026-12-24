@@ -1,6 +1,6 @@
 import { RowAction } from "@/components/RowAction";
 import Link from "next/link";
-import { openManagedAccount } from "@/app/account-actions";
+import { openManagedAccount, saveCustomerName } from "@/app/account-actions";
 import { AccountManagement } from "@/components/AccountManagement";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, Status } from "@/components/Records";
@@ -29,7 +29,7 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
         <ActionForm action={openManagedAccount} className="work-form" key={role}>
           <input type="hidden" name="role" value={role} />
           <div className="form-grid">
-            <label>{customer ? "委托方名称" : "显示名称（选填）"}<input name="display_name" maxLength={60} required={customer} /></label>
+            {customer && <label>委托方名称<input name="customer_name" maxLength={60} required /></label>}
             <label>登录账号<input name="username" autoComplete="off" minLength={3} maxLength={40} required /></label>
             <label>初始密码<input name="password" type="password" autoComplete="new-password"
               minLength={role === "worker" ? registrationPasswordMinLength : 12} maxLength={128} required />
@@ -49,8 +49,13 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
       <div className="adm-grid">
         <section className="surface adm-card">
           <p className="meta">{accountRoles[account.role]} · {dateTime(account.created_at)} 开通</p>
-          <AccountManagement id={account.id} username={account.username} displayName={account.display_name}
-            enabled={account.enabled} self={self} requiredName={account.role === "customer"} canIssueCode />
+          <AccountManagement id={account.id} username={account.username}
+            enabled={account.enabled} self={self} canIssueCode />
+          {account.role === "customer" && <ActionForm action={saveCustomerName} className="work-form" key={account.customer_name}>
+            <input type="hidden" name="id" value={account.id} />
+            <label>委托方名称<input name="customer_name" maxLength={60} defaultValue={account.customer_name ?? ""} required /></label>
+            <button className="button">保存委托方名称</button>
+          </ActionForm>}
           {account.role === "customer" && <Link className="button secondary" href={adminHref("customer-orders", { item: "new", customer: account.id })}>为该委托方发布订单</Link>}
           {self && <Link className="button secondary" href="/?view=account">进入个人中心修改密码</Link>}
         </section>
@@ -67,22 +72,22 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
   for (const row of rows) {
     if (row.role === "admin") continue;
     roles[row.id] = row.role;
-    labels[row.id] = [row.username, row.display_name, accountRoles[row.role]].filter(Boolean).join(" · ");
+    labels[row.id] = [row.username, row.customer_name ?? row.channel_name, accountRoles[row.role]].filter(Boolean).join(" · ");
   }
   const ids = Object.keys(roles);
   return <section>
     <AdminHeading title="账号管理" summary="可勾选多个账号批量删除。管理员账号受保护。"><Link className="button" href={managedAccountPath("new")}>开通账号</Link></AdminHeading>
     <FilterTheme>
       <AdminFilters view="accounts">
-        <label className="adm-member-search">搜索账号<input name="q" key={q} defaultValue={q} maxLength={100} placeholder="登录账号、显示名称或渠道名称" /></label>
+        <label className="adm-member-search">搜索账号<input name="q" key={q} defaultValue={q} maxLength={100} placeholder="登录账号、委托方或渠道名称" /></label>
         <FilterSelect name="role" label="账号类型" initial={role} options={{ "": "全部类型", ...accountRoles }} />
         <FilterSelect name="status" label="账号状态" initial={state} options={{ "": "全部状态", enabled: "已启用", disabled: "已禁用" }} />
       </AdminFilters>
     </FilterTheme>
     <BatchSelection key={[role,state,q,page,...ids].join(":")} ids={ids} purge={{kind:"accounts",labels,roles}}>
-      <AdminTable pagination={pagination} label="全平台账号" empty="没有找到匹配的账号。" columns={["登录账号", "显示名称", "类型", "状态", "开通时间", "操作"]}
+      <AdminTable pagination={pagination} label="全平台账号" empty="没有找到匹配的账号。" columns={["登录账号", "类型", "状态", "开通时间", "操作"]}
         rows={rows.map(row => ({ id: row.id, selection: row.role === "admin" ? null : <RowCheck id={row.id} label={labels[row.id]} />, cells: [
-          row.username, row.display_name ?? "—", accountRoles[row.role],
+          <div>{row.username}{(row.customer_name || row.channel_name) && <p className="meta">{row.customer_name ?? row.channel_name}</p>}</div>, accountRoles[row.role],
           <Status value={row.enabled ? "approved" : "cancelled"} label={row.enabled ? "已启用" : "已禁用"} />, dateTime(row.created_at),
           <RowAction action="manage" href={managedAccountPath(row.id)} label={"管理账号 "+row.username} />,
         ] }))} />

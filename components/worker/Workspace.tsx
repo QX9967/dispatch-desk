@@ -25,7 +25,6 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
   account?: Account; active?: string; title: string; level?: string; pageKey: string; children: ReactNode;
 }) {
   const admin = account?.role === "admin";
-  const name = account?.display_name ?? account?.username;
   const items = account ? navigation : navigation.filter(item => !item.requiresAccount);
   const manual = <Link className="wb-manual-link" href="/?view=manual" aria-current={active === "manual" ? "page" : undefined}>
     <BookOpenText size={18} aria-hidden="true" /><span>{workspaceTitles.manual}</span><ArrowUpRight size={14} aria-hidden="true" />
@@ -59,7 +58,7 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
           {account?.frozen_until && <a className="wb-freeze-badge" href="#freeze-notice">
             <LockKeyhole size={14} aria-hidden="true" />账户已冻结
           </a>}
-          {account && name ? <AvatarMenu accountId={account.id} name={name} profile="/?view=account" adminLocation={admin ? active === "tasks" ? "tasks" : "other" : undefined} />
+          {account ? <AvatarMenu accountId={account.id} name={account.username} profile="/?view=account" adminLocation={admin ? active === "tasks" ? "tasks" : "other" : undefined} />
             : <Link className="button" href="/login"><LogIn size={16} aria-hidden="true" />登录</Link>}
         </div>
       </header>

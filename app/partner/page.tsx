@@ -29,7 +29,7 @@ export default async function Partner({ searchParams }: { searchParams: Promise<
   let content;
   if (view === "account") {
     active = "account";
-    content = <PartnerAccount account={actor} channel={channel?.name} saved={args.done === "saved"} />;
+    content = <PartnerAccount account={actor} channel={channel?.name} />;
   } else if (!channel) {
     content = <p className="notice warning">此账号尚未开通渠道，请联系运营。</p>;
   } else {

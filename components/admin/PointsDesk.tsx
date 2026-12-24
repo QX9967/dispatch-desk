@@ -25,8 +25,8 @@ const typeLabel = (row: PlatformPoint) => pointsTypes[row.kind] + (row.milestone
 async function PointReceipt({ row, account }: { row: PlatformPoint; account: Account }) {
   if (row.status === "unassigned" || row.status === "linked") {
     const sql = await db();
-    const { rows: members } = await sql.query<{id:string; username:string; display_name:string|null}>(
-      "SELECT id,username,display_name FROM accounts WHERE role='worker' AND enabled ORDER BY username");
+    const { rows: members } = await sql.query<{id:string; username:string}>(
+      "SELECT id,username FROM accounts WHERE role='worker' AND enabled ORDER BY username");
     const linked = row.status === "linked" ? (await sql.query<{id:string}>(
       "SELECT id FROM accounts WHERE username=$1",[row.recipient])).rows[0]?.id : "";
     return <>

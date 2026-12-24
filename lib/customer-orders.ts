@@ -16,7 +16,7 @@ type PlatformOrder = CustomerOrder & { customer_id: string; customer_name: strin
 
 const fields = "o.id,o.title,o.reference,o.status,o.created_at,o.instructions,o.material_url";
 const customerFields = `${fields},(SELECT count(*)::int FROM tasks WHERE customer_order_id=o.id AND deleted_at IS NULL AND NOT is_draft) AS task_count`;
-const orders = `SELECT ${fields},o.updated_at,o.self_submitted,a.id AS customer_id,coalesce(a.display_name,a.username) AS customer_name,
+const orders = `SELECT ${fields},o.updated_at,o.self_submitted,a.id AS customer_id,coalesce(a.customer_name,a.username) AS customer_name,
     (SELECT count(*)::int FROM tasks WHERE customer_order_id=o.id) AS task_count
   FROM customer_orders o JOIN accounts a ON a.id=o.customer_id`;
 
@@ -60,7 +60,7 @@ export async function linkedTasks(order: string, customer: string | null, page: 
 
 export async function taskOrderOptions() {
   return (await (await db()).query<Pick<PlatformOrder, "id" | "title" | "reference" | "customer_name" | "customer_id" | "status">>(`
-    SELECT o.id,o.title,o.reference,o.customer_id,o.status,coalesce(a.display_name,a.username) AS customer_name
+    SELECT o.id,o.title,o.reference,o.customer_id,o.status,coalesce(a.customer_name,a.username) AS customer_name
     FROM customer_orders o JOIN accounts a ON a.id=o.customer_id
     ORDER BY o.status='completed',o.created_at DESC,o.id`)).rows;
 }
@@ -85,6 +85,6 @@ export async function platformCustomerOrder(id: string) {
 
 export async function customerOptions() {
   return (await (await db()).query<{ id: string; username: string; name: string }>(`
-    SELECT id,username,coalesce(display_name,username) AS name FROM accounts
+    SELECT id,username,coalesce(customer_name,username) AS name FROM accounts
     WHERE role='customer' ORDER BY name,username`)).rows;
 }

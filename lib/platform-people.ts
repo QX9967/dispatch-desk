@@ -2,10 +2,10 @@ import { queryPage } from "./pagination";
 import { db, first } from "./db";
 import { levels } from "./workbench";
 
-export type PlatformPerson = { id: string; username: string; display_name: string | null; tier: string | null; team_id: string | null; team: string; registered: Date;
+export type PlatformPerson = { id: string; username: string; tier: string | null; team_id: string | null; team: string; registered: Date;
   training_status: string; experience: number; acceptance_ratio: number | null; passed: number; final_seconds: number; first_approved: Date | null };
 
-const personQuery = `SELECT a.id,a.username,a.display_name,a.tier,a.created_at AS registered,c.owner_id AS team_id,coalesce(c.name,'直属成员') AS team,
+const personQuery = `SELECT a.id,a.username,a.tier,a.created_at AS registered,c.owner_id AS team_id,coalesce(c.name,'直属成员') AS team,
   coalesce(t.status,CASE WHEN r.learning_started_at IS NOT NULL THEN 'learning' ELSE 'new' END) AS training_status,
   r.approved_at AS first_approved,s.passed,s.final_seconds,
   acceptance_ratio(s.passed,s.final_seconds,a.initial_rate_tenths) AS acceptance_ratio,s.passed-s.penalty+a.experience_adjustment AS experience
@@ -28,7 +28,7 @@ export async function platformMembers(args: { q:string; team:string; level:strin
       AND CASE $4 WHEN 'full' THEN acceptance_ratio=1 WHEN 'low' THEN acceptance_ratio<1
         WHEN 'none' THEN acceptance_ratio IS NULL ELSE true END
       AND ($5::timestamptz IS NULL OR registered >= $5) AND ($6::timestamptz IS NULL OR registered < $6 + interval '1 minute')
-      AND ($7='' OR position(lower($7) IN lower(username))>0 OR position(lower($7) IN lower(display_name))>0)
+      AND ($7='' OR position(lower($7) IN lower(username))>0)
     ORDER BY registered DESC,id`,[args.team,lower,upper,args.rate,args.from,args.to,args.q]);
 }
 

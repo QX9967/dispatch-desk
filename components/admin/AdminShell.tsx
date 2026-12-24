@@ -39,7 +39,6 @@ function Nav({ active }: { active: AdminView }) {
 
 export function AdminShell({ account, view, children, message }: { account: Account; view: AdminView; children: ReactNode; message?: string | null }) {
   const active = adminSection(view);
-  const name = account.display_name ?? account.username;
   return <div className="workbench adm-app">
     <aside className="adm-rail">
       <Link className="adm-brand" href="/admin">管理后台</Link>
@@ -51,7 +50,7 @@ export function AdminShell({ account, view, children, message }: { account: Acco
         <MobileAdminMenu>
           <Nav active={active} />
         </MobileAdminMenu>
-        <AvatarMenu accountId={account.id} name={name} profile="/?view=account" adminLocation="admin" />
+        <AvatarMenu accountId={account.id} name={account.username} profile="/?view=account" adminLocation="admin" />
       </header>
       <main className="adm-main" id="admin-content">
         {message && <p className="notice success" role="status">{message}</p>}

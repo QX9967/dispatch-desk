@@ -66,13 +66,13 @@ export function memberFilters(args: QueryArgs) {
 }
 
 export type ChannelMember = {
-  id: string; username: string; display_name: string | null; enabled: boolean; link_name: string; joined_at: Date; learning_started_at: Date | null;
+  id: string; username: string; enabled: boolean; link_name: string; joined_at: Date; learning_started_at: Date | null;
   approved_at: Date | null; training_status: TrainingState; submitted_at: Date | null; reviewed_at: Date | null;
   accepted_at: Date | null; first_accepted_at: Date | null; has_recent_delivery: boolean;
   acceptance_ratio: number | null; passed_seconds: number; final_seconds: number; experience: number; commission_tenths: number;
 };
 
-const referrals = `SELECT a.id, a.username, a.display_name, a.enabled, a.experience_adjustment, a.initial_rate_tenths, l.name AS link_name, a.created_at AS joined_at,
+const referrals = `SELECT a.id, a.username, a.enabled, a.experience_adjustment, a.initial_rate_tenths, l.name AS link_name, a.created_at AS joined_at,
     r.learning_started_at, r.approved_at, coalesce(t.status, CASE WHEN r.learning_started_at IS NULL THEN 'new' ELSE 'learning' END) AS training_status
   FROM recruiting_referrals r JOIN recruiting_links l ON l.id=r.link_id
   JOIN accounts a ON a.id=r.account_id LEFT JOIN training t ON t.account_id=a.id
@@ -106,7 +106,7 @@ const members = `WITH referrals AS (${referrals} AND ($2::uuid IS NULL OR a.id=$
   ) contribution
 )`;
 
-const memberSearch = `position(lower($3::text) IN lower(username || ' ' || coalesce(display_name,'') || ' R-' || replace(left(id::text,12),'-',''))) > 0 OR $3=''`;
+const memberSearch = `position(lower($3::text) IN lower(username || ' R-' || replace(left(id::text,12),'-',''))) > 0 OR $3=''`;
 
 export async function partnerMembers(owner: string, args: QueryArgs, page: number) {
   const f = memberFilters(args);
@@ -135,8 +135,8 @@ export async function partnerTraining(owner: string, args: QueryArgs, page: numb
   const [totals, result] = await Promise.all([
     sql.query<{ training_status: TrainingState; count: number }>(
       `SELECT training_status,count(*)::int AS count FROM (${referrals}) r GROUP BY training_status`, [owner]),
-    queryPage<Pick<ChannelMember, "id" | "username" | "display_name" | "training_status" | "submitted_at" | "reviewed_at">>(sql, page, `
-      SELECT r.id,r.username,r.display_name,r.training_status,submission.submitted_at,submission.reviewed_at FROM (${referrals}) r
+    queryPage<Pick<ChannelMember, "id" | "username" | "training_status" | "submitted_at" | "reviewed_at">>(sql, page, `
+      SELECT r.id,r.username,r.training_status,submission.submitted_at,submission.reviewed_at FROM (${referrals}) r
       CROSS JOIN LATERAL (
         SELECT max(created_at) AS submitted_at, max(reviewed_at) AS reviewed_at
         FROM submissions WHERE account_id=r.id AND order_id IS NULL

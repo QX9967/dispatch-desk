@@ -8,7 +8,6 @@ import { field, id, InputError, passwordField, usernameField } from "@/lib/input
 import { accountRoles, managedAccountPath } from "@/lib/managed-accounts";
 import { auditPlatform } from "@/lib/platform-audit";
 
-const partnerSettings = "/partner?view=account";
 const accountDetail = (actor: Account, target: string) => actor.role === "admin"
   ? managedAccountPath(target) : "/partner?view=members&member=" + target;
 
@@ -31,10 +30,10 @@ export async function openManagedAccount(_: Result, data: FormData) {
     const role = data.get("role");
     if (role !== "admin" && role !== "customer" && role !== "worker") throw new InputError("请选择可开通的账号角色");
     const username = usernameField(data);
-    const name = field(data, "display_name", role === "customer" ? "委托方名称" : "显示名称", 60, role !== "customer") || null;
+    const customerName = role === "customer" ? field(data, "customer_name", "委托方名称", 60) : null;
     const password = passwordField(data, role === "worker" ? "register" : "managed");
     const account = await (await db()).transaction(async tx => {
-      const target = await createManagedAccount(tx, username, password, role, name);
+      const target = await createManagedAccount(tx, username, password, role, customerName);
       await auditPlatform(tx, actor.id, "开通" + accountRoles[role] + "账号", target, username);
       return target;
     });
@@ -42,32 +41,18 @@ export async function openManagedAccount(_: Result, data: FormData) {
   });
 }
 
-export async function savePartnerProfile(_: Result, data: FormData) {
+export async function saveCustomerName(_: Result, data: FormData) {
   return run(async () => {
-    const actor = await requireAccount(["partner"]);
-    const name = field(data, "display_name", "显示名称", 60);
-    await (await db()).transaction(async tx => {
-      if (!await first(tx, "UPDATE accounts SET display_name=$2 WHERE id=$1 AND enabled RETURNING id", [actor.id, name])) {
-        throw new InputError("此账号已停用");
-      }
-      await auditPlatform(tx, actor.id, "修改渠道商显示名称", actor.id);
-    });
-    return partnerSettings + "&done=saved";
-  });
-}
-
-export async function saveManagedProfile(_: Result, data: FormData) {
-  return run(async () => {
-    const actor = await requireAccount(["admin", "partner"]);
+    const actor = await requireAdmin();
     const target = id(data);
-    const name = field(data, "display_name", "显示名称", 60, true) || null;
+    const name = field(data, "customer_name", "委托方名称", 60);
     await (await db()).transaction(async tx => {
       const account = await lockManagedAccount(tx, actor, target);
-      if (account.role === "customer" && !name) throw new InputError("请填写委托方名称");
-      await tx.query("UPDATE accounts SET display_name=$2 WHERE id=$1", [target, name]);
-      await auditPlatform(tx, actor.id, "修改账号显示名称", target, account.username);
+      if (account.role !== "customer") throw new InputError("请选择委托方账号");
+      await tx.query("UPDATE accounts SET customer_name=$2 WHERE id=$1", [target, name]);
+      await auditPlatform(tx, actor.id, "修改委托方名称", target, account.username);
     });
-    return accountDetail(actor, target) + "&done=saved";
+    return managedAccountPath(target) + "&done=saved";
   });
 }
 

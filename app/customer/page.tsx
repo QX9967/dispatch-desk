@@ -69,7 +69,7 @@ export default async function CustomerPage({ searchParams }: {
 
   const page = pageNumber(args.page);
   const back = page > 1 ? "/customer?page=" + page : "/customer";
-  const name = account.display_name ?? account.username;
+  const name = account.customer_name ?? account.username;
   return <div className="workbench customer-workbench">
     <a className="skip" href="#content">跳到正文</a>
     <header className="wb-top">

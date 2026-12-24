@@ -56,7 +56,7 @@ export async function EarningsView({ page, accountId, filter, query }: { page: n
 export function AccountView({ account, progress }: { account: Account; progress?: Progress }) {
   const admin = account.role === "admin";
   const facts: [string, ReactNode][] = [
-    ["登录账号", account.username], ["显示名称", account.display_name ?? account.username], ["角色", admin ? "管理员" : "用户"],
+    ["登录账号", account.username], ["角色", admin ? "管理员" : "用户"],
   ];
   if (!admin) facts.push(["接单资格", account.frozen_until ? <Status value="cancelled" label="账户已冻结" /> : account.claim_blocked_until ? <Status value="warning" label="暂停接单" /> : account.tier ? <Status value={account.tier} /> : "待通过培训"]);
   return <>

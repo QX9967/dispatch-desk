@@ -13,7 +13,8 @@ export async function deletionCandidates(sql: Sql, kind: DeletionKind, query: st
     CASE WHEN deleted_at IS NOT NULL THEN ' · 已软删除' WHEN is_draft THEN ' · 草稿' ELSE '' END AS detail,created_at FROM tasks`
     : kind === "customer-order" ? `SELECT o.id,o.title AS label,a.username||' · '||coalesce(o.reference,upper(left(o.id::text,8))) AS detail,
         o.created_at FROM customer_orders o JOIN accounts a ON a.id=o.customer_id`
-    : `SELECT a.id,coalesce(c.name,a.display_name,a.username) AS label,a.username AS detail,a.created_at
+    : `SELECT a.id,coalesce(c.name,a.customer_name,a.username) AS label,
+       CASE WHEN a.role='worker' THEN 'R-'||upper(replace(left(a.id::text,12),'-','')) ELSE a.username END AS detail,a.created_at
        FROM accounts a LEFT JOIN recruiting_channels c ON a.id=c.owner_id WHERE a.role=$2`;
   const params = [query];
   if (kind !== "task" && kind !== "customer-order") params.push(kind);
