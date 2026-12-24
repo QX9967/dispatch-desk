@@ -6,7 +6,7 @@ import { uuid } from "@/lib/input";
 import { dateTime, taskCodeSql } from "@/lib/records";
 import { queryWindow, trainingStates } from "@/lib/partner-members";
 import { personRate, platformMember, platformMembers, platformTeams, type PlatformPerson } from "@/lib/platform-people";
-import { managedAccountPath } from "@/lib/managed-accounts";
+import { AccountManagement } from "@/components/AccountManagement";
 import { experienceLevel, levels, orderNumber, workerLevel, workerOrders } from "@/lib/workbench";
 import { Empty, Status } from "@/components/Records";
 import { FilterDates, FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
@@ -19,7 +19,10 @@ function MemberRows({ rows, params,pagination }: { pagination:PageInfo; rows: Pl
   return <AdminTable pagination={pagination} label="成员列表" empty="没有找到匹配的成员。" columns={["成员","所属渠道","等级","验收通过率","培训状态","注册时间","操作"]}
     rows={rows.map(row => ({id:row.id,cells:[row.username,row.team,levels[experienceLevel(row.experience)].title,personRate(row),
       <Status value={row.training_status} label={trainingStates[row.training_status as keyof typeof trainingStates]} />,
-      dateTime(row.registered),<RowAction href={peoplePath({...params,item:row.id})} label={"查看成员 "+row.username} />]}))} />;
+      dateTime(row.registered),
+      <AccountManagement id={row.id} username={row.username} enabled={row.enabled} canIssueCode>
+        <RowAction href={peoplePath({...params,item:row.id})} label={"查看成员 "+row.username} />
+      </AccountManagement>]}))} />;
 }
 
 async function MemberDetail({ id, params, page }: { id: string; params: AdminArgs; page:number }) {
@@ -34,7 +37,7 @@ async function MemberDetail({ id, params, page }: { id: string; params: AdminArg
     <AdminHeading title={row.username} summary={row.team}>
       {row.training_status !== "new" && row.training_status !== "learning" &&
         <Link className="button secondary" href={`/admin/review/${row.id}?source=training`}>查看培训审核</Link>}
-      <Link className="button secondary" href={managedAccountPath(row.id)}>管理账号</Link>
+      <AccountManagement id={row.id} username={row.username} enabled={row.enabled} canIssueCode />
     </AdminHeading>
     <div className="surface adm-card"><dl className="wb-facts">
       <div><dt>等级 / 经验</dt><dd>{stats.level.title} / {stats.experience}</dd></div>

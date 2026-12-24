@@ -1,4 +1,5 @@
-import { RowAction } from "@/components/RowAction";
+import { redirect } from "next/navigation";
+import { WorkspaceDialog } from "@/components/worker/WorkspaceDialog";
 import Link from "next/link";
 import { openManagedAccount, saveCustomerName } from "@/app/account-actions";
 import { AccountManagement } from "@/components/AccountManagement";
@@ -43,24 +44,7 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
   if (uuid(args.item)) {
     const account = await managedAccount(args.item);
     if (!account) return <><Back href={managedAccountPath()} /><Empty>找不到该账号。</Empty></>;
-    const self = account.id === actor.id;
-    return <>
-      <Back href={managedAccountPath()} />
-      <div className="adm-grid">
-        <section className="surface adm-card">
-          <p className="meta">{accountRoles[account.role]} · {dateTime(account.created_at)} 开通</p>
-          <AccountManagement id={account.id} username={account.username}
-            enabled={account.enabled} self={self} canIssueCode />
-          {account.role === "customer" && <ActionForm action={saveCustomerName} className="work-form" key={account.customer_name}>
-            <input type="hidden" name="id" value={account.id} />
-            <label>委托方名称<input name="customer_name" maxLength={60} defaultValue={account.customer_name ?? ""} required /></label>
-            <button className="button">保存委托方名称</button>
-          </ActionForm>}
-          {account.role === "customer" && <Link className="button secondary" href={adminHref("customer-orders", { item: "new", customer: account.id })}>为该委托方发布订单</Link>}
-          {self && <Link className="button secondary" href="/?view=account">进入个人中心修改密码</Link>}
-        </section>
-      </div>
-    </>;
+    redirect(adminHref("accounts", { q: account.username, role: account.role, done: args.done }));
   }
 
   const role = args.role && Object.hasOwn(accountRoles, args.role) ? args.role : "";
@@ -89,7 +73,18 @@ export async function AllAccounts({ actor, args, page }: { actor: Account; args:
         rows={rows.map(row => ({ id: row.id, selection: row.role === "admin" ? null : <RowCheck id={row.id} label={labels[row.id]} />, cells: [
           <div>{row.username}{(row.customer_name || row.channel_name) && <p className="meta">{row.customer_name ?? row.channel_name}</p>}</div>, accountRoles[row.role],
           <Status value={row.enabled ? "approved" : "cancelled"} label={row.enabled ? "已启用" : "已禁用"} />, dateTime(row.created_at),
-          <RowAction action="manage" href={managedAccountPath(row.id)} label={"管理账号 "+row.username} />,
+          <AccountManagement id={row.id} username={row.username} enabled={row.enabled} self={row.id === actor.id} canIssueCode>
+            {row.role === "customer" && <>
+              <Link className="button secondary" href={adminHref("customer-orders", { item: "new", customer: row.id })}>发布订单</Link>
+              <WorkspaceDialog key={row.customer_name} title={"修改委托方名称 · " + row.username} label="修改名称" secondary>
+                <ActionForm action={saveCustomerName} className="work-form">
+                  <input type="hidden" name="id" value={row.id} />
+                  <label>委托方名称<input name="customer_name" maxLength={60} defaultValue={row.customer_name ?? ""} required /></label>
+                  <button className="button">保存名称</button>
+                </ActionForm>
+              </WorkspaceDialog>
+            </>}
+          </AccountManagement>,
         ] }))} />
     </BatchSelection>
   </section>;

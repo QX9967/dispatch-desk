@@ -29,7 +29,7 @@ function PasswordResetForm({ id, username, code }: { id: string; username: strin
 export function PasswordReset({ id, username, code = false }: { id: string; username: string; code?: boolean }) {
   const [open, setOpen] = useState(false);
   const title = code ? "生成一次性重置码" : "重置密码";
-  return <WorkspaceDialog title={title} label={title} secondary onOpen={() => setOpen(true)} onClose={() => setOpen(false)}>
+  return <WorkspaceDialog title={title} label={code ? "生成重置码" : title} secondary onOpen={() => setOpen(true)} onClose={() => setOpen(false)}>
     {open && <PasswordResetForm id={id} username={username} code={code} />}
   </WorkspaceDialog>;
 }

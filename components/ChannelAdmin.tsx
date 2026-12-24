@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { saveChannel, toggleChannel } from "@/app/channel-actions";
 import { channels, registrationPath, type Channel } from "@/lib/recruiting";
-import { managedAccountPath } from "@/lib/managed-accounts";
 import { Pagination } from "@/components/Pagination";
 import { amount, money } from "@/lib/records";
 import { ActionForm } from "./ActionForm";
@@ -15,7 +14,7 @@ import { adminHref } from "./admin/AdminShell";
 function ChannelForm({ channel }: { channel?: Channel }) {
   return <section className="surface body-section">
     <div className="row-head"><h2>{channel ? "编辑渠道" : "开通渠道"}</h2><div className="actions">
-      {channel && <Link className="button secondary" href={managedAccountPath(channel.owner_id)}>管理账号</Link>}
+      {channel && <Link className="button secondary" href={adminHref("accounts", { role: "partner", q: channel.username })}>管理账号</Link>}
       <Link className="button secondary" href="/admin?view=channels">返回列表</Link>
     </div></div>
     <ActionForm action={saveChannel}>

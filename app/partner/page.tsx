@@ -36,7 +36,7 @@ export default async function Partner({ searchParams }: { searchParams: Promise<
     switch (view) {
       case "members":
         active = "members";
-        content = member ? <PartnerMemberDetail owner={actor.id} id={member} page={page} saved={args.done === "saved"} />
+        content = member ? <PartnerMemberDetail owner={actor.id} id={member} page={page} />
           : <PartnerMembers owner={actor.id} args={args} page={page} />;
         break;
       case "training":

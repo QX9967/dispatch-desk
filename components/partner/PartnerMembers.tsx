@@ -55,16 +55,17 @@ export async function PartnerMembers({ owner, args, page }: { owner: string; arg
       </form>
     </FilterTheme>
     <WindowError reversed={f.window.reversed} />
-    <PartnerTable pagination={pagination} label="渠道成员列表" columns={["学员", "账号状态", "等级", "培训进度", "首单", "正式任务达标率", "达标秒数", "贡献提成", memberDateFields[f.date as keyof typeof memberDateFields]]}
+    <PartnerTable pagination={pagination} label="渠道成员列表" columns={["学员", "账号状态", "等级", "培训进度", "首单", "正式任务达标率", "达标秒数", "贡献提成", memberDateFields[f.date as keyof typeof memberDateFields], "操作"]}
       rows={rows.map(member => ({ id: member.id, cells: [
         <MemberName member={member} />, member.enabled ? "已启用" : "已禁用", levels[experienceLevel(member.experience)].title,
         <TrainingStatus value={member.training_status} />, member.first_accepted_at ? "已完成" : "未完成", acceptanceRate(member),
         member.passed_seconds + " 秒", pointLabel(member.commission_tenths), DateColumn(member, f.date),
+        <AccountManagement id={member.id} username={member.username} enabled={member.enabled} />,
       ] }))} empty="没有符合当前条件的成员。" />
   </>;
 }
 
-export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: string; id: string; page: number; saved: boolean }) {
+export async function PartnerMemberDetail({ owner, id, page }: { owner: string; id: string; page: number }) {
   const member = await partnerMember(owner, id);
   if (!member) notFound();
   const { rows, pagination } = await memberOrders(member, page);
@@ -77,10 +78,10 @@ export async function PartnerMemberDetail({ owner, id, page, saved }: { owner: s
     <BackLink href={membersPath}>返回我的用户</BackLink>
     <PageHeading title={member.username} description={referralLabel(member.id) + " · " + levels[experienceLevel(member.experience)].title}
       aside={<Link className="button secondary" href={trainingPath + "&member=" + member.id}>查看培训记录</Link>} />
-    {saved && <p className="notice success" role="status">账号资料已更新。</p>}
-    <section className="wb-panel">
+    <div className="row-head">
+      <Status value={member.enabled ? "approved" : "cancelled"} label={member.enabled ? "已启用" : "已禁用"} />
       <AccountManagement id={member.id} username={member.username} enabled={member.enabled} />
-    </section>
+    </div>
     <div className="partner-split">
       <section className="wb-panel">
         <h2>正式任务表现</h2>

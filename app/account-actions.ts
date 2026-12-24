@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { run, type Result } from "@/lib/action-result";
 import { authHash, createManagedAccount, encodePassword, passwordMatches, replaceAccountPassword, requireAccount, requireAdmin, type Account } from "@/lib/auth";
@@ -8,8 +9,16 @@ import { field, id, InputError, passwordField, usernameField } from "@/lib/input
 import { accountRoles, managedAccountPath } from "@/lib/managed-accounts";
 import { auditPlatform } from "@/lib/platform-audit";
 
-const accountDetail = (actor: Account, target: string) => actor.role === "admin"
-  ? managedAccountPath(target) : "/partner?view=members&member=" + target;
+async function updateAccount(change: () => Promise<void>): Promise<Result> {
+  try {
+    await change();
+    refresh();
+    return null;
+  } catch (error) {
+    if (error instanceof InputError) return { error: error.message };
+    throw error;
+  }
+}
 
 type LockedAccount = Pick<Account, "id" | "role" | "username"> & { enabled: boolean };
 
@@ -32,17 +41,16 @@ export async function openManagedAccount(_: Result, data: FormData) {
     const username = usernameField(data);
     const customerName = role === "customer" ? field(data, "customer_name", "委托方名称", 60) : null;
     const password = passwordField(data, role === "worker" ? "register" : "managed");
-    const account = await (await db()).transaction(async tx => {
+    await (await db()).transaction(async tx => {
       const target = await createManagedAccount(tx, username, password, role, customerName);
       await auditPlatform(tx, actor.id, "开通" + accountRoles[role] + "账号", target, username);
-      return target;
     });
-    return managedAccountPath(account) + "&done=saved";
+    return managedAccountPath() + "&q=" + encodeURIComponent(username) + "&done=saved";
   });
 }
 
 export async function saveCustomerName(_: Result, data: FormData) {
-  return run(async () => {
+  return updateAccount(async () => {
     const actor = await requireAdmin();
     const target = id(data);
     const name = field(data, "customer_name", "委托方名称", 60);
@@ -52,12 +60,11 @@ export async function saveCustomerName(_: Result, data: FormData) {
       await tx.query("UPDATE accounts SET customer_name=$2 WHERE id=$1", [target, name]);
       await auditPlatform(tx, actor.id, "修改委托方名称", target, account.username);
     });
-    return managedAccountPath(target) + "&done=saved";
   });
 }
 
 export async function setManagedAccountState(_: Result, data: FormData) {
-  return run(async () => {
+  return updateAccount(async () => {
     const actor = await requireAccount(["admin", "partner"]);
     const target = id(data);
     const state = data.get("enabled");
@@ -73,7 +80,6 @@ export async function setManagedAccountState(_: Result, data: FormData) {
       }
       await auditPlatform(tx, actor.id, enabled ? "启用账号" : "停用账号", target, account.username);
     });
-    return accountDetail(actor, target) + "&done=saved";
   });
 }
 

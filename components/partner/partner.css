@@ -91,3 +91,30 @@
   .partner-workbench .wb-nav a span { font-size: 11px; }
   .partner-timeline li { grid-template-columns: 1fr; }
 }
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.account-actions > .button.secondary,
+.account-actions > form > fieldset > .button.secondary {
+  border-color: transparent;
+  background: transparent;
+  padding: 5px 8px;
+  min-height: 36px;
+}
+.account-actions .button.account-disable { color: var(--danger); }
+.account-actions > .button.secondary:hover,
+.account-actions > form > fieldset > .button.secondary:hover { background: var(--surface-hover); }
+.account-actions > form .button.account-disable:hover { background: var(--danger-bg); }
+@media (min-width: 781px) {
+  .partner-table .account-actions { min-width: max-content; }
+}
+@media (max-width: 780px) {
+  .partner-table tbody td:has(> .account-actions) { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--border-weak); margin-top: 4px; }
+  .partner-table tbody td:has(> .account-actions)::before { display: none; }
+  .account-actions > .button.secondary,
+  .account-actions > form > fieldset > .button.secondary { min-height: 44px; }
+}
