@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import catalog from "../lib/mistakes.json" with { type: "json" };
-import { favorite, lessonCode, lessonFiles, matchesLesson, validMark } from "../lib/mistakes.ts";
+import { favorite, lessonCode, lessonFiles, lessonVideoUrl, matchesLesson, validMark } from "../lib/mistakes.ts";
 
 test("public lessons keep original numbers, sort order and curated media only", () => {
   assert.equal(new Set(catalog.map(item => item.n)).size, 50);
@@ -25,6 +25,9 @@ test("public lessons keep original numbers, sort order and curated media only", 
   }
   const files = lessonFiles(catalog);
   for (const file of files) assert.match(file, /^[a-f0-9]{24}\.(jpg|webp|mp4)$/);
+  for (const file of files) {
+    if (file.endsWith(".mp4")) assert.match(lessonVideoUrl(file), /^\/lesson-media\/[a-f0-9]{24}$/);
+  }
   assert.equal(files.has("../schema.sql"), false);
 });
 

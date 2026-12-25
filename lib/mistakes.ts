@@ -25,6 +25,7 @@ export type Lesson = {
   cases: Example[];
 };
 
+export const lessonVideoUrl = (file: string) => "/lesson-media/" + file.replace(/\.mp4$/, "");
 export const lessonCode = (n: number) => "Q" + String(n).padStart(3, "0");
 
 export function matchesLesson(item: Lesson, query: string) {

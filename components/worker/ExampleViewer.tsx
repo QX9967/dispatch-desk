@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Crosshair, Maximize2, StepBack, StepForward } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Example, Lesson } from "@/lib/mistakes";
+import { lessonVideoUrl, type Example, type Lesson } from "@/lib/mistakes";
 import { frameAt, frameTime, lastFrame } from "@/lib/review-frames";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 
@@ -65,7 +65,7 @@ function Evidence({ example, focus }: { example: Example; focus?: string }) {
             {approximate ? "约 " : "定位 "}{Number(time.toFixed(2))} 秒</button>}
         </div>
         <video controls muted playsInline preload="metadata" aria-label="本轮对比视频" ref={video}
-          src={"/lesson-media/" + example.video}
+          src={lessonVideoUrl(example.video)}
           onTimeUpdate={event => {
             const el = event.currentTarget;
             if (Number.isFinite(el.duration)) setFrame(Math.min(lastFrame(el.duration, fps), frameAt(el.currentTime, fps)));
@@ -90,7 +90,7 @@ function Evidence({ example, focus }: { example: Example; focus?: string }) {
     {focus && <p className="ml-hint"><strong>看哪里</strong>{focus}</p>}
     {revision && <WorkspaceDialog title="返修稿（未核实是否通过）" label="查看返修稿（未核实是否通过）"
       triggerClassName="plain ml-revision" onOpen={() => video.current?.pause()}>
-      <video controls muted playsInline preload="none" src={"/lesson-media/" + revision} />
+      <video controls muted playsInline preload="none" src={lessonVideoUrl(revision)} />
     </WorkspaceDialog>}
   </>;
 }

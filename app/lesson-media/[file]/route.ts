@@ -10,7 +10,9 @@ import lessons from "@/lib/mistakes.json";
 const allowed = lessonFiles(lessons);
 
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
-  const { file } = await params;
+  const { file: name } = await params;
+  // An extensionless URL keeps the CDN from caching a chunked MP4 as a non-seekable 200.
+  const file = /^[a-f0-9]{24}$/.test(name) ? name + ".mp4" : name;
   if (!allowed.has(file)) return new Response(null, { status: 404 });
   const path = join(dataDir, "lessons", file);
   const info = await stat(path).catch(error => {
@@ -25,7 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     "Content-Type": file.endsWith(".mp4") ? "video/mp4" : file.endsWith(".jpg") ? "image/jpeg" : "image/webp",
     "Content-Length": String(range ? range.end - range.start + 1 : size),
     "Accept-Ranges": "bytes",
-    "Cache-Control": "public, max-age=86400",
+    "Cache-Control": file.endsWith(".mp4") ? "private, no-store, no-transform" : "public, max-age=86400",
     "X-Content-Type-Options": "nosniff",
   });
   if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
