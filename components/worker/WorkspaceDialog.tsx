@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export function WorkspaceDialog({ title, label, children, secondary = false, triggerClassName, autoOpenKey, onOpen, onClose }: {
-  title: string; label: string; children: ReactNode; secondary?: boolean; triggerClassName?: string;
+  title: string; label: ReactNode; children: ReactNode; secondary?: boolean; triggerClassName?: string;
   autoOpenKey?: string; onOpen?: () => void; onClose?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

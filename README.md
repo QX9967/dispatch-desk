@@ -78,3 +78,9 @@ npm start
 - 发送失败后分别在 30 秒、2 分钟、10 分钟、30 分钟、1 小时、3 小时和 6 小时后重试。已处理事项会取消未发送的提醒。SMTP 已接收但本地状态未保存时，恢复后可能重复投递。
 - 用 `journalctl -u dispatch-desk-mail` 检查运行状态。持续失败的记录保留在 `operations_mail` 的 `failed_at` 和 `last_error` 中。已发送记录保留 30 天。
 - 加载邮件进程的配置后执行 `node scripts/operations-mail.mjs --verify` 可验证 SMTP 登录，不发邮件。
+
+## 常见错误
+
+工作台入口为 `/?view=mistakes`，详情链接示例为 `/?view=mistakes&item=34&example=2`。登录账号的收藏和提交前自检保存在 `lesson_marks` 表中。访客记录仅保存在当前浏览器。
+
+教学文字和可公开的素材清单在 `lib/mistakes.json`。在装有 Node.js 24 和项目依赖的机器上执行 `node scripts/install-lesson-media.mjs /path/to/白模错题集`，将筛选过的样片、截图和封面写入 `APP_DATA_DIR` 下的 `lessons` 目录，默认目录为 `.data/lessons`。安装脚本按源文件 SHA-256 的前 24 位匹配清单，图片转码时去掉元数据。部署时单独同步生成的目录，确保服务账号可读。不要将交接包、原始评语或待核素材复制到公开目录。未安装素材时仍可查阅文字和自检项。

@@ -14,7 +14,7 @@
 .workbench small { font-size: 12px; }
 .workbench summary { cursor: pointer; }
 .workbench ul { padding-left: 1.3em; }
-.wb-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 30px; padding: 25px 14px 20px; color: var(--rail-text); background: var(--rail); }
+.wb-rail { overflow-y: auto; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 30px; padding: 25px 14px 20px; color: var(--rail-text); background: var(--rail); }
 .wb-wordmark { display: flex; align-items: center; gap: 10px; min-height: 52px; padding-inline: 10px; color: inherit; font-size: 14px; font-weight: 650; }
 .wb-wordmark img { border-radius: var(--radius); }
 .wb-worker-brand { font-size: var(--title-size); font-weight: 750; letter-spacing: .09em; color: var(--on-brand); }
@@ -200,8 +200,8 @@
   .wb-rail { position: static; height: auto; padding: 0; }
   .wb-wordmark, .wb-rail-end, .wb-crumb a span { display: none; }
   .wb-crumb img { display: block; object-fit: contain; }
-  .wb-nav { position: fixed; z-index: 5; inset: auto 0 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px 5px calc(4px + env(safe-area-inset-bottom)); background: var(--rail); }
-  .wb-nav-guest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wb-nav { position: fixed; z-index: 5; inset: auto 0 0; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px 5px calc(4px + env(safe-area-inset-bottom)); background: var(--rail); }
+  .wb-nav-guest { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wb-nav .wb-manual-link { display: flex; }
   .wb-nav a { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 2px; min-height: 48px; font-size: 12px; }
   .wb-top { min-height: 49px; }
@@ -282,7 +282,7 @@
 @media (max-width: 370px) {
   .wb-top { gap: 4px; }
   .wb-nav { gap: 0; }
-  .wb-nav a { padding-inline: 1px; }
+  .wb-nav a { padding-inline: 1px; font-size: 11px; }
   .wb-support-qr span, .wb-top:has(.wb-freeze-badge) .wb-crumb > svg,
   .wb-top:has(.wb-freeze-badge) .wb-crumb > a { display: none; }
 }

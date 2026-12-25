@@ -753,3 +753,10 @@ CREATE TABLE IF NOT EXISTS review_batch_items (
   UNIQUE (batch_id, position)
 );
 CREATE INDEX IF NOT EXISTS review_batch_submission ON review_batch_items(submission_id);
+
+CREATE TABLE IF NOT EXISTS lesson_marks (
+  account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  question integer NOT NULL,
+  mark integer NOT NULL CHECK (mark >= -1),
+  PRIMARY KEY (account_id, question, mark)
+);

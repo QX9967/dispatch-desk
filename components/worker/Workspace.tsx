@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BookOpenText, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
+import { ArrowUpRight, BookOpenText, FileWarning, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Account } from "@/lib/auth";
 import { SupportQr } from "./SupportQr";
@@ -18,7 +18,7 @@ const navigation = [
 
 export const workspaceTitles = {
   tasks: "任务大厅", training: "新人培训", orders: "我的任务", earnings: "我的积分",
-  account: "个人中心", levels: "等级与额度", help: "使用帮助", manual: "规章手册",
+  account: "个人中心", levels: "等级与额度", help: "使用帮助", mistakes: "常见错误", manual: "规章手册",
 };
 
 export function Workspace({ account, active, title, level, pageKey, children }: {
@@ -26,9 +26,12 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
 }) {
   const admin = account?.role === "admin";
   const items = account ? navigation : navigation.filter(item => !item.requiresAccount);
-  const manual = <Link className="wb-manual-link" href="/?view=manual" aria-current={active === "manual" ? "page" : undefined}>
-    <BookOpenText size={18} aria-hidden="true" /><span>{workspaceTitles.manual}</span><ArrowUpRight size={14} aria-hidden="true" />
-  </Link>;
+  const guides = (["mistakes", "manual"] as const).map(id => {
+    const Icon = id === "manual" ? BookOpenText : FileWarning;
+    return <Link key={id} className="wb-manual-link" href={`/?view=${id}`} aria-current={active === id ? "page" : undefined}>
+      <Icon size={18} aria-hidden="true" /><span>{workspaceTitles[id]}</span><ArrowUpRight size={14} aria-hidden="true" />
+    </Link>;
+  });
   return <div className="workbench">
     <a className="skip" href="#content">跳到正文</a>
     <aside className="wb-rail">
@@ -39,10 +42,10 @@ export function Workspace({ account, active, title, level, pageKey, children }: 
         <Link key={id} href={`/?view=${id}`} aria-current={active === id ? "page" : undefined}>
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
         </Link>)}
-        {manual}
+        {guides}
       </nav>
       <nav className="wb-rail-end" aria-label="帮助">
-        {manual}
+        {guides}
         <Link href="/support?type=feedback"><MessageSquarePlus size={16} />功能反馈 <ArrowUpRight size={14} /></Link>
         <Link href="/?view=help"><CircleHelp size={16} />使用帮助 <ArrowUpRight size={14} /></Link>
       </nav>

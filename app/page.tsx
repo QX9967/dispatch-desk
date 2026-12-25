@@ -12,6 +12,7 @@ import { ClaimRestriction } from "@/components/worker/RevisionNotice";
 import { OrdersView } from "@/components/worker/OrdersView";
 import { AccountView, EarningsView } from "@/components/worker/AccountViews";
 import { ManualView } from "@/components/worker/ManualView";
+import { MistakesView } from "@/components/worker/MistakesView";
 import { HelpView } from "@/components/worker/HelpView";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export default async function Home({ searchParams }: {
     earnings: () => <EarningsView page={pageNumber(args.page)} accountId={account!.id} query={query} filter={args.filter} />,
     account: () => <AccountView account={account!} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,
+    mistakes: () => <MistakesView accountId={account?.id} />,
     manual: () => <ManualView />,
     help: () => <HelpView />,
   };
