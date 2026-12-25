@@ -725,3 +725,31 @@ CREATE OR REPLACE FUNCTION acceptance_ratio(passed double precision, total doubl
 RETURNS double precision LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN total > 0 THEN passed / total ELSE initial_rate / 1000.0 END
 $$;
+
+-- One immutable decision per submitted version. Drafts and queues are private to a reviewer.
+CREATE TABLE IF NOT EXISTS review_drafts (
+  submission_id uuid REFERENCES submissions(id) ON DELETE CASCADE,
+  reviewer_id uuid REFERENCES accounts(id) ON DELETE CASCADE,
+  content jsonb NOT NULL,
+  deferred boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (submission_id, reviewer_id)
+);
+CREATE TABLE IF NOT EXISTS review_sheets (
+  submission_id uuid PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+  decision text NOT NULL,
+  content jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS review_batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reviewer_id uuid UNIQUE NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  filters text NOT NULL,
+  cursor_id uuid REFERENCES submissions(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS review_batch_items (
+  batch_id uuid REFERENCES review_batches(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  submission_id uuid REFERENCES submissions(id) ON DELETE CASCADE,
+  PRIMARY KEY (batch_id, submission_id),
+  UNIQUE (batch_id, position)
+);
+CREATE INDEX IF NOT EXISTS review_batch_submission ON review_batch_items(submission_id);

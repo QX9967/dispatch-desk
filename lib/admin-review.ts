@@ -1,4 +1,5 @@
-import { queryPage, defaultPageSize } from "./pagination";
+import { reviewStates, type ReviewState } from "./review-sheet";
+import { queryPage, defaultPageSize, pageInfo } from "./pagination";
 import { numberKey } from "./number-search";
 import { db, first } from "./db";
 import { firstOrderAtZeroSql } from "./order-decision";
@@ -108,4 +109,66 @@ export async function orderReview(id: string, source?: string) {
     FROM orders o LEFT JOIN accounts a ON a.id=coalesce(o.account_id,o.linked_member_id) JOIN tasks t ON t.id=o.task_id ${channel}
     LEFT JOIN LATERAL (SELECT review_note,created_at FROM submissions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
     WHERE o.id=$1`,[id,source??""]);
+}
+
+export type LedgerRow = QueueEntry & {
+  state:ReviewState; submission:string|null; draft:boolean; feedback:string|null;
+  rounds:{id:string; file:string|null; url:string|null; note:string|null; shots:string[]; tags:string[]}[];
+};
+export type LedgerFilters = {type?:string; status?:string; group?:string; q?:string};
+function ledgerFilter(actor:string,args:LedgerFilters) {
+  const type=args.type && Object.hasOwn(queueTypes,args.type) ? args.type : null;
+  const status=args.status && Object.hasOwn(reviewStates,args.status) ? args.status as ReviewState : "pending";
+  const params=[actor,type,args.group||"",numberKey(args.q)];
+  const sql=`WITH ledger AS (
+    SELECT e.*,s.id AS submission, d.submission_id IS NOT NULL AS draft,
+      CASE WHEN NOT e.pending THEN 'handled'
+        WHEN e.kind IN ('delivery','training') AND (s.id IS NULL OR s.reviewed_at IS NOT NULL
+          OR (nullif(s.url,'') IS NULL AND (s.attachment_key IS NULL OR s.attachment_name IS NULL))) THEN 'check'
+        WHEN d.deferred THEN 'held' ELSE 'pending' END AS state
+    FROM (${entries}) e
+    LEFT JOIN LATERAL (SELECT * FROM submissions v WHERE ${sameJob}
+      ORDER BY v.created_at DESC,v.id DESC LIMIT 1) s ON true
+    LEFT JOIN review_drafts d ON d.submission_id=s.id AND d.reviewer_id=$1
+    WHERE ($2::text IS NULL OR e.kind=$2) AND ($3='' OR e.team=$3)
+      AND ($4='' OR position($4 IN upper(concat_ws(' ',e.title,e.code,left(e.id::text,8),left(e.order_id::text,8),e.username,e.team)))>0
+        OR EXISTS (SELECT 1 FROM submissions v LEFT JOIN review_sheets f ON f.submission_id=v.id
+          WHERE (${sameJob}) AND position($4 IN upper(concat_ws(' ',v.attachment_name,v.worker_note,v.review_note,f.content->'marks'))) > 0))
+  )`;
+  return {sql,params,status};
+}
+const sameJob = "(e.kind='training' AND v.account_id=e.id AND v.order_id IS NULL) OR (e.kind='delivery' AND v.order_id=e.id)";
+const fifo = "ORDER BY CASE WHEN pending THEN date END ASC,date DESC,id,kind";
+export async function reviewLedger(actor:string,args:LedgerFilters,page:number) {
+  const conn=await db();
+  const {sql,params,status}=ledgerFilter(actor,args);
+  const counts=(await conn.query<{state:ReviewState; n:number; films:number}>(sql+`
+    SELECT state,count(*)::int AS n,count(*) FILTER(WHERE kind IN ('delivery','training'))::int AS films
+    FROM ledger GROUP BY state`,params)).rows;
+  const groups=(await conn.query<{team:string}>(`SELECT DISTINCT team FROM (${entries}) e ORDER BY team`)).rows;
+  // Page the jobs before collecting their history and screenshots.
+  const total=counts.reduce((sum,c)=>sum+(status==="all"||status===c.state?c.n:0),0);
+  const pagination=pageInfo(total,page);
+  const {rows}=await conn.query<LedgerRow>(sql+`
+    , listed AS (SELECT * FROM ledger WHERE $5='all' OR state=$5 ${fifo} LIMIT $6 OFFSET $7)
+    SELECT e.*,r.rounds, coalesce(r.rounds->0->>'note',r.rounds->1->>'note') AS feedback
+    FROM listed e CROSS JOIN LATERAL (
+      SELECT coalesce(jsonb_agg(jsonb_build_object('id',v.id,'file',v.attachment_name,'url',v.url,
+        'note',coalesce(v.review_note,v.worker_note),
+        'tags',ARRAY(SELECT DISTINCT mark->>'issue' FROM jsonb_array_elements(f.content->'marks') mark WHERE mark->>'issue'<>''),
+        'shots',ARRAY(SELECT id FROM review_screenshots WHERE submission_id=v.id ORDER BY position))
+        ORDER BY v.created_at DESC,v.id DESC),'[]') AS rounds
+      FROM submissions v LEFT JOIN review_sheets f ON f.submission_id=v.id WHERE ${sameJob}
+    ) r ${fifo}`,[...params,status,pagination.size,(pagination.page-1)*pagination.size]);
+  return {rows,pagination,groups:groups.map(g=>g.team),counts,status};
+}
+
+export async function batchCandidates(actor:string,args:LedgerFilters,selected:string[]) {
+  const {sql,params,status}=ledgerFilter(actor,args);
+  if (!["pending","held","all"].includes(status)) return [];
+  const {rows}=await (await db()).query<{submission:string}>(sql+`
+    SELECT submission FROM ledger WHERE kind IN ('training','delivery') AND state=$5
+    AND ($6::uuid[] IS NULL OR submission=ANY($6)) ${fifo}`,
+    [...params,status==="held"?"held":"pending",selected.length?selected:null]);
+  return rows.map(r=>r.submission);
 }

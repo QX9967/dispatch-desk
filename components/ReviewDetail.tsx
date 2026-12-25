@@ -1,3 +1,8 @@
+import { db } from "@/lib/db";
+import { activeBatch, studioData } from "@/lib/review-session";
+import { listFilters } from "@/lib/review-sheet";
+import { ReviewStudio } from "./admin/ReviewStudio";
+import "./admin/review-center.css";
 import { Pagination } from "./Pagination";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import { importedReviewNote, isDemoTask } from "@/lib/demo-records";
@@ -55,7 +60,7 @@ function ReviewDecision({ item, submission, score, source, remaining, revisionCo
   </section>;
 }
 
-export async function ReviewDetail({ item, order, source, channel,page }: { page:number; item: ReviewItem; order?: OrderReview; source?: string; channel?: string | null }) {
+export async function ReviewDetail({ item, order, source, channel,page,actor,batchId,version,round,filters }: { actor:string;batchId?:string;version?:string;round?:string;filters?:string;page:number; item: ReviewItem; order?: OrderReview; source?: string; channel?: string | null }) {
   const training = item.kind === "training";
   const [records, referral, config] = await Promise.all([
     history(item.account_id, training ? null : item.id,page), training && item.account_id ? workerReferral(item.account_id) : undefined,
@@ -77,12 +82,17 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
   const status = canReview && order && overdueReview(item) ? "已超时" : order && item.status === "pending" ? "待验收" : undefined;
   const queueKind = training ? "training" : source === "appeal" || source === "overdue" || source === "delivery" ? source :
     item.status === "disputed" ? "appeal" : overdueReview(item) || item.status === "expired" ? "overdue" : "delivery";
+  const studio=latest && (queueKind==="training" || queueKind==="delivery") ? await studioData(await db(),actor,latest.id) : undefined;
+  const active=batchId ? await activeBatch(await db(),actor) : undefined;
+  const batch=active && active.id===batchId && active.items.some(i=>i.id===item.id&&i.submission===version) ? active : undefined;
+  const back=batch?.filters??listFilters(filters??("type="+queueKind));
+  const decision=canReview && (latest || queueKind==="overdue" || queueKind==="appeal") && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />;
   return <>
     <div className="row-head">
-      <ReviewBackLink source={source} />
-      <PendingReviewNav kind={queueKind} id={item.id} />
+      <Link className="button secondary review-back" href={"/admin?view=review&"+back+"#row-"+item.id}><ArrowLeft size={16}/>{batch?"暂停并返回":"返回审核列表"}</Link>
+      {!batch && <PendingReviewNav kind={queueKind} id={item.id} />}
     </div>
-    <div className="page-heading">
+    <div className="page-heading rc-heading">
       <div><h1>{item.title}</h1><p className="meta">{kind} · {item.username} · {order?.team ?? channel ?? "直属成员"} · {order ? <TaskNumbers code={order.code} orderId={order.id} copy /> : <span className="mono">{item.id.slice(0,8).toUpperCase()}</span>}</p></div>
       <div className="actions">
         {netPoints !== null ? <strong className="money">{pointLabel(netPoints)}</strong> :
@@ -90,18 +100,22 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
         <Status value={item.status} label={status} />
       </div>
     </div>
+    {studio && latest && <ReviewStudio key={latest.id+":"+round+":"+batchId} {...studio} original={original}
+      filters={back} batch={batch} round={round??version} stale={Boolean(batchId && (!batch||version!==latest.id)) || latest.id!==studio.versions[0]?.id}>
+      {decision}
+    </ReviewStudio>}
     <div className="review-detail">
       <section className="surface body-section" aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">{training ? "试做材料" : "本次审核材料"}</h2>
         {latest && <p className="meta"><strong>最新提交 · 第 {records.pagination.total} 次</strong>{dateTime(latest.created_at)}</p>}
-        <ReviewVideos key={latest?.id} rar={/\.rar$/i.test(latest?.attachment_name ?? "")} original={original} comparison={comparison}
-          archive={latest?.attachment_name && /\.(zip|rar)$/i.test(latest.attachment_name) ? "/files/" + latest.id : undefined} />
+        {!studio && <ReviewVideos key={latest?.id} rar={/\.rar$/i.test(latest?.attachment_name ?? "")} original={original} comparison={comparison}
+          archive={latest?.attachment_name && /\.(zip|rar)$/i.test(latest.attachment_name) ? "/files/" + latest.id : undefined} />}
         {item.requirements && <><h2>交付要求</h2><p className="verbatim">{item.requirements}</p></>}
         {pinned && <p className="meta">提交使用课程 V{pinned}</p>}
         {rubric && <External url={rubric}>查看培训交付要求</External>}
         {order?.preview_url && !original && <External url={order.preview_url}>查看原片</External>}
         {order?.material_url && <External url={order.material_url}>查看任务素材</External>}
-        {latest && <div className="links">
+        {!studio && latest && <div className="links">
           {latest.attachment_name && <a className="external" href={`/files/${latest.id}`}>下载 {latest.attachment_name}</a>}
           {latest.url && <External url={latest.url}>打开成果链接</External>}
         </div>}
@@ -122,17 +136,17 @@ export async function ReviewDetail({ item, order, source, channel,page }: { page
         </div>}
         {item.resolution && item.resolution !== appeal && !repeatedApproval && <p className="notice warning">{item.resolution}</p>}
       </section>
-      {canReview && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />}
+      {!studio && decision}
     </div>
     {order && <AssetReviewHistory url={order.preview_url} />}
     <section className="surface body-section review-history" aria-labelledby="submissions-heading">
       <h2 id="submissions-heading">提交与审核记录</h2>
       {demo && records.pagination.total > 1 && <p className="meta">各次提交共用同一份交付包。</p>}
-      {records.rows.map((record, index) => record.id !== latest?.id && record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
+      {!studio && records.rows.map((record, index) => record.id !== latest?.id && record.attachment_name && /\.(zip|rar)$/i.test(record.attachment_name) &&
         <HistoryVideos key={record.id} original={original} rar={/\.rar$/i.test(record.attachment_name)} archive={"/files/" + record.id}
           title={`查看第 ${records.firstVersion - index} 次提交的视频 · ${dateTime(record.created_at)}`} />)}
       {records.pagination.total ? <SubmissionHistory records={{ ...records, rows: historyRows }} /> : <Empty>当前没有提交记录。</Empty>}
-      <Pagination pagination={records.pagination} anchor="submissions-heading" />
+      {records.pagination.pages>1 && <Pagination pagination={records.pagination} anchor="submissions-heading" />}
     </section>
   </>;
 }

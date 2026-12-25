@@ -1,8 +1,9 @@
+import { clipRate } from "@/lib/review-frames";
 import { attachmentLimitBytes } from "@/lib/attachment-limits";
 import { ignoredEntry, videoExtension } from "@/lib/delivery-archive";
 
 type VideoFile = {name: string; blob: Blob};
-export type Clip = { name: string; url: string };
+export type Clip = { name: string; url: string; fps?:number };
 
 // Extract only video into memory. Never unpack user-provided paths onto disk.
 export async function archiveVideos(path: string, signal: AbortSignal, rar: boolean) {
@@ -13,10 +14,12 @@ export async function archiveVideos(path: string, signal: AbortSignal, rar: bool
   signal.throwIfAborted();
   const clips = rar ? await rarVideos(archive, signal) : await zipVideos(archive, signal);
   signal.throwIfAborted();
-  return clips.map(({name, blob}) => {
+  const rates=await Promise.all(clips.map(clip=>clipRate(clip.blob)));
+  signal.throwIfAborted();
+  return clips.map(({name, blob},index) => {
     const ext = name.match(videoExtension)?.[1].toLowerCase();
     const type = ext === "ogv" ? "ogg" : ext === "mov" ? "quicktime" : ext === "m4v" ? "mp4" : ext;
-    return {name, url: URL.createObjectURL(blob.slice(0,blob.size,"video/" + type))};
+    return {name, fps:rates[index], url: URL.createObjectURL(blob.slice(0,blob.size,"video/" + type))};
   });
 }
 

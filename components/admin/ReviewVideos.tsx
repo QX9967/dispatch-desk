@@ -5,7 +5,7 @@ import { Select } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "./archive-videos";
 
-function Timeline({ tracks }: { tracks: Clip[] }) {
+export function Timeline({ tracks }: { tracks: Clip[] }) {
   const group = useRef<HTMLDivElement>(null);
   const [fps, setFps] = useState(30);
   const [time, setTime] = useState(0);

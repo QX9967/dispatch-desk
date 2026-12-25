@@ -2,7 +2,8 @@
 
 import { ReviewUpload } from "./ReviewUpload";
 import { Select } from "antd";
-import { useState } from "react";
+import { ReviewContext } from "./ReviewContext";
+import { useContext, useState } from "react";
 
 const templates = [
   ["交付文件缺失", "请核对交付清单，补齐缺少的文件后重新提交。缺少的文件："],
@@ -14,13 +15,20 @@ const limit = 1000;
 export function ReviewFeedback({ revisionImpact, scored, training, overdue, disputed, points, remaining }: {
   revisionImpact: string; scored: boolean; training: boolean; overdue: boolean; disputed: boolean; points: boolean; remaining: number;
 }) {
-  const [decision, setDecision] = useState(overdue ? "cancelled" : "approved");
-  const [notes, setNotes] = useState<Record<string,string>>({});
+  const studio=useContext(ReviewContext);
+  const [localDecision, changeDecision] = useState(overdue ? "cancelled" : "approved");
+  const [localNotes, setNotes] = useState<Record<string,string>>({});
+  const decision=studio?.sheet.decision??localDecision;
+  const suffix=studio?.suffix??"";
+  const notes=studio?.sheet.notes??localNotes;
+  const setDecision=(value:string)=>studio?studio.update({decision:value}):changeDecision(value);
   const note = notes[decision] ?? "";
-  const setNote = (text: string) => setNotes({...notes,[decision]:text});
+  const setNote = (text: string) => studio?studio.update({notes:{...notes,[decision]:text}}):setNotes({...notes,[decision]:text});
   const prefix = note.trimEnd() ? note.trimEnd() + "\n" : "";
   const approve = decision === "approved";
   const modify = decision === "revise";
+  const markText=studio?.sheet.marks.map(m=>
+    [`第 ${m.frame} 帧（${m.time.toFixed(3)} 秒）`,m.issue,m.text].filter(Boolean).join(" · ")).join("\n");
   const choices = [
     ["approved", disputed ? "改判通过" : "通过"],
     ...(!disputed ? [["revise","需要修改"]] : []),
@@ -29,6 +37,9 @@ export function ReviewFeedback({ revisionImpact, scored, training, overdue, disp
   const clock = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
   return <div className="adm-stack">
+    {studio && <input type="hidden" name="filters" value={studio.filters}/>}
+    {studio?.batch && <input type="hidden" name="batch" value={studio.batch}/>}
+    {studio && <input type="hidden" name="sheet" value={JSON.stringify(studio.sheet)}/>}
     {!overdue && <div className="review-choices" role="group" aria-label="审核结果">
       {choices.map(([value,label]) => <button type="button" key={value} aria-pressed={decision === value}
         onClick={() => setDecision(value)}>{label}</button>)}
@@ -37,6 +48,8 @@ export function ReviewFeedback({ revisionImpact, scored, training, overdue, disp
       {revisionImpact && <p className="notice warning" role="status">{revisionImpact}</p>}
       <p className="notice info">{training ? "打回后，新人奖励的重新提交时限为 48 小时。" :
         <>可用修改时间 <strong className="mono">{clock}</strong><br />从打回时恢复计时，审核用时不计入交付时限。</>}</p>
+      {markText&&<button type="button" className="button secondary" disabled={prefix.length+markText.length>limit||note.includes(markText)}
+        onClick={()=>setNote(prefix+markText)}>将帧号和标注写入修改要求</button>}
       <Select aria-label="修改原因模板" placeholder="选择常用修改意见" value={null} virtual={false}
         onChange={(text: string) => setNote(prefix + text)}
         options={templates.map(([label,value]) => ({label,value,disabled:prefix.length + value.length > limit}))} />
@@ -47,12 +60,13 @@ export function ReviewFeedback({ revisionImpact, scored, training, overdue, disp
         placeholder={modify ? "指出需要修改的时间点、问题和验收要求" : approve ? "填写审核反馈" : "请说明原因"} />
     </label>
     <ReviewUpload enabled={modify} />
+    {studio&&modify&&<small>附件随审核结果提交，草稿仅保存文字、评分和画面标注。</small>}
     <div className="actions">{training && approve ? <>
-      <button className="button" name="decision" value="basic">通过并定为基础</button>
-      <button className="button secondary" name="decision" value="pro">通过并定为进阶</button>
-    </> : <button className="button" name="decision" value={decision}>
+      <button className="button" disabled={studio?.blocked} name="decision" value="basic">通过并定为基础{suffix}</button>
+      <button className="button secondary" disabled={studio?.blocked} name="decision" value="pro">通过并定为进阶{suffix}</button>
+    </> : <button className="button" disabled={studio?.blocked} name="decision" value={decision}>
       {overdue ? "关闭逾期订单" : modify ? "打回修改" : approve ? disputed ? "改判通过" : points ? "通过并计入积分" : "通过验收" :
-        disputed ? "维持不通过" : "确认不通过"}
+        disputed ? "维持不通过" : "确认不通过"}{suffix}
     </button>}</div>
   </div>;
 }

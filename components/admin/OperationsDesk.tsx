@@ -1,9 +1,13 @@
 import { RowAction } from "@/components/RowAction";
-import { NumberField } from "@/components/NumberSearch";
+import { db } from "@/lib/db";
+import { activeBatch } from "@/lib/review-session";
+import { listFilters, reviewStates } from "@/lib/review-sheet";
+import { ReviewLedger, BatchSummary } from "./ReviewLedger";
+import "./review-center.css";
 import { TaskNumbers } from "@/components/TaskNumbers";
 import Link from "next/link";
 import { BookOpenCheck, CircleAlert, ClipboardCheck, Gavel, Plus } from "lucide-react";
-import { operationsQueue, operationsStats, queueCounts, queueLink, queueTypes, type QueueEntry, type QueueType } from "@/lib/admin-review";
+import { operationsQueue, reviewLedger, operationsStats, queueCounts, queueLink, queueTypes, type QueueEntry, type QueueType } from "@/lib/admin-review";
 import { dateTime } from "@/lib/records";
 import { pointLabel } from "@/lib/workbench";
 import { FilterSelect, FilterTheme } from "@/components/partner/PartnerFilters";
@@ -60,18 +64,30 @@ export async function OperationsDesk({page}: {page:number}) {
   </>;
 }
 
-export async function ReviewQueueDesk({ args, page }: { args: AdminArgs; page: number }) {
-  const type = typeof args.type === "string" && Object.hasOwn(queueTypes, args.type) ? args.type as QueueType : null;
-  const state = args.status === "handled" || args.status === "all" ? args.status : "pending";
-  const { rows, pagination } = await operationsQueue(type, state, page, args.q);
-  return <>
-    <AdminHeading title="审核中心" summary="查看待处理申请、验收反馈和历史记录。" />
-    <AdminTabs label="审核分类" active={type ?? ""} tabs={[{ id:"", label:"全部", href:adminHref("review",{status:state,q:args.q}) },
-      ...Object.entries(queueTypes).map(([id,label]) => ({id,label,href:adminHref("review",{type:id,status:state,q:args.q})}))]} />
-    <FilterTheme><AdminFilters view="review" params={type ? { type } : {}}>
-      <NumberField value={args.q} />
-      <FilterSelect name="status" label="处理状态" initial={state} options={{pending:"待处理",handled:"已处理",all:"全部状态"}} />
-    </AdminFilters></FilterTheme>
-    <QueueTable ascending={state === "pending"} rows={rows} pagination={pagination} />
-  </>;
+export async function ReviewQueueDesk({ args, page, actor }: { args: AdminArgs; page: number; actor:string }) {
+  const type = args.type && Object.hasOwn(queueTypes,args.type) ? args.type : "";
+  const [ledger,batch]=await Promise.all([reviewLedger(actor,args,page),activeBatch(await db(),actor)]);
+  const {rows,pagination,groups,counts,status}=ledger;
+  const current={type,status,q:args.q,group:args.group};
+  const filters=listFilters(adminHref("review",{...current,page:String(page)}).split("?")[1]);
+  const available=counts.find(c=>c.state===(status==="all"?"pending":status))?.films??0;
+  const totals=Object.entries(reviewStates).map(([id,label])=>({id,label:label+" "+counts.reduce((n,c)=>n+(id==="all"||id===c.state?c.n:0),0),
+    href:adminHref("review",{...current,status:id})}));
+  return <div className="rc">
+    {batch && args.summary===batch.id && <BatchSummary batch={batch}/>}
+    <ReviewLedger key={filters} filters={filters} batch={batch} pagination={pagination}
+      available={["all","held","pending"].includes(status)?available:0}
+      rows={rows.map(r=>({...r,link:queueLink(r),label:queueTypes[r.kind],date:dateTime(r.date)}))}>
+      <AdminTabs label="审核分类" active={type} tabs={[{id:"",label:"全部类型",href:adminHref("review",{...current,type:""})},
+        ...Object.entries(queueTypes).map(([id,label])=>({id,label,href:adminHref("review",{...current,type:id})}))]}/>
+      <div className="rc-tools">
+        <AdminTabs label="审核状态" active={status} tabs={totals}/>
+        <FilterTheme><AdminFilters view="review" params={{type,status}}>
+          <input type="search" name="q" aria-label="搜索审核记录" placeholder="任务、成员、编号或问题" defaultValue={args.q} maxLength={40}/>
+          <FilterSelect name="group" label="小组 / 渠道" initial={args.group??""} options={{"":"全部小组",...Object.fromEntries(groups.map(g=>[g,g]))}}/>
+        </AdminFilters></FilterTheme>
+      </div>
+      {status==="check" && <p className="notice warning">提交材料缺失或状态不一致，请核对后再处理。</p>}
+    </ReviewLedger>
+  </div>;
 }

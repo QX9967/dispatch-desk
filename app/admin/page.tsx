@@ -60,7 +60,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       : view === "deletion" ? <DeletionDesk args={args} page={page} />
       : view === "tasks" ? <TaskDesk args={args} page={page} />
       : view === "customer-orders" ? <CustomerOrderDesk args={args} page={page} />
-      : view === "review" ? <ReviewQueueDesk args={args} page={page} />
+      : view === "review" ? <ReviewQueueDesk actor={account.id} args={args} page={page} />
       : view === "people" ? <PeopleDesk args={args} page={page} />
       : view === "channels" ? <ChannelAdmin item={args.item} page={page} />
       : view === "accounts" ? <AllAccounts actor={account} args={args} page={page} />
