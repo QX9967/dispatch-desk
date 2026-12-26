@@ -87,3 +87,25 @@ test("review categories added through the catalog require a server-side match",(
   assert(!validSheet(sheet));
   assert(validSheet(sheet,["新题"]));
 });
+
+test("tags support multiple public questions without affecting other tags, private topics or marks", async t => {
+  const { updateLessonTag } = await import("../lib/lesson-tags.ts");
+  const { matchesLesson } = await import("../lib/mistakes.ts");
+  const { db, one } = await fixture(t);
+  const { id } = await one("SELECT id FROM accounts WHERE role='admin'");
+  const save = (tag, add, remove = []) => db.transaction(tx =>
+    updateLessonTag(tx, id, new Set([34, 77]), tag, add, remove));
+  await db.query("INSERT INTO lesson_marks VALUES ($1,34,-1)", [id]);
+  await save("  高频   问题 ", [34, 77]);
+  await save("高频 问题", [34]);
+  await save("专题", [34]);
+  await save("高频 问题", [], [34]);
+  for (const invalid of ["人物", "全部", " ", "a".repeat(17)]) await assert.rejects(save(invalid, [34]));
+  await assert.rejects(save("专题", [77, 110]));
+  await assert.rejects(save("专题", [34], [34]));
+  const rows = (await db.query("SELECT * FROM lesson_tags ORDER BY n")).rows;
+  assert.deepEqual(rows, [{ n: 34, tag: "专题" }, { n: 77, tag: "高频 问题" }]);
+  assert(matchesLesson({ n: 34, tags: ["专题"], steps: [], check: [], cases: [] }, "专题 Q034"));
+  assert.equal((await one("SELECT mark FROM lesson_marks")).mark, -1);
+  assert.equal((await one("SELECT action FROM platform_audit")).action, "调整常见错误标签");
+});

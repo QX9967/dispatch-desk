@@ -762,6 +762,12 @@ CREATE TABLE IF NOT EXISTS lesson_marks (
 );
 
 -- Editable teaching content overlays the curated, version-controlled catalog.
+-- Seed questions have no lesson_topics row until first edited.
+CREATE TABLE IF NOT EXISTS lesson_tags (
+  n integer NOT NULL,
+  tag text NOT NULL CHECK (char_length(tag) BETWEEN 1 AND 16),
+  PRIMARY KEY (n,tag)
+);
 CREATE SEQUENCE IF NOT EXISTS lesson_number START 110;
 CREATE TABLE IF NOT EXISTS lesson_topics (
   n integer PRIMARY KEY DEFAULT nextval('lesson_number'),

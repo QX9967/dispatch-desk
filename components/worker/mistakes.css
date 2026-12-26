@@ -95,3 +95,25 @@
 
 .ml-screen { position: relative; display:grid; place-items:center; }
 .ml-screen svg { position:absolute; pointer-events:none; width:100%; max-height:100%; color:#ff7044; filter:drop-shadow(0 1px 1px black); }
+
+.ml-filter > [role=status] { margin-left: auto; }
+.ml-add-tag.button { min-height: 36px; padding: 5px 12px; border-style: dashed; color: var(--brand); font-size: 14px; }
+.ml-tag-filter { margin-bottom: 18px; }
+.ml-tags > span, .ml-tag-options button {
+  font-size: 13px; color: var(--text-secondary); background: var(--surface-2); border-radius: var(--radius);
+  padding: 4px 10px; overflow-wrap: anywhere;
+}
+.ml-tag-options button { cursor: pointer; border: 1px solid var(--border); min-height: 34px; }
+.ml-tag-options button[aria-pressed=true], .ml-tag-options button:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-weak); }
+.ml-info .ml-tags { margin: 10px 0 0; gap: 5px; }
+.ml-info .ml-tags span { font-size: 12px; padding: 2px 7px; }
+.ml-detail-tags { margin: -8px 0 18px; }
+.ml-tag-form fieldset { margin: 0; padding: 0; min-width: 0; border: 0; display: grid; gap: 12px; color: var(--text-primary); font-size: 14px; }
+.ml-tag-form fieldset > label { display: grid; gap: 6px; }
+.ml-tag-form .button:disabled { cursor: default; }
+.ml-tag-form .ml-tag-options { max-height: 13dvh; overflow-y: auto; }
+.ml-tag-form small { color: var(--text-secondary); font-size: 13px; }
+.ml-tag-choices { max-height: 32dvh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+.ml-tag-choices label { display: flex; align-items: start; gap: 8px; padding: 9px; font-weight: 400; cursor: pointer; }
+.ml-tag-choices label:hover, .ml-tag-choices label:has(:checked) { background: var(--brand-weak); }
+.ml-tag-choices input[type=checkbox] { margin: 2px 0; width: 17px; height: 17px; flex: none; accent-color: var(--brand); }

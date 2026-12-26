@@ -17,6 +17,7 @@ export type Lesson = {
   n: number;
   title: string;
   topic: string;
+  tags?: string[];
   short: string;
   terms?: string;
   jobs: number;
@@ -33,7 +34,7 @@ export const lessonVideoUrl = (file: string) => "/lesson-media/" + file.replace(
 export const lessonCode = (n: number) => "Q" + String(n).padStart(3, "0");
 
 export function matchesLesson(item: Lesson, query: string) {
-  const text = [lessonCode(item.n), item.title, item.topic, item.short, item.terms, item.answer,
+  const text = [lessonCode(item.n), item.title, item.topic, ...(item.tags ?? []), item.short, item.terms, item.answer,
     ...item.steps, ...item.check, item.focus, ...item.cases.map(c => c.hint)].join(" ").toLowerCase();
   return query.toLowerCase().trim().split(/\s+/).every(term => text.includes(term));
 }
@@ -58,4 +59,8 @@ export const favorite = -1;
 export function validMark(lessons: Lesson[], { question, mark }: Mark) {
   const lesson = lessons.find(item => item.n === question);
   return !!lesson && Number.isInteger(mark) && mark >= favorite && mark < lesson.check.length;
+}
+
+export function tagName(value: string) {
+  return value.normalize("NFKC").trim().replace(/\s+/g, " ");
 }

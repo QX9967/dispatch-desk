@@ -47,7 +47,7 @@ export default async function Home({ searchParams }: {
     earnings: () => <EarningsView page={pageNumber(args.page)} accountId={account!.id} query={query} filter={args.filter} />,
     account: () => <AccountView account={account!} progress={progress} />,
     levels: () => <><PageHeading title="等级与额度" description="通过试做即可接单。净经验决定接单等级、在手时长上限和每秒积分。" /><LevelCard progress={progress} full /></>,
-    mistakes: () => <MistakesView accountId={account?.id} />,
+    mistakes: () => <MistakesView accountId={account?.id} admin={admin} />,
     manual: () => <ManualView />,
     help: () => <HelpView />,
   };

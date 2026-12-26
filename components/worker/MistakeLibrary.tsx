@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { saveLessonMark } from "@/app/lesson-actions";
 import { topics as categories, favorite, lessonCode, matchesLesson, validMark, type Lesson, type Mark } from "@/lib/mistakes";
 import { ExampleViewer } from "./ExampleViewer";
+import { LessonTagEditor } from "./LessonTagEditor";
 import { PageHeading } from "./Primitives";
 import "./mistakes.css";
 
@@ -57,11 +58,15 @@ function useMarks(lessons: Lesson[], initial: Mark[] | null) {
   return { control, error };
 }
 
-export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; initialMarks: Mark[] | null }) {
+export function MistakeLibrary({ lessons, initialMarks, admin }: { lessons: Lesson[]; initialMarks: Mark[] | null; admin: boolean }) {
   const params = useSearchParams();
   const item = lessons.find(s => s.n === Number(params.get("item")));
   const [query, setQuery] = useState(params.get("search") ?? "");
   const [topic, setTopic] = useState("全部");
+  const tags = Array.from(new Set(lessons.flatMap(s => s.tags ?? []))).sort((a,b) => a.localeCompare(b, "zh-CN"));
+  const [tag, setTag] = useState("");
+  const activeTag = tags.includes(tag) ? tag : "";
+  const editor = admin && <LessonTagEditor lessons={lessons} tags={tags} item={item} />;
   const [starred, setStarred] = useState(false);
   const { control, error } = useMarks(lessons, initialMarks);
   const listScroll = useRef(0);
@@ -97,6 +102,9 @@ export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; i
         {star(item.n, true)}
       </div>
       <h1 tabIndex={-1}>{item.title}</h1>
+      {(admin || !!item.tags?.length) && <div className="ml-row ml-tags ml-detail-tags">
+        {item.tags?.map(t => <span key={t}>{t}</span>)}{editor}
+      </div>}
       {notice}
       <div className="ml-columns">
         {item.cases.length ? <ExampleViewer lesson={item} index={item.cases[index] ? index : 0} choose={i => {
@@ -128,12 +136,13 @@ export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; i
   }
 
   const visible = lessons.filter(s => (topic === "全部" || s.topic === topic)
+    && (!activeTag || s.tags?.includes(activeTag))
     && (!starred || control(s.n, favorite).checked) && matchesLesson(s, query));
 
   return <div className="ml-library">
     <PageHeading title="常见错误" description="按涉及作业数排序，打开问题查看案例和修改步骤。" aside={
       <div className="ml-row ml-tools">
-        <label><Search size={17} /><input type="search" aria-label="搜索常见错误" placeholder="搜穿模、眼睛、题号…" value={query}
+        <label><Search size={17} /><input type="search" aria-label="搜索常见错误" placeholder="搜问题、标签、题号…" value={query}
           onChange={e => setQuery(e.target.value)} /></label>
         <button className="button secondary" aria-pressed={starred} onClick={() => setStarred(!starred)}>
           <Star size={17} fill={starred ? "currentColor" : "none"} />我的收藏
@@ -145,8 +154,13 @@ export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; i
       <div className="ml-pills" role="group" aria-label="问题分类">
         {topics.map(t => <button key={t} aria-pressed={topic === t} onClick={() => setTopic(t)}>{t}</button>)}
       </div>
+      {editor}
       <span role="status">{visible.length} 个问题</span>
     </div>
+    {!!tags.length && <div className="ml-row ml-tag-options ml-tag-filter" role="group" aria-label="按标签筛选">
+      <button aria-pressed={!activeTag} onClick={() => setTag("")}>全部标签</button>
+      {tags.map(t => <button key={t} aria-pressed={t === activeTag} onClick={() => setTag(t === activeTag ? "" : t)}>{t}</button>)}
+    </div>}
     <div className="ml-grid">
       {visible.map(s => <article className="ml-card" key={s.n}>
         <a href={home + "&item=" + s.n} onClick={event => {
@@ -162,14 +176,15 @@ export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; i
           <div className="ml-info">
             <div className="ml-row"><b>{s.topic}</b>{lessonCode(s.n)}<ChevronRight size={16} /></div>
             <h3>{s.title}</h3>
+            {!!s.tags?.length && <div className="ml-row ml-tags">{s.tags.map(t => <span key={t}>{t}</span>)}</div>}
           </div>
         </a>
         {star(s.n)}
       </article>)}
     </div>
     {!visible.length && <div className="wb-panel ml-empty">
-      <Search size={26} /><h2>{starred && !query && topic === "全部" ? "还没有收藏的问题" : "没有符合条件的问题"}</h2>
-      <button className="button secondary" onClick={() => { setStarred(false); setQuery(""); setTopic("全部"); }}>查看全部</button>
+      <Search size={26} /><h2>{starred && !query && topic === "全部" && !activeTag ? "还没有收藏的问题" : "没有符合条件的问题"}</h2>
+      <button className="button secondary" onClick={() => { setStarred(false); setQuery(""); setTopic("全部"); setTag(""); }}>查看全部</button>
     </div>}
   </div>;
 }

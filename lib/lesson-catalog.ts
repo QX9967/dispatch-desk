@@ -53,11 +53,13 @@ export function teachingExample(row:TeachingCase):Example {
 
 export async function publicLessons() {
   const sql=await db();
-  const [topics,hidden,added,files]=await Promise.all([
+  const [topics,hidden,added,files,labels]=await Promise.all([
     topicList(sql),sql.query<{n:number;video:string}>("SELECT n,video FROM lesson_hidden"),
     sql.query<TeachingCase>("SELECT * FROM lesson_cases WHERE published ORDER BY created_at,id"),
-    readdir(join(dataDir,"lessons")).catch(e=>{if(e.code!=="ENOENT")throw e;return [];})
+    readdir(join(dataDir,"lessons")).catch(e=>{if(e.code!=="ENOENT")throw e;return [];}),
+    sql.query<{n:number;tags:string[]}>("SELECT n,array_agg(tag ORDER BY tag) AS tags FROM lesson_tags GROUP BY n")
   ]);
+  const tags=new Map(labels.rows.map(row=>[row.n,row.tags]));
   const available=new Set(files);
   const removed=new Set(hidden.rows.map(c=>c.n+":"+c.video));
   return topics.filter(t=>t.visible).map(({visible,version,...s})=>{
@@ -67,7 +69,7 @@ export async function publicLessons() {
       revision:c.revision&&available.has(c.revision)?c.revision:undefined,
     }));
     const cover=s.cover&&available.has(s.cover)&&cases[0]?.video===s.cases[0]?.video?s.cover:cases[0]?.shots[0]?.file??extra[0]?.shots[0]?.file??null;
-    return {...s,cover,cases:[...cases,...extra],jobs:s.jobs+extra.length};
+    return {...s,tags:tags.get(s.n),cover,cases:[...cases,...extra],jobs:s.jobs+extra.length};
   }).sort((a,b)=>b.jobs-a.jobs);
 }
 
