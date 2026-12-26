@@ -1,5 +1,9 @@
+import type { Drawing } from "./review-sheet";
+
+export const topics = ["人物","动作","镜头","场景","道具","渲染","交付"];
 export type Example = {
   video: string;
+  drawing?: Drawing;
   fps: number;
   approx?: boolean;
   revision?: string;

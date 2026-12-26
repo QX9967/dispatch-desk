@@ -760,3 +760,53 @@ CREATE TABLE IF NOT EXISTS lesson_marks (
   mark integer NOT NULL CHECK (mark >= -1),
   PRIMARY KEY (account_id, question, mark)
 );
+
+-- Editable teaching content overlays the curated, version-controlled catalog.
+CREATE SEQUENCE IF NOT EXISTS lesson_number START 110;
+CREATE TABLE IF NOT EXISTS lesson_topics (
+  n integer PRIMARY KEY DEFAULT nextval('lesson_number'),
+  content jsonb,
+  visible boolean NOT NULL DEFAULT false,
+  version uuid NOT NULL DEFAULT gen_random_uuid()
+);
+CREATE TABLE IF NOT EXISTS lesson_cases (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  n integer NOT NULL,
+  submission_id uuid REFERENCES submissions(id) ON DELETE CASCADE,
+  history_key text,
+  hint text NOT NULL,
+  stage text NOT NULL,
+  cue jsonb,
+  video_key uuid,
+  images uuid[] NOT NULL DEFAULT '{}',
+  published boolean NOT NULL DEFAULT false,
+  version uuid NOT NULL DEFAULT gen_random_uuid(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((submission_id IS NULL) <> (history_key IS NULL)),
+  CHECK (video_key IS NOT NULL OR cardinality(images)>0),
+  UNIQUE (submission_id,n),
+  UNIQUE (history_key,n)
+);
+CREATE TABLE IF NOT EXISTS lesson_hidden (
+  n integer NOT NULL, video text NOT NULL, PRIMARY KEY(n,video)
+);
+CREATE OR REPLACE FUNCTION release_lesson_files() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO pending_file_deletions SELECT unnest(array_remove(array_append(OLD.images, OLD.video_key),NULL)) ON CONFLICT DO NOTHING;
+  RETURN OLD;
+END $$;
+DO $migration$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='lesson_cases'::regclass AND tgname='release_lesson_media') THEN
+    CREATE TRIGGER release_lesson_media AFTER DELETE ON lesson_cases FOR EACH ROW EXECUTE FUNCTION release_lesson_files();
+  END IF;
+END $migration$;
+
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS review_epoch integer NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS review_reversals (
+  submission_id uuid PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+  token uuid NOT NULL DEFAULT gen_random_uuid(),
+  decision text NOT NULL,
+  previous jsonb NOT NULL,
+  draft jsonb NOT NULL
+);

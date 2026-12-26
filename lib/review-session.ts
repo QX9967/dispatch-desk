@@ -1,3 +1,4 @@
+import { topicList } from "./lesson-catalog";
 import type { Sql } from "./db";
 import { first } from "./db";
 import { uuid, InputError } from "./input";
@@ -40,7 +41,7 @@ export async function saveDecisionSheet(sql:Sql,actor:string,submission:string,d
   if (!raw) return;
   let sheet:Sheet;
   try { sheet=JSON.parse(String(raw)); } catch { throw new InputError("标注格式错误"); }
-  if (!validSheet(sheet)) throw new InputError("请检查标注和意见，每次最多记录 100 处问题。");
+  if (!validSheet(sheet,(await topicList(sql)).map(t=>t.short))) throw new InputError("请检查标注和意见，每次最多记录 100 处问题。");
   const batch=data.get("batch");
   if (batch && (!uuid(batch) || !await first(sql,`SELECT 1 FROM review_batches b JOIN review_batch_items i ON i.batch_id=b.id
     WHERE b.id=$1 AND reviewer_id=$2 AND submission_id=$3 FOR UPDATE OF b`,[batch,actor,submission]))) {
@@ -60,12 +61,12 @@ export async function reviewDestination(sql:Sql,actor:string,data:FormData,fallb
 }
 
 export type StudioVersion = {
-  id:string; file:string|null; url:string|null; note:string|null; shots:string[]; sheet:Sheet|null;
+  id:string; epoch:number; file:string|null; url:string|null; note:string|null; shots:string[]; sheet:Sheet|null;
   reviewed:boolean; available:boolean;
 };
 export async function studioData(sql:Sql,actor:string,latest:string) {
   const {rows}=await sql.query<StudioVersion>(`
-    SELECT s.id,s.attachment_name AS file,s.url,s.review_note AS note,f.content AS sheet,
+    SELECT s.id,s.review_epoch AS epoch,s.attachment_name AS file,s.url,s.review_note AS note,f.content AS sheet,
       s.reviewed_at IS NOT NULL AS reviewed,
       (nullif(s.url,'') IS NOT NULL OR (s.attachment_key IS NOT NULL AND s.attachment_name IS NOT NULL)) AS available,
       ARRAY(SELECT id::text FROM review_screenshots WHERE submission_id=s.id ORDER BY position) AS shots

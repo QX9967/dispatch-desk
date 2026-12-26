@@ -15,6 +15,7 @@ import { liveCourse } from "@/lib/platform-course";
 import { activeReferral, learningPath, registrationPath } from "@/lib/recruiting";
 import { trainingScoreFields, trainingPassMark } from "@/lib/training-scores";
 import { archiveIssue, archiveError } from "@/lib/delivery-archive";
+import { rememberReview } from "@/lib/review-reversal";
 import { reviewDestination, saveDecisionSheet } from "@/lib/review-session";
 import { reviewWithScreenshots } from "@/lib/review-screenshots";
 import { dateTime } from "@/lib/records";
@@ -117,6 +118,7 @@ export async function reviewTraining(_: Result, data: FormData) {
       if (approved && scores && scores.reduce((total, score) => total + score, 0) < trainingPassMark) {
         throw new InputError(`总分须达到 ${trainingPassMark} 分才能通过培训`);
       }
+      await rememberReview(tx,latest.id,String(decision),data);
       await tx.query(`UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),training_scores=$4,training_decision=$5
         WHERE id=$3`, [note || null, actor.id, latest.id, scores, decision]);
       await saveDecisionSheet(tx,actor.id,latest.id,data,String(decision));
@@ -400,6 +402,7 @@ export async function reviewOrder(_: Result, data: FormData) {
         const latest = await first<{ id: string; reviewed_at:Date|null }>(tx, "SELECT id,reviewed_at FROM submissions WHERE order_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1", [order]);
         if (!latest || latest.reviewed_at || data.get("submission") !== latest.id) throw new InputError("提交版本已更新，请重新打开审核记录");
         submission = latest.id;
+        await rememberReview(tx,submission,decision,data);
         await saveDecisionSheet(tx,actor.id,submission,data,decision);
         await tx.query("UPDATE submissions SET review_note=$1,reviewed_by=$2,reviewed_at=now(),revision_kind=$3 WHERE id=$4",
           [note || null, actor.id, revision, latest.id]);

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, Trash2, ChevronRight, CircleHelp, ClipboardCheck, Files, House, ListTodo, Network, Settings2, UserRoundCog, UsersRound, WalletCards } from "lucide-react";
+import { BookOpen, Library, Trash2, ChevronRight, CircleHelp, ClipboardCheck, Files, House, ListTodo, Network, Settings2, UserRoundCog, UsersRound, WalletCards } from "lucide-react";
 import type { ReactNode } from "react";
 import { MobileAdminMenu } from "./MobileAdminMenu";
 import { AvatarMenu } from "@/components/AvatarMenu";
@@ -10,7 +10,7 @@ import "../worker/workspace.css";
 import "./admin.css";
 
 const navigation = [
-  { heading: "日常运营", items: [{ view: "home", icon: House }, { view: "tasks", icon: ListTodo }, { view: "customer-orders", icon: Files }, { view: "review", icon: ClipboardCheck }] },
+  { heading: "日常运营", items: [{ view: "home", icon: House }, { view: "tasks", icon: ListTodo }, { view: "customer-orders", icon: Files }, { view: "review", icon: ClipboardCheck }, { view: "lessons", icon: Library }] },
   { heading: "平台运营", items: [
     { view: "people", icon: UsersRound }, { view: "channels", icon: Network },
     { view: "points", icon: WalletCards }, { view: "training", icon: BookOpen },

@@ -10,7 +10,7 @@ export type Settings = { tutorial: string; tutorial_url: string | null; practice
 export type Task = TaskTerms & { deleted_at: Date | null; id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; video_duration_ms: number | null; capacity: number; claim_hours: number; delivery_hours: number; claim_until: Date; due_at: Date; active: boolean; remaining: number; my_order: string | null;
   is_draft: boolean; code: string; display_number: string | null; in_progress: boolean; customer_order_id: string | null };
 export type Order = { first_at_zero: boolean; first_freeze_at: Date | null; revision_count: number; third_return_at: Date | null; net_point_hundredths: number | null; code: string; id: string; task_id: string; title: string; requirements: string; material_url: string | null; preview_url: string | null; duration_seconds: number | null; point_tenths: number | null; amount_cents: number; status: string; revision_kind: "revise" | null; due_at: Date; rework_until: Date | null; resolution: string | null; created_at: Date; username?: string; appeal_note?: string | null };
-export type Submission = { screenshots: string[]; id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
+export type Submission = { review_epoch:number; screenshots: string[]; id: string; url: string | null; attachment_name: string | null; worker_note: string | null; review_note: string | null; created_at: Date; reviewer: string | null;
   reviewed_at: Date | null; revision_kind: "revise" | null; training_scores: number[] | null; training_decision: string | null; course_version: number | null };
 export type Payout = { frozen_until: Date | null; deduction_hundredths: number | null; code: string | null; id: string; order_id: string | null; title: string | null; amount_cents: number; point_tenths: number | null; status: string; username?: string; handled_by: string | null; handler: string | null; paid_at: Date | null; reference: string | null; created_at: Date };
 
@@ -68,7 +68,7 @@ export async function platformTaskPage(state: string, page: number, query = "") 
 
 export async function history(accountId: string | null, orderId: string | null, page:number) {
   if (!accountId && !orderId) throw new Error("Missing submission owner or order");
-  return queryHistory<Submission>(await db(),page,`SELECT s.id,s.url,s.attachment_name,s.worker_note,s.review_note,s.created_at,
+  return queryHistory<Submission>(await db(),page,`SELECT s.id,s.review_epoch,s.url,s.attachment_name,s.worker_note,s.review_note,s.created_at,
     s.reviewed_at,s.revision_kind,s.training_scores,s.training_decision,s.course_version,a.username AS reviewer,
     ARRAY(SELECT r.id::text FROM review_screenshots r WHERE r.submission_id=s.id ORDER BY r.position) AS screenshots
     FROM submissions s LEFT JOIN ledger_members a ON a.id=s.reviewed_by

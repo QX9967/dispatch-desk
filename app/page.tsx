@@ -1,3 +1,4 @@
+import { ChangesView } from "@/components/worker/ChangesView";
 import { pageNumber } from "@/lib/pagination";
 import { numberQuery } from "@/lib/number-search";
 import { redirect } from "next/navigation";
@@ -32,7 +33,7 @@ export default async function Home({ searchParams }: {
   const view = args.view && Object.hasOwn(workspaceTitles, args.view) ? args.view as keyof typeof workspaceTitles : "tasks";
   const admin = account?.role === "admin";
   if (account && account.role !== "worker" && !admin) redirect(accountHome(account.role));
-  if (!account && ["orders", "earnings", "levels", "account"].includes(view)) redirect("/login");
+  if (!account && ["orders", "changes", "earnings", "levels", "account"].includes(view)) redirect("/login");
   if (account || view === "tasks") await recoverExpiredOrders();
   const progress = account ? await workerLevel(account.id) : undefined;
   const title = args.item && view === "tasks" ? "任务详情" : args.item && view === "orders" ? "交付详情" : workspaceTitles[view];
@@ -41,6 +42,7 @@ export default async function Home({ searchParams }: {
   const views = {
     training: () => <TrainingView page={pageNumber(args.page)} account={account} justSubmitted={args.done === "submitted"} />,
     tasks: () => <TaskMarket account={account} progress={progress} item={args.item} page={args.page} size={args.size} query={query} filter={args.filter} />,
+    changes: () => <ChangesView accountId={account!.id} item={args.item} page={pageNumber(args.page)} filter={args.filter} />,
     orders: () => <OrdersView reportsPage={pageNumber(args.reportsPage)} page={pageNumber(args.page)} accountId={account!.id} item={args.item} query={query} filter={args.filter} justSubmitted={args.done === "submitted"} />,
     earnings: () => <EarningsView page={pageNumber(args.page)} accountId={account!.id} query={query} filter={args.filter} />,
     account: () => <AccountView account={account!} progress={progress} />,

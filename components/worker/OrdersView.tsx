@@ -79,7 +79,7 @@ async function OrderDetail({ accountId, order, justSubmitted,page,reportsPage }:
             {open && <span>剩余时间 <Countdown key={String(deadline)} deadline={+new Date(deadline)} initial={+new Date(deadline) - now} /></span>}
           </div>}
           <p className="verbatim">{order.resolution}</p>
-          {order.status === "rework" && <ReviewScreenshots ids={records.latest?.screenshots} />}
+          {order.status === "rework" && <><ReviewScreenshots ids={records.latest?.screenshots} /><Link className="wb-text-link" href={"/?view=changes&item="+order.id}>到修改中心查看标注和修改方法</Link></>}
           {order.status === "rework" && <small>{deadlineLabel} {dateTime(deadline)}（北京时间）</small>}
         </div>}
         {order.appeal_note && <div className="notice info"><strong>申诉说明</strong><p className="verbatim">{order.appeal_note}</p></div>}

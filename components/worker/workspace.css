@@ -200,7 +200,7 @@
   .wb-rail { position: static; height: auto; padding: 0; }
   .wb-wordmark, .wb-rail-end, .wb-crumb a span { display: none; }
   .wb-crumb img { display: block; object-fit: contain; }
-  .wb-nav { position: fixed; z-index: 5; inset: auto 0 0; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px 5px calc(4px + env(safe-area-inset-bottom)); background: var(--rail); }
+  .wb-nav { position: fixed; z-index: 5; inset: auto 0 0; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 4px 5px calc(4px + env(safe-area-inset-bottom)); background: var(--rail); }
   .wb-nav-guest { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wb-nav .wb-manual-link { display: flex; }
   .wb-nav a { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 2px; min-height: 48px; font-size: 12px; }
@@ -288,4 +288,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wb-support-code { transition: none; }
+}
+
+@media (max-width: 410px) {
+  .wb-nav:not(.wb-nav-guest) { gap:0; padding-inline:2px; }
+  .wb-nav:not(.wb-nav-guest) a { padding-inline:0; font-size:clamp(10px, 3.05vw, 12px); }
 }

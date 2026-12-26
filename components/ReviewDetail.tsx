@@ -1,4 +1,6 @@
-import { db } from "@/lib/db";
+import { reverseDecision } from "@/app/admin/review/actions";
+import { lessonRefs, topicList } from "@/lib/lesson-catalog";
+import { db, first } from "@/lib/db";
 import { activeBatch, studioData } from "@/lib/review-session";
 import { listFilters } from "@/lib/review-sheet";
 import { ReviewStudio } from "./admin/ReviewStudio";
@@ -30,8 +32,8 @@ export function ReviewBackLink({ source }: { source?: string }) {
   return <Link className="button secondary review-back" href={"/admin?view=review"+filter}><ArrowLeft size={16} aria-hidden="true" />返回审核列表</Link>;
 }
 
-function ReviewDecision({ item, submission, score, source, remaining, revisionCount, firstAtZero }: {
-  item: ReviewItem; remaining: number; revisionCount: number; firstAtZero: boolean; submission?: string; score: boolean; source?: string;
+function ReviewDecision({ item, submission, epoch, score, source, remaining, revisionCount, firstAtZero }: {
+  item: ReviewItem; epoch?:number; remaining: number; revisionCount: number; firstAtZero: boolean; submission?: string; score: boolean; source?: string;
 }) {
   const training = item.kind === "training";
   const revisionImpact = training ? "" : revisionCount < 2 ? `这是第 ${revisionCount + 1} 次打回，只警告，不扣分。` :
@@ -51,6 +53,7 @@ function ReviewDecision({ item, submission, score, source, remaining, revisionCo
     <h2 id="decision-heading">审核处理</h2>
     <ActionForm className="work-form" action={training ? reviewTraining : reviewOrder} confirm={confirmation}>
       <input name="id" type="hidden" value={item.id} />
+      <input name="epoch" type="hidden" value={epoch??0}/>
       {submission && <input name="submission" type="hidden" value={submission} />}
       {source && <input name="source" type="hidden" value={source} />}
       {score && <TrainingScoreInput />}
@@ -83,10 +86,13 @@ export async function ReviewDetail({ item, order, source, channel,page,actor,bat
   const queueKind = training ? "training" : source === "appeal" || source === "overdue" || source === "delivery" ? source :
     item.status === "disputed" ? "appeal" : overdueReview(item) || item.status === "expired" ? "overdue" : "delivery";
   const studio=latest && (queueKind==="training" || queueKind==="delivery") ? await studioData(await db(),actor,latest.id) : undefined;
+  const undo=studio&&latest?.reviewed_at&&!order?.appealed_at&&(!round||round===latest.id)?await first<{token:string}>(await db(),
+    "SELECT token FROM review_reversals r JOIN submissions s ON s.id=r.submission_id WHERE s.id=$1 AND s.reviewed_by=$2",[latest.id,actor]):undefined;
+  const lessons=studio?lessonRefs(await topicList(await db())):[];
   const active=batchId ? await activeBatch(await db(),actor) : undefined;
   const batch=active && active.id===batchId && active.items.some(i=>i.id===item.id&&i.submission===version) ? active : undefined;
   const back=batch?.filters??listFilters(filters??("type="+queueKind));
-  const decision=canReview && (latest || queueKind==="overdue" || queueKind==="appeal") && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} score={Boolean(referral)} source={source} />;
+  const decision=canReview && (latest || queueKind==="overdue" || queueKind==="appeal") && <ReviewDecision key={latest?.id ?? item.id} item={item} firstAtZero={Boolean(order?.first_at_zero)} revisionCount={order?.revision_count ?? 0} remaining={Math.max(0,order?.remaining_seconds ?? 0)} submission={latest?.id} epoch={latest?.review_epoch} score={Boolean(referral)} source={source} />;
   return <>
     <div className="row-head">
       <Link className="button secondary review-back" href={"/admin?view=review&"+back+"#row-"+item.id}><ArrowLeft size={16}/>{batch?"暂停并返回":"返回审核列表"}</Link>
@@ -100,7 +106,13 @@ export async function ReviewDetail({ item, order, source, channel,page,actor,bat
         <Status value={item.status} label={status} />
       </div>
     </div>
-    {studio && latest && <ReviewStudio key={latest.id+":"+round+":"+batchId} {...studio} original={original}
+    {undo&&latest&&<details className="wb-panel"><summary>撤销本轮审核结论</summary>
+      <ActionForm action={reverseDecision} className="work-form" confirm="确认恢复待审核？本轮意见和标注将保留为私人草稿，截图需重新上传。">
+        <input type="hidden" name="id" value={latest.id}/><input type="hidden" name="token" value={undo.token}/>
+        <label>撤销原因<input name="reason" maxLength={300} required/></label>
+        <button className="button secondary">撤销并恢复待审</button>
+      </ActionForm></details>}
+    {studio && latest && <ReviewStudio lessons={lessons} key={latest.id+":"+latest.review_epoch+":"+round+":"+batchId} {...studio} original={original}
       filters={back} batch={batch} round={round??version} stale={Boolean(batchId && (!batch||version!==latest.id)) || latest.id!==studio.versions[0]?.id}>
       {decision}
     </ReviewStudio>}

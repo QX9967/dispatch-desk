@@ -1,9 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { topicList } from "@/lib/lesson-catalog";
 import { requireAdmin } from "@/lib/auth";
 import { db, first } from "@/lib/db";
-import { uuid } from "@/lib/input";
+import { undoReview } from "@/lib/review-reversal";
+import { run, type Result } from "@/lib/action-result";
+import { uuid, field, id } from "@/lib/input";
 import { batchCandidates } from "@/lib/admin-review";
 import { activeBatch, advanceBatch } from "@/lib/review-session";
 import { batchLink, listFilters, validSheet, type Sheet } from "@/lib/review-sheet";
@@ -39,18 +42,18 @@ export async function endBatch(id:string) {
   redirect("/admin?view=review&"+(row?.filters??""));
 }
 
-export async function saveReviewDraft(submission:string,sheet:Sheet,hold=false,batch?:string,raw="") {
+export async function saveReviewDraft(submission:string,sheet:Sheet,epoch:number,hold=false,batch?:string,raw="") {
   const actor=await requireAdmin();
-  if (!uuid(submission)||!validSheet(sheet)) return "请检查意见和标注，每次最多记录 100 处问题。";
+  if (!uuid(submission)||!validSheet(sheet,(await topicList(await db())).map(t=>t.short))) return "请检查意见和标注，每次最多记录 100 处问题。";
   const sql=await db();
   const saved=await sql.transaction(async tx=>{
     const row=await first(tx,`SELECT s.id FROM submissions s
       LEFT JOIN orders o ON o.id=s.order_id
       LEFT JOIN training t ON t.account_id=s.account_id AND s.order_id IS NULL
-      WHERE s.id=$1 AND s.reviewed_at IS NULL AND coalesce(o.status,t.status)='pending'
+      WHERE s.id=$1 AND s.review_epoch=$2 AND s.reviewed_at IS NULL AND coalesce(o.status,t.status)='pending'
         AND NOT EXISTS (SELECT 1 FROM submissions newer WHERE
           (newer.order_id=s.order_id OR (s.order_id IS NULL AND newer.order_id IS NULL AND newer.account_id=s.account_id))
-          AND (newer.created_at,newer.id)>(s.created_at,s.id)) FOR UPDATE OF s`,[submission]);
+          AND (newer.created_at,newer.id)>(s.created_at,s.id)) FOR UPDATE OF s`,[submission,epoch]);
     if (!row) return false;
     await tx.query(`INSERT INTO review_drafts(submission_id,reviewer_id,content,deferred) VALUES ($1,$2,$3,$4)
       ON CONFLICT(submission_id,reviewer_id) DO UPDATE SET content=excluded.content,
@@ -67,4 +70,12 @@ export async function rememberBatch(batch:string,submission:string) {
   if (!uuid(batch)||!uuid(submission)) return;
   await (await db()).query(`UPDATE review_batches SET cursor_id=$1 WHERE id=$2 AND reviewer_id=$3
     AND EXISTS (SELECT 1 FROM review_batch_items WHERE batch_id=$2 AND submission_id=$1)`,[submission,batch,actor.id]);
+}
+
+export async function reverseDecision(_:Result,data:FormData) {
+  return run(async()=>{
+    const actor=await requireAdmin();
+    const reason=field(data,"reason","撤销原因",300);
+    return (await db()).transaction(tx=>undoReview(tx,actor.id,id(data),String(data.get("token")),reason));
+  });
 }

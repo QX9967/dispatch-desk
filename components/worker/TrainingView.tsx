@@ -101,7 +101,7 @@ export async function TrainingView({ page=1, account, preview, learning, justSub
             {training?.status === "rework" && training.rework_until && <p className="notice warning">试做已打回修改。{records?.latest?.review_note}
               {rewardDeadline > now && <span> 新人奖励剩余时间 <Countdown key={rewardDeadline} deadline={rewardDeadline} initial={rewardDeadline - now} /></span>}
               <br />新人奖励的版本提交截止为 {dateTime(training.rework_until)}，超过时限仍可重新提交试做。</p>}
-            {training?.status === "rework" && <ReviewScreenshots ids={records?.latest?.screenshots} />}
+            {training?.status === "rework" && <><ReviewScreenshots ids={records?.latest?.screenshots} /><Link className="wb-text-link" href={"/?view=changes&item="+worker?.id}>到修改中心查看标注和修改方法</Link></>}
             {training?.status === "approved" && <Link className="button" href="/?view=tasks">去任务大厅 <ArrowRight size={16} /></Link>}
             {training?.status === "pending" && <p className="notice info">试做已提交，请等待人工审核。</p>}
           </section>

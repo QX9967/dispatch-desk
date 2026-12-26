@@ -1,10 +1,8 @@
 import { queryPage } from "./pagination";
-import { db, type Sql } from "./db";
+import { db } from "./db";
 import { taskCodeSql } from "./records";
 
-export async function auditPlatform(sql: Sql, actor: string, action: string, target: string, note?: string | null) {
-  await sql.query("INSERT INTO platform_audit (actor_id,action,target,note) VALUES ($1,$2,$3,$4)", [actor, action, target, note ?? null]);
-}
+export { auditPlatform } from "./audit-write";
 
 export async function platformAudit(page: number) {
   return queryPage<{ id: string; created_at: Date; username: string; action: string; target: string; note: string | null;

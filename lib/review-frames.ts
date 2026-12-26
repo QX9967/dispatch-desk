@@ -4,7 +4,7 @@ export const frameAt=(time:number,fps:number)=>Math.floor(time*fps+1e-6)+1;
 export const lastFrame=(seconds:number,fps:number)=>Math.max(1,Math.ceil(seconds*fps-1e-6));
 
 // Read only the video track metadata. Don't treat a variable timebase as a constant frame rate.
-export async function clipRate(blob:Blob):Promise<number|undefined> {
+export async function clipRate(blob:Pick<Blob,"size"> & {slice(start:number,end:number):{arrayBuffer():Promise<ArrayBuffer>}}):Promise<number|undefined> {
   let budget=2048;
   const read=async (start:number,end:number)=>new DataView(await blob.slice(start,end).arrayBuffer());
   async function* boxes(start:number,end:number) {

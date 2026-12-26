@@ -1,3 +1,4 @@
+import { LessonDesk } from "@/components/admin/LessonDesk";
 import { DeletionDesk } from "@/components/admin/DeletionDesk";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -61,6 +62,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       : view === "tasks" ? <TaskDesk args={args} page={page} />
       : view === "customer-orders" ? <CustomerOrderDesk args={args} page={page} />
       : view === "review" ? <ReviewQueueDesk actor={account.id} args={args} page={page} />
+      : view === "lessons" ? <LessonDesk args={args} page={page} />
       : view === "people" ? <PeopleDesk args={args} page={page} />
       : view === "channels" ? <ChannelAdmin item={args.item} page={page} />
       : view === "accounts" ? <AllAccounts actor={account} args={args} page={page} />

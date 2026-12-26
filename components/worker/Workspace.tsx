@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BookOpenText, FileWarning, ChevronRight, CircleHelp, Clapperboard, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
+import { ArrowUpRight, BookOpenText, FileWarning, ChevronRight, CircleHelp, Clapperboard, FilePenLine, MessageSquarePlus, Coins, LayoutGrid, ListOrdered, LockKeyhole, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Account } from "@/lib/auth";
 import { SupportQr } from "./SupportQr";
@@ -13,11 +13,12 @@ const navigation = [
   { id: "tasks", title: "任务大厅", icon: LayoutGrid, requiresAccount: false },
   { id: "training", title: "新人培训", icon: Clapperboard, requiresAccount: false },
   { id: "orders", title: "我的任务", icon: ListOrdered, requiresAccount: true },
+  { id: "changes", title: "修改中心", icon: FilePenLine, requiresAccount: true },
   { id: "earnings", title: "我的积分", icon: Coins, requiresAccount: true },
 ] as const;
 
 export const workspaceTitles = {
-  tasks: "任务大厅", training: "新人培训", orders: "我的任务", earnings: "我的积分",
+  tasks: "任务大厅", training: "新人培训", orders: "我的任务", changes: "修改中心", earnings: "我的积分",
   account: "个人中心", levels: "等级与额度", help: "使用帮助", mistakes: "常见错误", manual: "规章手册",
 };
 

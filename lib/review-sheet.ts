@@ -17,7 +17,7 @@ export type Sheet = {
 };
 export const blankSheet:Sheet = { marks:[], checks:{}, nominate:false, notes:{}, decision:"approved", scores:{} };
 
-export function validSheet(value:unknown): value is Sheet {
+export function validSheet(value:unknown,extra:string[]=[]): value is Sheet {
   if (!value || typeof value !== "object" || JSON.stringify(value).length > 64000) return false;
   const sheet = value as Sheet;
   const record = (obj:unknown, keys:RegExp, test:(v:string)=>boolean) =>
@@ -31,7 +31,7 @@ export function validSheet(value:unknown): value is Sheet {
     && record(sheet.checks,/^\d{1,3}$/,v=>v==="已解决"||v==="仍有问题")
     && Array.isArray(sheet.marks) && sheet.marks.length<=100 && sheet.marks.every(m=>{
       if (!m || typeof m.clip!=="string" || !m.clip || m.clip.length>1024 ||
-          typeof m.text!=="string" || m.text.length>200 || (m.issue!=="" && !issues.includes(m.issue)) ||
+          typeof m.text!=="string" || m.text.length>200 || (m.issue!=="" && !issues.includes(m.issue)&&!extra.includes(m.issue)) ||
           !Number.isInteger(m.frame) || m.frame<1 || !Number.isFinite(m.fps) || m.fps<1 || m.fps>240 ||
           !Number.isFinite(m.time) || m.time<0 || Math.abs(m.time-(m.frame-1)/m.fps)>0.0001) return false;
       const d=m.drawing;

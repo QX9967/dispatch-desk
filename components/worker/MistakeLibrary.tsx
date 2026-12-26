@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { saveLessonMark } from "@/app/lesson-actions";
-import { favorite, lessonCode, matchesLesson, validMark, type Lesson, type Mark } from "@/lib/mistakes";
+import { topics as categories, favorite, lessonCode, matchesLesson, validMark, type Lesson, type Mark } from "@/lib/mistakes";
 import { ExampleViewer } from "./ExampleViewer";
 import { PageHeading } from "./Primitives";
 import "./mistakes.css";
 
-const topics = ["全部", "人物", "动作", "镜头", "场景", "道具", "渲染", "交付"];
+const topics = ["全部", ...categories];
 const guestKey = "dispatch:guest:lessons";
 const home = "/?view=mistakes";
 
@@ -60,7 +60,7 @@ function useMarks(lessons: Lesson[], initial: Mark[] | null) {
 export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; initialMarks: Mark[] | null }) {
   const params = useSearchParams();
   const item = lessons.find(s => s.n === Number(params.get("item")));
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(params.get("search") ?? "");
   const [topic, setTopic] = useState("全部");
   const [starred, setStarred] = useState(false);
   const { control, error } = useMarks(lessons, initialMarks);
@@ -131,7 +131,7 @@ export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; i
     && (!starred || control(s.n, favorite).checked) && matchesLesson(s, query));
 
   return <div className="ml-library">
-    <PageHeading title="常见错误" description="按涉及作业数从多到少排列。打开问题，查看案例和修改步骤。" aside={
+    <PageHeading title="常见错误" description="按涉及作业数排序，打开问题查看案例和修改步骤。" aside={
       <div className="ml-row ml-tools">
         <label><Search size={17} /><input type="search" aria-label="搜索常见错误" placeholder="搜穿模、眼睛、题号…" value={query}
           onChange={e => setQuery(e.target.value)} /></label>
@@ -156,7 +156,7 @@ export function MistakeLibrary({ lessons, initialMarks }: { lessons: Lesson[]; i
           window.history.pushState({ fromLibrary: true }, "", event.currentTarget.href);
         }}>
           <div className="ml-cover">
-            {s.cover ? <img src={"/lesson-media/" + s.cover} alt="" loading="lazy" /> : <FileText size={40} />}
+            {s.cover ? <img src={"/lesson-media/" + s.cover + "?catalog=2"} alt="" loading="lazy" /> : <FileText size={40} />}
             <span>{s.cases.length ? <><Film size={14} />{s.cases.length} 个案例</> : <><FileText size={14} />文字讲解</>}</span>
           </div>
           <div className="ml-info">

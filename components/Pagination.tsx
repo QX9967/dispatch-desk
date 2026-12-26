@@ -6,16 +6,17 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { PageInfo } from "@/lib/pagination";
 import "./pagination.css";
 
-type Pager = { pagination: PageInfo; label?: string; param?: string; anchor?: string };
+type Pager = { resetItem?:boolean; pagination: PageInfo; label?: string; param?: string; anchor?: string };
 
 // Keep query filters and the independent cursor of any second list on this page.
-function Controls({ pagination, label = "分页", param = "page", anchor }: Pager) {
+function Controls({ pagination, label = "分页", param = "page", resetItem, anchor }: Pager) {
   const pathname = usePathname();
   const search = useSearchParams();
   const {page, size, total, pages} = pagination;
   function href(target: number) {
     const params = new URLSearchParams(search);
     params.delete("done");
+    if (resetItem) params.delete("item");
     if (target === 1) params.delete(param);
     else params.set(param, String(target));
     return pathname + (params.size ? "?" + params : "") + (anchor ? "#" + anchor : "");

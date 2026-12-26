@@ -15,11 +15,15 @@ import { Timeline } from "./ReviewVideos";
 import { FramePlayer } from "./FramePlayer";
 import { useClips } from "./use-clips";
 
-export function ReviewStudio({versions,draft,original,batch,round,stale,filters,children}:{
-  versions:StudioVersion[]; draft?:Sheet; original?:string; batch?:Batch; round?:string; stale:boolean;
+export function ReviewStudio({lessons,versions,draft,original,batch,round,stale,filters,children}:{
+  lessons:{n:number;short:string;original?:string}[]; versions:StudioVersion[]; draft?:Sheet; original?:string; batch?:Batch; round?:string; stale:boolean;
   filters:string; children:ReactNode;
 }) {
   const router=useRouter();
+  function lessonLink(mark:Mark) {
+    const target=lessons.find(t=>t.short===mark.issue||t.original===mark.issue);
+    return target?<Link className="wb-text-link" target="_blank" rel="noopener" href={"/?view=mistakes&item="+target.n}>修改方法 ↗</Link>:null;
+  }
   const [index,setIndex]=useState(Math.max(0,versions.findIndex(v=>v.id===round)));
   const current=versions[index],previous=versions[index+1],latest=versions[0];
   const [sheet,setSheet]=useState(draft??blankSheet),[saved,setSaved]=useState(draft?"草稿已恢复":"自动暂存");
@@ -56,7 +60,7 @@ export function ReviewStudio({versions,draft,original,batch,round,stale,filters,
   const attempted=useRef(0);
   async function persist(value:Sheet) {
     const seq=++attempted.current;
-    const message=await saveReviewDraft(latest.id,value).catch(()=>"保存失败，请重试");
+    const message=await saveReviewDraft(latest.id,value,latest.epoch).catch(()=>"保存失败，请重试");
     if(seq===attempted.current&&(!pending.current||pending.current===value)) {
       if(!message)pending.current=null;
       setSaved(message||"草稿已保存");
@@ -76,7 +80,7 @@ export function ReviewStudio({versions,draft,original,batch,round,stale,filters,
     return ()=>{
       window.removeEventListener("beforeunload",warn);
       clearTimeout(timer.current);
-      if(pending.current)void saveReviewDraft(latest.id,pending.current).catch(()=>{});
+      if(pending.current)void saveReviewDraft(latest.id,pending.current,latest.epoch).catch(()=>{});
     };
   },[batch?.id,latest.id,stale]);
   function go(url:string) {
@@ -127,7 +131,7 @@ export function ReviewStudio({versions,draft,original,batch,round,stale,filters,
           options={prior.clips.map(c=>({value:c.name,label:c.name}))}/>}
       </div>
       {selected&&(!compare||old)?<FramePlayer key={selected.url+(compare?old?.url:"")+mode}
-        main={{...selected,label:source?"源片":past?"上版":"本轮",marks:source?[]:(past?oldMarks:marks).filter(m=>m.clip===selected.name)}}
+        categories={lessons.map(t=>t.short)} main={{...selected,label:source?"源片":past?"上版":"本轮",marks:source?[]:(past?oldMarks:marks).filter(m=>m.clip===selected.name)}}
         other={compare&&old?{...old,label:"上版",marks:oldMarks.filter(m=>m.clip===old.name)}:undefined}
         editable={canEdit&&!past&&!source} jump={jump} changeTask={changeTask} position={position} reportPlayback={setPlayback}
         add={m=>update({marks:[...marks,m]})}/>:
@@ -158,6 +162,7 @@ export function ReviewStudio({versions,draft,original,batch,round,stale,filters,
           {oldMarks.map((m,i)=><div key={i}>
             <button className="rc-cue" onClick={()=>locate(m,true)}>{m.issue||m.text||m.drawing?.tool} · 第 {m.frame} 帧</button>
             <div className="rc-versions">
+              {lessonLink(m)}
               {canEdit&&compare&&old?.name===m.clip&&playback==="ready"&&<button onClick={()=>calibrate(i)}>校准到当前帧</button>}
               {canEdit&&visible.calibrated?.[i]&&<button onClick={()=>calibrate(i,true)}>恢复帧位</button>}
               {(["已解决","仍有问题"] as const).map(value=><button key={value}
@@ -173,15 +178,17 @@ export function ReviewStudio({versions,draft,original,batch,round,stale,filters,
           <button className="rc-cue" title={m.clip} onClick={()=>locate(m)}>
             {m.issue||m.drawing?.tool||"问题"} · 第 {m.frame} 帧 · {m.time.toFixed(3)} s
             {m.text&&<small>{m.text}</small>}</button>
+          {lessonLink(m)}
           {canEdit&&<button aria-label={"删除标注 "+(i+1)} onClick={()=>update({marks:marks.filter((_,j)=>j!==i)})}><X size={16}/></button>}
         </div>)}
+        {current.reviewed&&<Link className="wb-text-link" href={"/admin?view=lessons&tab=all&item="+current.id}>到错题管理收录本轮</Link>}
         {canEdit?<><label className="rc-nominate"><input className="adm-check" type="checkbox" checked={sheet.nominate}
           onChange={e=>update({nominate:e.target.checked})}/>提名为错题案例</label>
           <div className="actions"><button className="button secondary" onClick={()=>{clearTimeout(timer.current);void persist(sheet)}}><CircleCheck size={15}/>保存草稿</button>
           <button className="button secondary" disabled={busy} onClick={()=>{
             clearTimeout(timer.current);
             start(async()=>{
-              const message=await saveReviewDraft(latest.id,sheet,true,batch?.id,filters);
+              const message=await saveReviewDraft(latest.id,sheet,latest.epoch,true,batch?.id,filters);
               if(message)setSaved(message);
             });
           }}><Clock3 size={15}/>稍后看</button></div></>:visible.nominate&&<small>已提名为错题案例</small>}

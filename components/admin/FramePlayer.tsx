@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { Shape } from "../MarkShape";
 import { Select } from "antd";
 import { Maximize, Pause, Play, StepBack, StepForward, MousePointer2, Circle, MoveUpRight, Type, MapPin } from "lucide-react";
 import type { Clip } from "./archive-videos";
@@ -10,21 +11,8 @@ import { issues, type Drawing, type Mark } from "@/lib/review-sheet";
 type Track=Clip & {label:string;marks:Mark[]};
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const tools=[["圈",Circle],["箭头",MoveUpRight],["文字",Type]] as const;
-function Shape({mark}:{mark:Mark}) {
-  const d=mark.drawing;
-  if(!d)return null;
-  const x=d.x*1000,y=d.y*600,u=d.u*1000,v=d.v*600;
-  const angle=Math.atan2(v-y,u-x)*180/Math.PI;
-  return (d.pair?[0,y<300?300:-300]:[0]).map(offset=>
-    <g key={offset} transform={`translate(0 ${offset})`} stroke="currentColor" fill="none" strokeWidth={5}>
-      {d.tool==="圈"?<ellipse cx={(x+u)/2} cy={(y+v)/2} rx={Math.max(18,Math.abs(x-u)/2)} ry={Math.max(18,Math.abs(y-v)/2)}/>:
-        d.tool==="箭头"?<><path d={`M${x},${y} L${u},${v}`}/><path transform={`translate(${u} ${v}) rotate(${angle})`} d="M-20,-12 L0,0 L-20,12"/></>:
-        <text x={x} y={y} fill="currentColor" stroke="none" fontSize={32}>{mark.text||mark.issue}</text>}
-    </g>);
-}
-
-export function FramePlayer({main,other,editable,add,jump,changeTask,position,reportPlayback}:{
-  main:Track; other?:Track; editable:boolean; add:(mark:Mark)=>void; jump?:{time:number;fps?:number};
+export function FramePlayer({categories=issues,main,other,editable,add,jump,changeTask,position,reportPlayback}:{
+  categories?:string[]; main:Track; other?:Track; editable:boolean; add:(mark:Mark)=>void; jump?:{time:number;fps?:number};
   changeTask:(step:number)=>void; position:RefObject<number>; reportPlayback:(state:string)=>void;
 }) {
   const deck=useRef<HTMLDivElement>(null),first=useRef<HTMLVideoElement>(null),second=useRef<HTMLVideoElement>(null);
@@ -53,6 +41,7 @@ export function FramePlayer({main,other,editable,add,jump,changeTask,position,re
     setRatios(all.map(v=>v.videoWidth/v.videoHeight||16/9));
     setDuration(Math.min(...all.map(v=>v.duration)));
   }
+  useEffect(()=>{loaded();},[]);
   useEffect(()=>{if(duration)position.current=frameTime(shown,fps);},[duration,shown,fps,position]);
   useEffect(()=>{
     if(!duration)return;
@@ -131,7 +120,7 @@ export function FramePlayer({main,other,editable,add,jump,changeTask,position,re
               mark(drawing);
             }}>
             {selected.map((m,k)=><Shape key={k} mark={m}/>)}
-            {!i&&drawing&&<Shape mark={{drawing,text,issue,frame:shown,time,fps,clip:main.name}}/>}
+            {!i&&drawing&&<Shape mark={{drawing,text,issue}}/>}
           </svg>
         </div>;
       })}
@@ -163,7 +152,7 @@ export function FramePlayer({main,other,editable,add,jump,changeTask,position,re
       </div>
       <div className="rc-add">
         <Select aria-label="问题分类" placeholder="问题分类" allowClear showSearch={{optionFilterProp:"label"}} value={issue||undefined}
-          onChange={v=>{pause();setIssue(v||"")}} options={issues.map(value=>({value,label:value}))} getPopupContainer={()=>deck.current!}/>
+          onChange={v=>{pause();setIssue(v||"")}} options={categories.map(value=>({value,label:value}))} getPopupContainer={()=>deck.current!}/>
         <input placeholder="具体位置和改法" aria-label="标注说明" maxLength={200} value={text} onFocus={pause} onChange={e=>setText(e.target.value)}/>
         <button className="button" disabled={!ready||(!issue&&!text.trim())} onClick={()=>mark()}><MapPin size={15}/>标记此帧</button>
       </div>

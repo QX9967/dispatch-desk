@@ -1,4 +1,4 @@
-import { registrationPasswordIssue } from "./registration-password";
+import { registrationPasswordIssue } from "./registration-password.ts";
 
 export class InputError extends Error {}
 
